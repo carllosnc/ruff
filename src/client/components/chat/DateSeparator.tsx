@@ -4,10 +4,12 @@ interface DateSeparatorProps {
 
 export function DateSeparator({ label }: DateSeparatorProps) {
   return (
-    <div className="my-4 flex items-center justify-center select-none">
-      <span className="rounded-full border border-slate-800/80 bg-slate-900/80 px-3 py-0.5 text-[11px] font-medium tracking-[0.01em] tabular-nums text-slate-400 shadow-xs">
+    <div className="my-5 flex items-center gap-3 select-none">
+      <div className="h-px flex-1 bg-sapphire-700/70" />
+      <span className="rounded-full bg-sapphire-800 px-3 py-0.5 text-xs font-mono font-medium tracking-[0.02em] tabular-nums text-sapphire-100 shrink-0">
         {label}
       </span>
+      <div className="h-px flex-1 bg-sapphire-700/70" />
     </div>
   );
 }
