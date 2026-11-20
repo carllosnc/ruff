@@ -133,7 +133,7 @@ export function MessageContextMenu({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: 4 }}
             transition={snappySpring}
-            className={`absolute top-0 bg-[#151e2c]/98 backdrop-blur-md border border-slate-700/70 shadow-2xl overflow-hidden ${
+            className={`absolute top-0 bg-sapphire-850/95 backdrop-blur-xl border border-sapphire-700/80 shadow-2xl overflow-hidden ${
               expanded ? "rounded-2xl p-2.5" : "rounded-full px-2.5 py-1.5"
             }`}
           >
@@ -154,8 +154,8 @@ export function MessageContextMenu({
                     }}
                     className={`h-8 w-8 rounded-full flex items-center justify-center text-lg transition-colors cursor-pointer ${
                       reacted
-                        ? "bg-indigo-500/25 ring-1 ring-inset ring-indigo-400/60"
-                        : "hover:bg-white/12"
+                        ? "bg-cobalt-500/25 ring-1 ring-inset ring-cobalt-400/70"
+                        : "hover:bg-sapphire-800/80"
                     }`}
                     title={`React with ${emoji}`}
                   >
@@ -167,7 +167,7 @@ export function MessageContextMenu({
                 type="button"
                 whileTap={{ scale: 0.9 }}
                 onClick={() => setExpanded((v) => !v)}
-                className="h-7 w-7 ml-0.5 rounded-full bg-white/10 hover:bg-white/20 text-slate-300 flex items-center justify-center transition-colors cursor-pointer"
+                className="h-7 w-7 ml-0.5 rounded-full bg-sapphire-800/80 hover:bg-sapphire-750 text-sapphire-200 flex items-center justify-center transition-colors cursor-pointer"
                 title={expanded ? "Fewer reactions" : "More reactions"}
               >
                 <motion.span
@@ -206,8 +206,8 @@ export function MessageContextMenu({
                           }}
                           className={`h-8 w-8 rounded-full flex items-center justify-center text-lg transition-colors cursor-pointer ${
                             reacted
-                              ? "bg-indigo-500/25 ring-1 ring-inset ring-indigo-400/60"
-                              : "hover:bg-white/12"
+                              ? "bg-cobalt-500/25 ring-1 ring-inset ring-cobalt-400/70"
+                              : "hover:bg-sapphire-800/80"
                           }`}
                         >
                           {emoji}
@@ -228,7 +228,7 @@ export function MessageContextMenu({
           exit={{ opacity: 0, scale: 0.94, y: -4 }}
           transition={{ ...snappySpring, delay: 0.025 }}
           style={{ transformOrigin: "top center" }}
-          className="relative z-10 mt-1.5 w-48 rounded-xl bg-[#151e2c]/98 backdrop-blur-md border border-slate-700/70 shadow-2xl py-1.5 text-[13px] text-slate-100"
+          className="relative z-10 mt-1.5 w-48 rounded-xl bg-sapphire-850/95 backdrop-blur-xl border border-sapphire-700/80 shadow-2xl py-1.5 text-[13px] text-sapphire-100"
         >
           <motion.button
             type="button"
@@ -237,9 +237,9 @@ export function MessageContextMenu({
               onReply();
               onClose();
             }}
-            className="w-full px-3.5 py-2 flex items-center gap-3 hover:bg-white/8 transition-colors cursor-pointer text-left"
+            className="w-full px-3.5 py-2 flex items-center gap-3 hover:bg-sapphire-800/80 transition-colors cursor-pointer text-left"
           >
-            <ArrowBendUpLeft size={18} className="text-slate-300" />
+            <ArrowBendUpLeft size={18} className="text-sapphire-200" />
             <span>Reply</span>
           </motion.button>
 
@@ -251,9 +251,9 @@ export function MessageContextMenu({
                 onEdit();
                 onClose();
               }}
-              className="w-full px-3.5 py-2 flex items-center gap-3 hover:bg-white/8 transition-colors cursor-pointer text-left"
+              className="w-full px-3.5 py-2 flex items-center gap-3 hover:bg-sapphire-800/80 transition-colors cursor-pointer text-left"
             >
-              <PencilSimple size={18} className="text-slate-300" />
+              <PencilSimple size={18} className="text-sapphire-200" />
               <span>Edit</span>
             </motion.button>
           )}
@@ -265,16 +265,16 @@ export function MessageContextMenu({
               onPin();
               onClose();
             }}
-            className="w-full px-3.5 py-2 flex items-center gap-3 hover:bg-white/8 transition-colors cursor-pointer text-left"
+            className="w-full px-3.5 py-2 flex items-center gap-3 hover:bg-sapphire-800/80 transition-colors cursor-pointer text-left"
           >
             {isPinned ? (
               <>
-                <PushPinSlash size={18} className="text-slate-300" />
+                <PushPinSlash size={18} className="text-sapphire-200" />
                 <span>Unpin</span>
               </>
             ) : (
               <>
-                <PushPin size={18} className="text-slate-300" />
+                <PushPin size={18} className="text-sapphire-200" />
                 <span>Pin</span>
               </>
             )}
@@ -287,9 +287,9 @@ export function MessageContextMenu({
               onCopy();
               onClose();
             }}
-            className="w-full px-3.5 py-2 flex items-center gap-3 hover:bg-white/8 transition-colors cursor-pointer text-left"
+            className="w-full px-3.5 py-2 flex items-center gap-3 hover:bg-sapphire-800/80 transition-colors cursor-pointer text-left"
           >
-            <Copy size={18} className="text-slate-300" />
+            <Copy size={18} className="text-sapphire-200" />
             <span>Copy Text</span>
           </motion.button>
 
@@ -300,9 +300,9 @@ export function MessageContextMenu({
               onExportImage();
               onClose();
             }}
-            className="w-full px-3.5 py-2 flex items-center gap-3 hover:bg-white/8 transition-colors cursor-pointer text-left"
+            className="w-full px-3.5 py-2 flex items-center gap-3 hover:bg-sapphire-800/80 transition-colors cursor-pointer text-left"
           >
-            <Image size={18} className="text-slate-300" />
+            <Image size={18} className="text-sapphire-200" />
             <span>Export Image</span>
           </motion.button>
 
@@ -313,9 +313,9 @@ export function MessageContextMenu({
               onForward();
               onClose();
             }}
-            className="w-full px-3.5 py-2 flex items-center gap-3 hover:bg-white/8 transition-colors cursor-pointer text-left"
+            className="w-full px-3.5 py-2 flex items-center gap-3 hover:bg-sapphire-800/80 transition-colors cursor-pointer text-left"
           >
-            <ShareFat size={18} className="text-slate-300" />
+            <ShareFat size={18} className="text-sapphire-200" />
             <span>Forward</span>
           </motion.button>
 
@@ -327,9 +327,9 @@ export function MessageContextMenu({
                 onDelete();
                 onClose();
               }}
-              className="w-full px-3.5 py-2 flex items-center gap-3 hover:bg-rose-500/15 text-rose-300 transition-colors cursor-pointer text-left"
+              className="w-full px-3.5 py-2 flex items-center gap-3 hover:bg-rose-500/15 text-rose-600 dark:text-rose-400 transition-colors cursor-pointer text-left"
             >
-              <Trash size={18} className="text-rose-400" />
+              <Trash size={18} className="text-rose-600 dark:text-rose-400" />
               <span>Delete</span>
             </motion.button>
           )}
@@ -341,9 +341,9 @@ export function MessageContextMenu({
               onSelect();
               onClose();
             }}
-            className="w-full px-3.5 py-2 flex items-center gap-3 hover:bg-white/8 transition-colors cursor-pointer text-left"
+            className="w-full px-3.5 py-2 flex items-center gap-3 hover:bg-sapphire-800/80 transition-colors cursor-pointer text-left"
           >
-            <CheckCircle size={18} className="text-slate-300" />
+            <CheckCircle size={18} className="text-sapphire-200" />
             <span>Select</span>
           </motion.button>
         </motion.div>
