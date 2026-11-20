@@ -50,6 +50,35 @@ export interface ReactionGroup {
   userIds: string[];
 }
 
+export type EmbedProvider =
+  | "youtube"
+  | "twitter"
+  | "spotify"
+  | "deezer"
+  | "vimeo"
+  | "twitch"
+  | "loom"
+  | "soundcloud"
+  | "apple_music"
+  | "tiktok"
+  | "instagram"
+  | "figma"
+  | "codepen";
+
+export interface MessageEmbed {
+  type: "link" | "image" | "video" | "audio" | "iframe";
+  url: string;
+  embedUrl?: string | null;
+  provider?: EmbedProvider | null;
+  aspectRatio?: "16/9" | "compact" | "tall" | null;
+  title?: string | null;
+  description?: string | null;
+  siteName?: string | null;
+  image?: string | null;
+  favicon?: string | null;
+  themeColor?: string | null;
+}
+
 export interface ReplyPreview {
   id: string;
   user_name: string;
@@ -69,6 +98,7 @@ export interface ChatMessage {
   created_at: number;
   updated_at: number | null;
   reactions: ReactionGroup[];
+  embeds?: MessageEmbed[];
 }
 
 export interface OnlineMember {
@@ -120,6 +150,7 @@ export type WsServerEvent =
   | { type: "NEW_MESSAGE"; message: ChatMessage }
   | { type: "MESSAGE_EDITED"; messageId: string; content: string; updatedAt: number }
   | { type: "REACTION_UPDATED"; messageId: string; reactions: ReactionGroup[] }
+  | { type: "MESSAGE_EMBEDS_UPDATED"; messageId: string; embeds: MessageEmbed[] }
   | { type: "MESSAGES_DELETED"; messageIds: string[] }
   | {
       type: "MESSAGE_PINNED";
