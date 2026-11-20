@@ -47,18 +47,19 @@ export function FriendsView({
   };
 
   return (
-    <div className="flex-1 flex flex-col h-full overflow-y-auto p-6 max-w-3xl">
-      <h1 className="text-xl font-bold text-white mb-1">Friends</h1>
-      <p className="text-sm text-slate-400 mb-6">
+    <div className="flex-1 h-full overflow-y-auto">
+      <div className="w-full max-w-3xl mx-auto p-6 flex flex-col">
+      <h1 className="text-xl font-bold tracking-[-0.02em] text-sapphire-50 mb-1">Friends</h1>
+      <p className="text-sm text-sapphire-300 mb-6">
         Add friends by @username or email, manage requests, and invite them to rooms.
       </p>
 
       {/* Add Friend */}
       <form
         onSubmit={handleRequest}
-        className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 mb-6"
+        className="rounded-xl border border-sapphire-700/50 bg-sapphire-900/70 p-4 mb-6"
       >
-        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
+        <label className="block text-xs font-mono font-medium uppercase tracking-wider text-sapphire-300 mb-2">
           Add Friend
         </label>
         <div className="flex gap-2">
@@ -67,12 +68,12 @@ export function FriendsView({
             value={identifier}
             onChange={(e) => setIdentifier(e.target.value)}
             placeholder="@username or friend@example.com"
-            className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+            className="flex-1 rounded-lg border border-sapphire-700/70 bg-sapphire-950 px-3.5 py-2 text-sm text-sapphire-100 placeholder-sapphire-500 focus:border-cobalt-400 focus:outline-none"
           />
           <button
             type="submit"
             disabled={submitting || !identifier.trim()}
-            className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold text-white disabled:opacity-50 flex items-center gap-2 cursor-pointer"
+            className="px-4 py-2 rounded-lg bg-cobalt-500 hover:bg-cobalt-400 text-sm font-semibold text-white disabled:opacity-40 flex items-center gap-2 cursor-pointer transition-colors"
           >
             <UserPlus size={18} />
             Send Request
@@ -92,32 +93,32 @@ export function FriendsView({
       {/* Incoming Requests */}
       {friends.incoming.length > 0 && (
         <section className="mb-6">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5">
+          <h2 className="text-xs font-mono font-medium uppercase tracking-wider text-sapphire-300 mb-2.5">
             Incoming Requests ({friends.incoming.length})
           </h2>
           <div className="space-y-2">
             {friends.incoming.map((f) => (
               <div
                 key={f.id}
-                className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-900 px-4 py-3"
+                className="flex items-center justify-between rounded-xl bg-sapphire-900 px-4 py-3"
               >
                 <div>
-                  <p className="text-sm font-medium text-white">
+                  <p className="text-sm font-medium text-sapphire-100">
                     {f.display_name ?? f.username}
                   </p>
-                  <p className="text-xs text-slate-400">@{f.username}</p>
+                  <p className="text-xs font-mono text-sapphire-300">@{f.username}</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => onRespond(f.id, "accept")}
-                    className="p-2 rounded-lg bg-emerald-600/20 text-emerald-400 hover:bg-emerald-600/30 cursor-pointer"
+                    className="p-2 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/25 cursor-pointer transition-colors"
                     title="Accept"
                   >
                     <Check size={18} weight="bold" />
                   </button>
                   <button
                     onClick={() => onRespond(f.id, "decline")}
-                    className="p-2 rounded-lg bg-rose-600/20 text-rose-400 hover:bg-rose-600/30 cursor-pointer"
+                    className="p-2 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-400 hover:bg-rose-500/25 cursor-pointer transition-colors"
                     title="Decline"
                   >
                     <X size={18} weight="bold" />
@@ -131,11 +132,11 @@ export function FriendsView({
 
       {/* Accepted Friends */}
       <section className="mb-6">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5">
+        <h2 className="text-xs font-mono font-medium uppercase tracking-wider text-sapphire-300 mb-2.5">
           All Friends ({friends.accepted.length})
         </h2>
         {friends.accepted.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-800 p-6 text-center text-sm text-slate-500">
+          <div className="rounded-xl border border-dashed border-sapphire-700/70 p-6 text-center text-sm text-sapphire-400">
             No friends yet. Send a friend request above to get started!
           </div>
         ) : (
@@ -143,7 +144,7 @@ export function FriendsView({
             {friends.accepted.map((f) => (
               <div
                 key={f.id}
-                className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-900 px-4 py-3"
+                className="flex items-center justify-between rounded-xl bg-sapphire-900 px-4 py-3"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <Avatar
@@ -154,10 +155,10 @@ export function FriendsView({
                     rounded="full"
                   />
                   <div className="min-w-0">
-                    <p className="text-sm font-medium text-white truncate">
+                    <p className="text-sm font-medium text-sapphire-100 truncate">
                       {f.display_name ?? f.username}
                     </p>
-                    <p className="text-xs text-slate-400 truncate">
+                    <p className="text-xs text-sapphire-300 truncate">
                       @{f.username}
                       {f.bio ? ` — ${f.bio}` : ""}
                     </p>
@@ -184,9 +185,9 @@ export function FriendsView({
                         setOpeningDmId(null);
                       }
                     }}
-                    className="px-3 py-1.5 rounded-lg bg-indigo-600/20 border border-indigo-500/30 hover:bg-indigo-600/30 text-xs font-medium text-indigo-300 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    className="px-3 py-1.5 rounded-lg bg-cobalt-500 hover:bg-cobalt-400 text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
                   >
-                    <ChatCircleDots size={17} />
+                    <ChatCircleDots size={16} weight="fill" />
                     {openingDmId === f.id ? "Opening…" : "Message"}
                   </button>
 
@@ -199,13 +200,13 @@ export function FriendsView({
                             inviteMenuFriendId === f.id ? null : f.id
                           )
                         }
-                        className="px-3 py-1.5 rounded-lg border border-slate-700 hover:bg-slate-800 text-xs font-medium text-slate-200 flex items-center gap-1.5 cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg bg-sapphire-800 hover:bg-sapphire-750 text-xs font-medium text-sapphire-100 flex items-center gap-1.5 cursor-pointer transition-colors"
                       >
                         <PaperPlaneTilt size={16} />
                         Invite to Room
                       </button>
                       {inviteMenuFriendId === f.id && (
-                        <div className="absolute right-0 mt-1.5 w-48 rounded-xl border border-slate-700 bg-slate-900 shadow-xl py-1 z-20">
+                        <div className="absolute right-0 mt-1.5 w-48 rounded-xl border border-sapphire-700/80 bg-sapphire-850 shadow-xl py-1 z-20">
                           {invitableRooms.map((r) => (
                             <button
                               key={r.id}
@@ -218,7 +219,7 @@ export function FriendsView({
                                   text: `Invited @${f.username} to #${r.name}`,
                                 });
                               }}
-                              className="w-full text-left px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800 truncate cursor-pointer"
+                              className="w-full text-left px-3 py-1.5 text-xs text-sapphire-100 hover:bg-sapphire-800 truncate cursor-pointer"
                             >
                               # {r.name}
                             </button>
@@ -237,27 +238,28 @@ export function FriendsView({
       {/* Outgoing Requests */}
       {friends.outgoing.length > 0 && (
         <section>
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5">
+          <h2 className="text-xs font-mono font-medium uppercase tracking-wider text-sapphire-300 mb-2.5">
             Sent Requests ({friends.outgoing.length})
           </h2>
           <div className="space-y-2">
             {friends.outgoing.map((f) => (
               <div
                 key={f.id}
-                className="flex items-center justify-between rounded-xl border border-slate-800/70 bg-slate-900/40 px-4 py-2.5"
+                className="flex items-center justify-between rounded-xl bg-sapphire-900/70 px-4 py-2.5"
               >
                 <div>
-                  <p className="text-sm text-slate-200">
+                  <p className="text-sm text-sapphire-100">
                     {f.display_name ?? f.username}
                   </p>
-                  <p className="text-xs text-slate-500">@{f.username}</p>
+                  <p className="text-xs font-mono text-sapphire-400">@{f.username}</p>
                 </div>
-                <span className="text-xs text-slate-500">Pending</span>
+                <span className="text-xs font-mono text-sapphire-400">Pending</span>
               </div>
             ))}
           </div>
         </section>
       )}
+      </div>
     </div>
   );
 }
