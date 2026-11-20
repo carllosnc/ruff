@@ -33,17 +33,17 @@ export function MembersPanel({
           animate={{ opacity: 1, x: 0, scale: 1 }}
           exit={{ opacity: 0, x: 14, scale: 0.97 }}
           transition={snappySpring}
-          className="absolute top-3 right-4 z-30 w-60 max-h-[calc(100%-2rem)] rounded-xl border border-slate-800 bg-slate-900/95 backdrop-blur-md shadow-2xl p-3 overflow-y-auto"
+          className="absolute top-3 right-4 z-30 w-60 max-h-[calc(100%-2rem)] rounded-xl border border-sapphire-700/70 bg-sapphire-850/95 backdrop-blur-md shadow-2xl p-3 overflow-y-auto"
         >
           <div className="flex items-center justify-between mb-2.5 px-1">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            <h3 className="text-xs font-mono font-medium uppercase tracking-wider text-sapphire-200">
               Members ({members.length})
             </h3>
             <motion.button
               type="button"
               whileTap={{ scale: 0.9 }}
               onClick={onClose}
-              className="p-1 rounded-md text-slate-500 hover:text-slate-200 hover:bg-slate-800 transition cursor-pointer"
+              className="p-1 rounded-md text-sapphire-400 hover:text-sapphire-100 hover:bg-sapphire-800 transition cursor-pointer"
               title="Close"
               aria-label="Close member list"
             >
@@ -56,7 +56,7 @@ export function MembersPanel({
               return (
                 <div
                   key={m.id}
-                  className="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-slate-800/50 transition-colors"
+                  className="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-sapphire-800/70 transition-colors"
                 >
                   <Avatar
                     name={label}
@@ -66,10 +66,10 @@ export function MembersPanel({
                     online={onlineUserIds.has(m.id)}
                   />
                   <div className="min-w-0">
-                    <p className="text-xs font-medium text-slate-200 truncate">
+                    <p className="text-xs font-medium text-sapphire-100 truncate">
                       {label}
                     </p>
-                    <p className="text-[10px] text-slate-500 truncate">
+                    <p className="text-[11px] font-mono text-sapphire-300 truncate">
                       {m.role}
                     </p>
                   </div>
