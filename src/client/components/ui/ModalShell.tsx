@@ -32,7 +32,7 @@ export function ModalShell({
       exit={{ opacity: 0 }}
       transition={fastEase}
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-[2px] p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-sapphire-950/80 backdrop-blur-sm p-4"
     >
       <motion.div
         role="dialog"
@@ -43,7 +43,7 @@ export function ModalShell({
         exit={{ opacity: 0, scale: 0.95, y: 8 }}
         transition={snappySpring}
         onClick={(e) => e.stopPropagation()}
-        className={`w-full ${maxWidthClass} rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl ${className}`}
+        className={`w-full ${maxWidthClass} rounded-xl border border-sapphire-700/70 bg-sapphire-850 shadow-2xl ${className}`}
       >
         {children}
       </motion.div>
