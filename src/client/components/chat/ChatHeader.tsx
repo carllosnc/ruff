@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { Hash, MagnifyingGlass, UserPlus, UsersThree } from "@phosphor-icons/react";
+import { Hash, MagnifyingGlass, SidebarSimple, UserPlus, UsersThree } from "@phosphor-icons/react";
 import { Avatar } from "../ui/Avatar";
 
 interface ChatHeaderProps {
@@ -10,6 +10,8 @@ interface ChatHeaderProps {
   status: "connecting" | "connected" | "disconnected";
   onlineCount: number;
   showMembers: boolean;
+  sidebarCollapsed?: boolean;
+  onToggleSidebar?: () => void;
   onOpenSearch: () => void;
   onOpenInvite: () => void;
   onToggleMembers: () => void;
@@ -23,13 +25,27 @@ export function ChatHeader({
   status,
   onlineCount,
   showMembers,
+  sidebarCollapsed = false,
+  onToggleSidebar,
   onOpenSearch,
   onOpenInvite,
   onToggleMembers,
 }: ChatHeaderProps) {
   return (
-    <header className="h-14 shrink-0 px-5 border-b border-slate-800 flex items-center justify-between bg-slate-900/40">
+    <header className="h-14 shrink-0 px-5 flex items-center justify-between bg-sapphire-925/85 backdrop-blur-md">
       <div className="flex items-center gap-2.5 min-w-0">
+        {sidebarCollapsed && onToggleSidebar && (
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.9 }}
+            onClick={onToggleSidebar}
+            title="Expand sidebar (Ctrl+\)"
+            aria-label="Expand sidebar"
+            className="p-1.5 -ml-1.5 rounded-lg text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-800/70 transition-colors cursor-pointer shrink-0"
+          >
+            <SidebarSimple size={19} />
+          </motion.button>
+        )}
         {isDm ? (
           <Avatar
             name={roomName}
@@ -39,14 +55,14 @@ export function ChatHeader({
             rounded="full"
           />
         ) : (
-          <Hash size={21} weight="duotone" className="text-indigo-300/90 shrink-0" />
+          <Hash size={21} weight="duotone" className="text-cobalt-300 shrink-0" />
         )}
         <div className="min-w-0 flex items-baseline gap-2">
-          <h2 className="font-semibold text-[15px] tracking-[-0.02em] text-white truncate">
+          <h2 className="font-semibold text-base tracking-[-0.02em] text-sapphire-50 truncate">
             {roomName}
           </h2>
           {isDm && dmUsername && (
-            <span className="text-xs text-slate-500 truncate hidden sm:inline">
+            <span className="text-xs font-mono text-sapphire-300 truncate hidden sm:inline">
               @{dmUsername}
             </span>
           )}
@@ -71,11 +87,11 @@ export function ChatHeader({
           onClick={onOpenSearch}
           title="Search messages (Ctrl+K)"
           aria-label="Search messages"
-          className="px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-900/70 hover:bg-slate-800 text-xs text-slate-300 flex items-center gap-2 cursor-pointer transition-colors"
+          className="px-3 py-1.5 rounded-lg bg-sapphire-800/70 hover:bg-sapphire-800 text-xs text-sapphire-200 flex items-center gap-2 cursor-pointer transition-colors"
         >
-          <MagnifyingGlass size={17} className="text-slate-300" />
-          <span className="hidden md:inline text-slate-300">Search</span>
-          <kbd className="hidden md:inline px-1.5 py-0.5 rounded bg-slate-800/90 text-[10px] font-mono text-slate-400">
+          <MagnifyingGlass size={16} className="text-sapphire-300" />
+          <span className="hidden md:inline text-sapphire-200">Search</span>
+          <kbd className="hidden md:inline px-1.5 py-0.5 rounded bg-sapphire-900/90 text-[11px] font-mono text-sapphire-200">
             Ctrl K
           </kbd>
         </motion.button>
@@ -85,9 +101,9 @@ export function ChatHeader({
             type="button"
             whileTap={{ scale: 0.95 }}
             onClick={onOpenInvite}
-            className="px-3 py-1.5 rounded-lg bg-indigo-600/20 border border-indigo-500/30 hover:bg-indigo-600/30 text-xs font-medium text-indigo-300 flex items-center gap-1.5 cursor-pointer transition-colors"
+            className="px-3 py-1.5 rounded-lg bg-cobalt-500 hover:bg-cobalt-400 text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer transition-colors"
           >
-            <UserPlus size={17} />
+            <UserPlus size={16} weight="bold" />
             Invite
           </motion.button>
         )}
@@ -96,16 +112,16 @@ export function ChatHeader({
           type="button"
           whileTap={{ scale: 0.94 }}
           onClick={onToggleMembers}
-          className={`px-2.5 py-1.5 rounded-lg border text-xs flex items-center gap-1.5 cursor-pointer transition-colors ${
+          className={`px-2.5 py-1.5 rounded-lg text-xs flex items-center gap-1.5 cursor-pointer transition-colors ${
             showMembers
-              ? "border-slate-700 bg-slate-800 text-white"
-              : "border-transparent text-slate-300 hover:bg-slate-800"
+              ? "bg-sapphire-800 text-sapphire-50"
+              : "text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100"
           }`}
           title="Toggle Member List"
           aria-label="Toggle member list"
           aria-expanded={showMembers}
         >
-          <UsersThree size={19} weight={showMembers ? "fill" : "duotone"} />
+          <UsersThree size={18} weight={showMembers ? "fill" : "duotone"} />
           <span className="tabular-nums font-medium">{onlineCount}</span>
         </motion.button>
       </div>
