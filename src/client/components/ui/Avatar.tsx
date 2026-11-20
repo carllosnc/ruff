@@ -19,10 +19,10 @@ const SIZE_CLASSES = {
 } as const;
 
 const VARIANT_CLASSES = {
-  own: "bg-indigo-500/20 border border-indigo-400/35 text-indigo-200",
-  guest: "bg-slate-800/90 border border-slate-700/80 text-slate-200",
-  accent: "bg-indigo-600/25 border border-indigo-400/40 text-indigo-100",
-  neutral: "bg-slate-800 border border-slate-700/70 text-slate-200",
+  own: "bg-cobalt-500/20 border border-cobalt-400/35 text-cobalt-100",
+  guest: "bg-sapphire-850 border border-sapphire-700/70 text-sapphire-100",
+  accent: "bg-cobalt-500/25 border border-cobalt-400/40 text-cobalt-100",
+  neutral: "bg-sapphire-850 border border-sapphire-700/70 text-sapphire-100",
 } as const;
 
 export function Avatar({
@@ -73,8 +73,8 @@ export function Avatar({
     <div className="relative shrink-0">
       {avatarEl}
       <span
-        className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-slate-900 transition-colors ${
-          online ? "bg-emerald-400" : "bg-slate-600"
+        className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-sapphire-900 transition-colors ${
+          online ? "bg-emerald-400" : "bg-sapphire-500"
         }`}
       />
     </div>
