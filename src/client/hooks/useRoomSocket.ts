@@ -144,6 +144,7 @@ export function useRoomSocket(
                     ...next,
                     content: event.content,
                     updated_at: event.updatedAt,
+                    embeds: [],
                   };
                 }
                 if (m.reply_to && m.reply_to.id === event.messageId) {
@@ -167,6 +168,18 @@ export function useRoomSocket(
             setMessages((prev) =>
               prev.map((m) =>
                 m.id === event.messageId ? { ...m, reactions: event.reactions } : m
+              )
+            );
+            break;
+          case "MESSAGE_EMBEDS_UPDATED":
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === event.messageId ? { ...m, embeds: event.embeds } : m
+              )
+            );
+            setPinnedMessages((prev) =>
+              prev.map((m) =>
+                m.id === event.messageId ? { ...m, embeds: event.embeds } : m
               )
             );
             break;
