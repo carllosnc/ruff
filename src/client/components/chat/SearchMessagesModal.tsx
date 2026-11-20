@@ -45,7 +45,7 @@ function HighlightedSnippet({ text, query }: { text: string; query: string }) {
         part.toLowerCase() === trimmed.toLowerCase() ? (
           <mark
             key={i}
-            className="rounded px-0.5 bg-indigo-500/35 text-indigo-100 font-semibold"
+            className="rounded px-0.5 bg-cobalt-500/35 text-cobalt-100 font-semibold"
           >
             {part}
           </mark>
@@ -125,11 +125,11 @@ export function SearchMessagesModal({
       className="p-0 overflow-hidden"
     >
       {/* Search Input Header */}
-      <div className="flex items-center gap-2.5 px-4 py-3 border-b border-slate-800 bg-slate-950/60">
+      <div className="flex items-center gap-2.5 px-4 py-3 border-b border-sapphire-700/60 bg-sapphire-900/70">
         {searchState.loading ? (
-          <CircleNotch size={18} weight="bold" className="text-indigo-400 animate-spin shrink-0" />
+          <CircleNotch size={18} weight="bold" className="text-cobalt-300 animate-spin shrink-0" />
         ) : (
-          <MagnifyingGlass size={18} className="text-slate-300 shrink-0" />
+          <MagnifyingGlass size={18} className="text-sapphire-300 shrink-0" />
         )}
         <input
           ref={inputRef}
@@ -139,7 +139,7 @@ export function SearchMessagesModal({
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={handleKeyDown}
           placeholder={`Search in ${roomLabel}…`}
-          className="flex-1 bg-transparent text-sm text-white placeholder-slate-500 focus:outline-none"
+          className="flex-1 bg-transparent text-sm text-sapphire-50 placeholder-sapphire-400 focus:outline-none"
         />
         {input && (
           <button
@@ -149,7 +149,7 @@ export function SearchMessagesModal({
               inputRef.current?.focus();
             }}
             aria-label="Clear search"
-            className="p-1 rounded text-slate-500 hover:text-slate-200 hover:bg-slate-800 cursor-pointer"
+            className="p-1 rounded text-sapphire-400 hover:text-sapphire-100 hover:bg-sapphire-800 cursor-pointer"
           >
             <X size={16} weight="bold" />
           </button>
@@ -157,22 +157,22 @@ export function SearchMessagesModal({
         <button
           type="button"
           onClick={onClose}
-          className="px-1.5 py-0.5 rounded border border-slate-700 bg-slate-900 text-[10px] font-mono text-slate-400 hover:text-slate-200 cursor-pointer"
+          className="px-1.5 py-0.5 rounded bg-sapphire-800 text-[11px] font-mono text-sapphire-200 hover:text-sapphire-50 cursor-pointer"
         >
           ESC
         </button>
       </div>
 
       {/* Status Bar */}
-      <div className="px-4 py-2 border-b border-slate-800/70 flex items-center justify-between text-[11px] text-slate-400 bg-slate-900/50">
+      <div className="px-4 py-2 border-b border-sapphire-700/50 flex items-center justify-between text-xs text-sapphire-300 bg-sapphire-900/50">
         <span>{statusLabel}</span>
         {results.length > 0 && (
-          <span className="hidden sm:flex items-center gap-1.5 text-slate-500">
-            <kbd className="px-1 py-0.5 rounded bg-slate-800 text-slate-300 font-mono text-[10px]">
+          <span className="hidden sm:flex items-center gap-1.5 text-sapphire-300">
+            <kbd className="px-1.5 py-0.5 rounded bg-sapphire-800 text-sapphire-100 font-mono text-[11px]">
               ↑↓
             </kbd>
             navigate
-            <kbd className="px-1 py-0.5 rounded bg-slate-800 text-slate-300 font-mono text-[10px]">
+            <kbd className="px-1.5 py-0.5 rounded bg-sapphire-800 text-sapphire-100 font-mono text-[11px]">
               ↵
             </kbd>
             jump
@@ -183,12 +183,12 @@ export function SearchMessagesModal({
       {/* Results List */}
       <div className="max-h-96 overflow-y-auto p-2 space-y-1">
         {!hasQuery ? (
-          <div className="py-10 text-center text-xs text-slate-500">
+          <div className="py-10 text-center text-xs text-sapphire-400">
             Search across the entire conversation history in{" "}
-            <span className="text-slate-300 font-medium">{roomLabel}</span>.
+            <span className="text-sapphire-200 font-medium">{roomLabel}</span>.
           </div>
         ) : results.length === 0 && !searchState.loading ? (
-          <div className="py-10 text-center text-xs text-slate-500">
+          <div className="py-10 text-center text-xs text-sapphire-400">
             Try a different keyword or author name.
           </div>
         ) : (
@@ -212,8 +212,8 @@ export function SearchMessagesModal({
                 }}
                 className={`w-full text-left px-3 py-2.5 rounded-xl transition-colors flex items-start gap-2.5 cursor-pointer ${
                   isActive
-                    ? "bg-indigo-600/20 border border-indigo-500/35"
-                    : "border border-transparent hover:bg-slate-800/60"
+                    ? "bg-cobalt-500/20 border border-cobalt-400/40"
+                    : "border border-transparent hover:bg-sapphire-800/60"
                 }`}
               >
                 <Avatar
@@ -224,19 +224,19 @@ export function SearchMessagesModal({
                 />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2 mb-0.5">
-                    <span className="text-xs font-semibold text-indigo-300 truncate">
+                    <span className="text-xs font-semibold text-cobalt-200 truncate">
                       {msg.user_name}
                     </span>
-                    <span className="text-[11px] text-slate-500 tabular-nums shrink-0">
+                    <span className="text-xs font-mono text-sapphire-300 tabular-nums shrink-0">
                       {dateStr} · {timeStr}
                     </span>
                   </div>
-                  <p className="text-[13px] text-slate-200 leading-snug line-clamp-2 break-words">
+                  <p className="text-[13px] text-sapphire-100 leading-snug line-clamp-2 break-words">
                     <HighlightedSnippet text={msg.content} query={searchState.query} />
                   </p>
                 </div>
                 {isActive && (
-                  <KeyReturn size={17} className="text-indigo-300 shrink-0 mt-1" />
+                  <KeyReturn size={17} className="text-cobalt-200 shrink-0 mt-1" />
                 )}
               </motion.button>
             );
