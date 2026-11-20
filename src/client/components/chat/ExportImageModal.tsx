@@ -17,20 +17,20 @@ interface ExportImageModalProps {
 const CARD_THEME = {
   tone: "dark" as const,
   canvasBg:
-    "radial-gradient(circle at 18% 12%, rgba(99, 102, 241, 0.28), transparent 52%), linear-gradient(135deg, #090e1d 0%, #141f3f 55%, #0c142a 100%)",
-  cardBg: "rgba(17, 26, 46, 0.92)",
-  cardBorder: "rgba(148, 163, 184, 0.16)",
-  cardShadow: "0 24px 60px -15px rgba(2, 6, 23, 0.72)",
-  textColor: "#d8e3f2",
+    "radial-gradient(circle at 20% 15%, rgba(37, 99, 235, 0.24), transparent 52%), linear-gradient(135deg, #050811 0%, #0b1222 55%, #070b14 100%)",
+  cardBg: "rgba(15, 26, 48, 0.94)",
+  cardBorder: "rgba(147, 197, 253, 0.14)",
+  cardShadow: "0 24px 60px -15px rgba(5, 8, 17, 0.82)",
+  textColor: "#e2e8f0",
   authorColor: "#f8fafc",
   mutedColor: "#94a3b8",
-  avatarBg: "rgba(99, 102, 241, 0.22)",
-  avatarText: "#c7d2fe",
-  avatarBorder: "rgba(129, 140, 248, 0.4)",
-  quoteBg: "rgba(2, 6, 23, 0.35)",
-  quoteBorder: "#818cf8",
-  chipBg: "rgba(2, 6, 23, 0.38)",
-  chipBorder: "rgba(148, 163, 184, 0.16)",
+  avatarBg: "rgba(59, 130, 246, 0.2)",
+  avatarText: "#dbeafe",
+  avatarBorder: "rgba(96, 165, 250, 0.35)",
+  quoteBg: "rgba(7, 11, 20, 0.55)",
+  quoteBorder: "#3b82f6",
+  chipBg: "rgba(7, 11, 20, 0.65)",
+  chipBorder: "rgba(147, 197, 253, 0.14)",
   chipText: "#cbd5e1",
 };
 
@@ -130,13 +130,13 @@ export function ExportImageModal({
         exit={{ opacity: 0, scale: 0.95, y: 8 }}
         transition={snappySpring}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl overflow-hidden"
+        className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-xl border border-sapphire-700/70 bg-sapphire-850 shadow-2xl overflow-hidden"
       >
         {/* Modal Header */}
-        <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between shrink-0">
+        <div className="px-5 py-4 border-b border-sapphire-700/50 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
-            <Image size={19} className="text-indigo-400" />
-            <h3 className="text-sm font-semibold tracking-[-0.01em] text-white">
+            <Image size={19} className="text-cobalt-300" />
+            <h3 className="text-sm font-semibold tracking-[-0.01em] text-sapphire-50">
               Export Message Card
             </h3>
           </div>
@@ -144,14 +144,14 @@ export function ExportImageModal({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer transition-colors"
+            className="p-1 rounded-lg text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-800 cursor-pointer transition-colors"
           >
             <X size={18} weight="bold" />
           </button>
         </div>
 
         {/* Live Preview Stage */}
-        <div className="flex-1 overflow-y-auto p-5 bg-slate-950/60 flex items-center justify-center">
+        <div className="flex-1 overflow-y-auto p-5 bg-sapphire-950/70 flex items-center justify-center">
           <div
             ref={exportRef}
             style={{
@@ -285,7 +285,7 @@ export function ExportImageModal({
         </div>
 
         {/* Controls + Export Actions */}
-        <div className="px-5 py-3.5 border-t border-slate-800 bg-slate-900 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div className="px-5 py-3.5 border-t border-sapphire-700/50 bg-sapphire-850 flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2">
             {/* Toggles */}
             <button
@@ -293,8 +293,8 @@ export function ExportImageModal({
               onClick={() => setShowMeta((v) => !v)}
               className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                 showMeta
-                  ? "bg-slate-800 text-slate-200 border border-slate-700"
-                  : "text-slate-500 hover:text-slate-300 border border-transparent"
+                  ? "bg-sapphire-800 text-sapphire-100"
+                  : "text-sapphire-400 hover:text-sapphire-200"
               }`}
             >
               Room & Time
@@ -305,8 +305,8 @@ export function ExportImageModal({
                 onClick={() => setShowReactions((v) => !v)}
                 className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                   showReactions
-                    ? "bg-slate-800 text-slate-200 border border-slate-700"
-                    : "text-slate-500 hover:text-slate-300 border border-transparent"
+                    ? "bg-sapphire-800 text-sapphire-100"
+                    : "text-sapphire-400 hover:text-sapphire-200"
                 }`}
               >
                 Reactions
@@ -320,7 +320,7 @@ export function ExportImageModal({
               whileTap={{ scale: 0.96 }}
               disabled={busy !== null}
               onClick={handleCopyImage}
-              className="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-100 flex items-center gap-1.5 disabled:opacity-50 cursor-pointer transition-colors"
+              className="px-3.5 py-2 rounded-lg bg-sapphire-800 hover:bg-sapphire-750 text-xs font-medium text-sapphire-100 flex items-center gap-1.5 disabled:opacity-50 cursor-pointer transition-colors"
             >
               {copied ? (
                 <>
@@ -339,7 +339,7 @@ export function ExportImageModal({
               whileTap={{ scale: 0.96 }}
               disabled={busy !== null}
               onClick={handleDownload}
-              className="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white flex items-center gap-1.5 disabled:opacity-50 cursor-pointer transition-colors"
+              className="px-3.5 py-2 rounded-lg bg-cobalt-500 hover:bg-cobalt-400 text-xs font-semibold text-white flex items-center gap-1.5 disabled:opacity-50 cursor-pointer transition-colors"
             >
               <DownloadSimple size={17} weight="bold" />
               {busy === "download" ? "Exporting..." : "Download PNG"}
