@@ -1,0 +1,816 @@
+import { DurableObject } from "cloudflare:workers";
+import type { Env } from "../env";
+import type {
+  ChatMessage,
+  OnlineMember,
+  ReactionGroup,
+  ReplyPreview,
+  WsClientEvent,
+  WsServerEvent,
+} from "../../shared/types";
+
+interface SocketAttachment {
+  userId: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+  role: string;
+}
+
+interface RawMessageRow {
+  [key: string]: SqlStorageValue;
+  id: string;
+  user_id: string;
+  user_name: string;
+  user_avatar: string | null;
+  content: string;
+  parent_id: string | null;
+  pinned_at: number | null;
+  forwarded_from: string | null;
+  created_at: number;
+  updated_at: number | null;
+}
+
+interface RawReactionRow {
+  [key: string]: SqlStorageValue;
+  message_id: string;
+  user_id: string;
+  emoji: string;
+}
+
+interface RawReplyRow {
+  [key: string]: SqlStorageValue;
+  id: string;
+  user_name: string;
+  content: string;
+}
+
+export class RoomDO extends DurableObject<Env> {
+  private sql: SqlStorage;
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    this.sql = ctx.storage.sql;
+
+    // Zero-compute keepalive: handle "ping" -> "pong" without waking the DO
+    this.ctx.setWebSocketAutoResponse(
+      new WebSocketRequestResponsePair("ping", "pong")
+    );
+
+    this.ctx.blockConcurrencyWhile(async () => {
+      this.sql.exec(`
+        CREATE TABLE IF NOT EXISTS messages (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL,
+          user_name TEXT NOT NULL,
+          user_avatar TEXT,
+          content TEXT NOT NULL,
+          parent_id TEXT NULL,
+          pinned_at INTEGER NULL,
+          forwarded_from TEXT NULL,
+          created_at INTEGER NOT NULL,
+          updated_at INTEGER NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_messages_created ON messages(created_at DESC);
+        CREATE TABLE IF NOT EXISTS reactions (
+          message_id TEXT NOT NULL,
+          user_id TEXT NOT NULL,
+          emoji TEXT NOT NULL,
+          PRIMARY KEY (message_id, user_id, emoji)
+        );
+      `);
+
+      // Safe column migration for existing DO SQLite instances
+      const cols = this.sql
+        .exec<{ [key: string]: SqlStorageValue; name: string }>(
+          "PRAGMA table_info(messages)"
+        )
+        .toArray()
+        .map((c) => c.name);
+
+      if (!cols.includes("pinned_at")) {
+        this.sql.exec("ALTER TABLE messages ADD COLUMN pinned_at INTEGER NULL");
+      }
+      if (!cols.includes("forwarded_from")) {
+        this.sql.exec("ALTER TABLE messages ADD COLUMN forwarded_from TEXT NULL");
+      }
+    });
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+
+    // Internal HTTP endpoint for forwarding messages into this room
+    if (request.method === "POST" && url.pathname === "/forward") {
+      const payload = (await request.json().catch(() => null)) as {
+        userId: string;
+        displayName: string;
+        avatarUrl: string | null;
+        items: Array<{ content: string; forwardedFrom: string }>;
+      } | null;
+
+      if (!payload || !payload.userId || !Array.isArray(payload.items)) {
+        return new Response("Invalid forward payload", { status: 400 });
+      }
+
+      const baseNow = Date.now();
+      payload.items.slice(0, 20).forEach((item, idx) => {
+        const content = (item.content ?? "").trim();
+        if (!content || content.length > 4000) return;
+
+        const id = crypto.randomUUID();
+        const now = baseNow + idx;
+        const forwardedFrom = (item.forwardedFrom ?? "").trim() || null;
+
+        this.sql.exec(
+          `INSERT INTO messages (id, user_id, user_name, user_avatar, content, parent_id, pinned_at, forwarded_from, created_at)
+           VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, ?)`,
+          id,
+          payload.userId,
+          payload.displayName,
+          payload.avatarUrl,
+          content,
+          forwardedFrom,
+          now
+        );
+
+        const message: ChatMessage = {
+          id,
+          user_id: payload.userId,
+          user_name: payload.displayName,
+          user_avatar: payload.avatarUrl,
+          content,
+          parent_id: null,
+          reply_to: null,
+          pinned_at: null,
+          forwarded_from: forwardedFrom,
+          created_at: now,
+          updated_at: null,
+          reactions: [],
+        };
+
+        this.broadcast({ type: "NEW_MESSAGE", message });
+      });
+
+      return new Response(JSON.stringify({ ok: true }), {
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
+    if (request.headers.get("Upgrade") !== "websocket") {
+      return new Response("Expected WebSocket upgrade", { status: 426 });
+    }
+
+    const userId = request.headers.get("x-user-id");
+    const username = request.headers.get("x-username") || "unknown";
+    const displayName = request.headers.get("x-display-name") || username;
+    const avatarUrl = request.headers.get("x-user-avatar") || null;
+    const role = request.headers.get("x-user-role") || "member";
+
+    if (!userId) {
+      return new Response("Missing user identity", { status: 400 });
+    }
+
+    const wasAlreadyOnline = this.hasActiveSocketForUser(userId);
+
+    const pair = new WebSocketPair();
+    const [client, server] = Object.values(pair);
+
+    this.ctx.acceptWebSocket(server);
+    const attachment: SocketAttachment = {
+      userId,
+      username,
+      displayName,
+      avatarUrl,
+      role,
+    };
+    server.serializeAttachment(attachment);
+
+    // Send initial history (last 50 messages) + pinned messages + deduplicated online members
+    const initialHistory = this.getRecentMessages(50);
+    const initPayload: WsServerEvent = {
+      type: "INIT",
+      messages: initialHistory.messages,
+      hasMore: initialHistory.hasMore,
+      pinnedMessages: this.getPinnedMessages(),
+      onlineMembers: this.getOnlineMembers(),
+    };
+    server.send(JSON.stringify(initPayload));
+
+    if (!wasAlreadyOnline) {
+      this.broadcast(
+        {
+          type: "USER_JOINED",
+          member: { userId, username, displayName },
+        },
+        server
+      );
+    }
+
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async webSocketMessage(ws: WebSocket, rawMessage: string | ArrayBuffer): Promise<void> {
+    if (typeof rawMessage !== "string") return;
+
+    const attachment = ws.deserializeAttachment() as SocketAttachment | null;
+    if (!attachment) {
+      ws.close(1008, "Missing session attachment");
+      return;
+    }
+
+    let event: WsClientEvent;
+    try {
+      event = JSON.parse(rawMessage) as WsClientEvent;
+    } catch {
+      this.sendToSocket(ws, { type: "ERROR", error: "Invalid JSON payload" });
+      return;
+    }
+
+    switch (event.type) {
+      case "SEND_MESSAGE": {
+        const content = (event.content ?? "").trim();
+        if (!content || content.length > 4000) {
+          this.sendToSocket(ws, {
+            type: "ERROR",
+            error: "Message must be between 1 and 4000 characters",
+          });
+          return;
+        }
+
+        const id = crypto.randomUUID();
+        const now = Date.now();
+        const parentId = event.parentId ?? null;
+        const forwardedFrom = event.forwardedFrom ?? null;
+
+        this.sql.exec(
+          `INSERT INTO messages (id, user_id, user_name, user_avatar, content, parent_id, pinned_at, forwarded_from, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?)`,
+          id,
+          attachment.userId,
+          attachment.displayName,
+          attachment.avatarUrl,
+          content,
+          parentId,
+          forwardedFrom,
+          now
+        );
+
+        let replyTo: ReplyPreview | null = null;
+        if (parentId) {
+          const parentRow = this.sql
+            .exec<RawReplyRow>(
+              `SELECT id, user_name, content FROM messages WHERE id = ?`,
+              parentId
+            )
+            .toArray()[0];
+          if (parentRow) {
+            replyTo = {
+              id: parentRow.id,
+              user_name: parentRow.user_name,
+              content: parentRow.content,
+            };
+          }
+        }
+
+        const message: ChatMessage = {
+          id,
+          user_id: attachment.userId,
+          user_name: attachment.displayName,
+          user_avatar: attachment.avatarUrl,
+          content,
+          parent_id: parentId,
+          reply_to: replyTo,
+          pinned_at: null,
+          forwarded_from: forwardedFrom,
+          created_at: now,
+          updated_at: null,
+          reactions: [],
+        };
+
+        this.broadcast({ type: "NEW_MESSAGE", message });
+        break;
+      }
+
+      case "EDIT_MESSAGE": {
+        const content = (event.content ?? "").trim();
+        if (!event.messageId || !content || content.length > 4000) {
+          this.sendToSocket(ws, {
+            type: "ERROR",
+            error: "Edited message must be between 1 and 4000 characters",
+          });
+          return;
+        }
+
+        const row = this.sql
+          .exec<{ [key: string]: SqlStorageValue; id: string; user_id: string }>(
+            `SELECT id, user_id FROM messages WHERE id = ?`,
+            event.messageId
+          )
+          .toArray()[0];
+
+        if (!row) return;
+        if (row.user_id !== attachment.userId) {
+          this.sendToSocket(ws, {
+            type: "ERROR",
+            error: "You can only edit your own messages",
+          });
+          return;
+        }
+
+        const updatedAt = Date.now();
+        this.sql.exec(
+          `UPDATE messages SET content = ?, updated_at = ? WHERE id = ?`,
+          content,
+          updatedAt,
+          event.messageId
+        );
+
+        this.broadcast({
+          type: "MESSAGE_EDITED",
+          messageId: event.messageId,
+          content,
+          updatedAt,
+        });
+        break;
+      }
+
+      case "DELETE_MESSAGE": {
+        const ids = Array.isArray(event.messageIds)
+          ? event.messageIds.filter((id) => typeof id === "string" && id.length > 0).slice(0, 50)
+          : [];
+        if (ids.length === 0) return;
+
+        const isPrivileged = attachment.role === "owner" || attachment.role === "admin";
+        const deletedIds: string[] = [];
+
+        for (const msgId of ids) {
+          const row = this.sql
+            .exec<{ [key: string]: SqlStorageValue; id: string; user_id: string }>(
+              `SELECT id, user_id FROM messages WHERE id = ?`,
+              msgId
+            )
+            .toArray()[0];
+
+          if (!row) continue;
+          if (row.user_id !== attachment.userId && !isPrivileged) continue;
+
+          this.sql.exec(`DELETE FROM reactions WHERE message_id = ?`, msgId);
+          this.sql.exec(`DELETE FROM messages WHERE id = ?`, msgId);
+          deletedIds.push(msgId);
+        }
+
+        if (deletedIds.length > 0) {
+          this.broadcast({ type: "MESSAGES_DELETED", messageIds: deletedIds });
+        }
+        break;
+      }
+
+      case "PIN_MESSAGE": {
+        if (!event.messageId) return;
+        const exists = this.sql
+          .exec<{ [key: string]: SqlStorageValue; id: string }>(
+            `SELECT id FROM messages WHERE id = ?`,
+            event.messageId
+          )
+          .toArray()[0];
+        if (!exists) return;
+
+        const pinnedAt = event.pinned ? Date.now() : null;
+        this.sql.exec(
+          `UPDATE messages SET pinned_at = ? WHERE id = ?`,
+          pinnedAt,
+          event.messageId
+        );
+
+        this.broadcast({
+          type: "MESSAGE_PINNED",
+          messageId: event.messageId,
+          pinnedAt,
+          pinnedMessages: this.getPinnedMessages(),
+        });
+        break;
+      }
+
+      case "ADD_REACTION": {
+        if (!event.messageId || !event.emoji || event.emoji.length > 16) return;
+        this.sql.exec(
+          `INSERT OR IGNORE INTO reactions (message_id, user_id, emoji) VALUES (?, ?, ?)`,
+          event.messageId,
+          attachment.userId,
+          event.emoji
+        );
+        this.broadcast({
+          type: "REACTION_UPDATED",
+          messageId: event.messageId,
+          reactions: this.getReactionsForMessage(event.messageId),
+        });
+        break;
+      }
+
+      case "REMOVE_REACTION": {
+        if (!event.messageId || !event.emoji) return;
+        this.sql.exec(
+          `DELETE FROM reactions WHERE message_id = ? AND user_id = ? AND emoji = ?`,
+          event.messageId,
+          attachment.userId,
+          event.emoji
+        );
+        this.broadcast({
+          type: "REACTION_UPDATED",
+          messageId: event.messageId,
+          reactions: this.getReactionsForMessage(event.messageId),
+        });
+        break;
+      }
+
+      case "LOAD_OLDER": {
+        if (typeof event.beforeCreatedAt !== "number" || !event.beforeId) return;
+        const limit = Math.min(Math.max(Number(event.limit) || 40, 1), 100);
+        const page = this.getOlderMessages(event.beforeCreatedAt, event.beforeId, limit);
+        this.sendToSocket(ws, {
+          type: "OLDER_MESSAGES",
+          messages: page.messages,
+          hasMore: page.hasMore,
+        });
+        break;
+      }
+
+      case "LOAD_UNTIL_MESSAGE": {
+        if (!event.messageId) return;
+        const page = this.getMessagesUntil(event.messageId, event.beforeCreatedAt);
+        if (!page) return;
+        this.sendToSocket(ws, {
+          type: "OLDER_MESSAGES",
+          messages: page.messages,
+          hasMore: page.hasMore,
+          jumpToMessageId: event.messageId,
+        });
+        break;
+      }
+
+      case "SEARCH_MESSAGES": {
+        const query = (event.query ?? "").trim();
+        const requestId = event.requestId ?? "";
+        if (!query) {
+          this.sendToSocket(ws, {
+            type: "SEARCH_RESULTS",
+            requestId,
+            query,
+            results: [],
+            total: 0,
+          });
+          return;
+        }
+        const { results, total } = this.searchMessages(query, 30);
+        this.sendToSocket(ws, {
+          type: "SEARCH_RESULTS",
+          requestId,
+          query,
+          results,
+          total,
+        });
+        break;
+      }
+
+      case "TYPING": {
+        this.broadcast(
+          {
+            type: "USER_TYPING",
+            userId: attachment.userId,
+            displayName: attachment.displayName,
+          },
+          ws
+        );
+        break;
+      }
+    }
+  }
+
+  async webSocketClose(ws: WebSocket, code: number, reason: string): Promise<void> {
+    this.handleDisconnect(ws, code, reason);
+  }
+
+  async webSocketError(ws: WebSocket): Promise<void> {
+    this.handleDisconnect(ws, 1011, "WebSocket error");
+  }
+
+  private handleDisconnect(ws: WebSocket, code: number, reason: string): void {
+    const attachment = ws.deserializeAttachment() as SocketAttachment | null;
+    try {
+      ws.close(code, reason);
+    } catch {
+      // Socket may already be closed
+    }
+
+    if (attachment && !this.hasActiveSocketForUser(attachment.userId, ws)) {
+      this.broadcast({ type: "USER_LEFT", userId: attachment.userId });
+    }
+  }
+
+  private hasActiveSocketForUser(userId: string, exclude?: WebSocket): boolean {
+    for (const sock of this.ctx.getWebSockets()) {
+      if (sock === exclude) continue;
+      const att = sock.deserializeAttachment() as SocketAttachment | null;
+      if (att?.userId === userId) return true;
+    }
+    return false;
+  }
+
+  private getOnlineMembers(): OnlineMember[] {
+    const map = new Map<string, OnlineMember>();
+    for (const sock of this.ctx.getWebSockets()) {
+      const att = sock.deserializeAttachment() as SocketAttachment | null;
+      if (att && !map.has(att.userId)) {
+        map.set(att.userId, {
+          userId: att.userId,
+          username: att.username,
+          displayName: att.displayName,
+        });
+      }
+    }
+    return Array.from(map.values());
+  }
+
+  private hydrateRows(rows: RawMessageRow[]): ChatMessage[] {
+    if (rows.length === 0) return [];
+
+    const placeholders = rows.map(() => "?").join(",");
+    const reactionRows = this.sql
+      .exec<RawReactionRow>(
+        `SELECT message_id, user_id, emoji FROM reactions WHERE message_id IN (${placeholders})`,
+        ...rows.map((r) => r.id)
+      )
+      .toArray();
+
+    const reactionsByMsg = new Map<string, Map<string, string[]>>();
+    for (const r of reactionRows) {
+      let emojiMap = reactionsByMsg.get(r.message_id);
+      if (!emojiMap) {
+        emojiMap = new Map();
+        reactionsByMsg.set(r.message_id, emojiMap);
+      }
+      const list = emojiMap.get(r.emoji) ?? [];
+      list.push(r.user_id);
+      emojiMap.set(r.emoji, list);
+    }
+
+    // Batch lookup reply_to previews for any parent_ids
+    const parentIds = Array.from(
+      new Set(rows.map((r) => r.parent_id).filter((id): id is string => Boolean(id)))
+    );
+    const replyMap = new Map<string, ReplyPreview>();
+    if (parentIds.length > 0) {
+      const parentPlaceholders = parentIds.map(() => "?").join(",");
+      const parentRows = this.sql
+        .exec<RawReplyRow>(
+          `SELECT id, user_name, content FROM messages WHERE id IN (${parentPlaceholders})`,
+          ...parentIds
+        )
+        .toArray();
+      for (const p of parentRows) {
+        replyMap.set(p.id, {
+          id: p.id,
+          user_name: p.user_name,
+          content: p.content,
+        });
+      }
+    }
+
+    return rows.map((row) => {
+      const emojiMap = reactionsByMsg.get(row.id);
+      const reactions: ReactionGroup[] = emojiMap
+        ? Array.from(emojiMap.entries()).map(([emoji, userIds]) => ({
+            emoji,
+            userIds,
+          }))
+        : [];
+
+      return {
+        id: row.id,
+        user_id: row.user_id,
+        user_name: row.user_name,
+        user_avatar: row.user_avatar,
+        content: row.content,
+        parent_id: row.parent_id,
+        reply_to: row.parent_id ? replyMap.get(row.parent_id) ?? null : null,
+        pinned_at: row.pinned_at ?? null,
+        forwarded_from: row.forwarded_from ?? null,
+        created_at: row.created_at,
+        updated_at: row.updated_at,
+        reactions,
+      };
+    });
+  }
+
+  private getRecentMessages(limit: number): { messages: ChatMessage[]; hasMore: boolean } {
+    const rows = this.sql
+      .exec<RawMessageRow>(
+        `SELECT id, user_id, user_name, user_avatar, content, parent_id, pinned_at, forwarded_from, created_at, updated_at
+         FROM messages
+         ORDER BY created_at DESC, id DESC
+         LIMIT ?`,
+        limit + 1
+      )
+      .toArray();
+
+    const hasMore = rows.length > limit;
+    const pageRows = (hasMore ? rows.slice(0, limit) : rows).reverse();
+    return {
+      messages: this.hydrateRows(pageRows),
+      hasMore,
+    };
+  }
+
+  private getOlderMessages(
+    beforeCreatedAt: number,
+    beforeId: string,
+    limit: number
+  ): { messages: ChatMessage[]; hasMore: boolean } {
+    const rows = this.sql
+      .exec<RawMessageRow>(
+        `SELECT id, user_id, user_name, user_avatar, content, parent_id, pinned_at, forwarded_from, created_at, updated_at
+         FROM messages
+         WHERE created_at < ? OR (created_at = ? AND id < ?)
+         ORDER BY created_at DESC, id DESC
+         LIMIT ?`,
+        beforeCreatedAt,
+        beforeCreatedAt,
+        beforeId,
+        limit + 1
+      )
+      .toArray();
+
+    const hasMore = rows.length > limit;
+    const pageRows = (hasMore ? rows.slice(0, limit) : rows).reverse();
+    return {
+      messages: this.hydrateRows(pageRows),
+      hasMore,
+    };
+  }
+
+  private getMessagesUntil(
+    targetMessageId: string,
+    beforeCreatedAt?: number
+  ): { messages: ChatMessage[]; hasMore: boolean } | null {
+    const target = this.sql
+      .exec<{ [key: string]: SqlStorageValue; id: string; created_at: number }>(
+        `SELECT id, created_at FROM messages WHERE id = ?`,
+        targetMessageId
+      )
+      .toArray()[0];
+
+    if (!target) return null;
+
+    // Fetch messages from target up to beforeCreatedAt (or all newer than target if omitted),
+    // plus a small buffer of 10 older messages before target for context.
+    const newerThanTarget =
+      typeof beforeCreatedAt === "number"
+        ? this.sql
+            .exec<RawMessageRow>(
+              `SELECT id, user_id, user_name, user_avatar, content, parent_id, pinned_at, forwarded_from, created_at, updated_at
+               FROM messages
+               WHERE created_at >= ? AND created_at <= ?
+               ORDER BY created_at DESC, id DESC
+               LIMIT 240`,
+              target.created_at,
+              beforeCreatedAt
+            )
+            .toArray()
+        : this.sql
+            .exec<RawMessageRow>(
+              `SELECT id, user_id, user_name, user_avatar, content, parent_id, pinned_at, forwarded_from, created_at, updated_at
+               FROM messages
+               WHERE created_at >= ?
+               ORDER BY created_at DESC, id DESC
+               LIMIT 240`,
+              target.created_at
+            )
+            .toArray();
+
+    const contextBefore = this.sql
+      .exec<RawMessageRow>(
+        `SELECT id, user_id, user_name, user_avatar, content, parent_id, pinned_at, forwarded_from, created_at, updated_at
+         FROM messages
+         WHERE created_at < ? OR (created_at = ? AND id < ?)
+         ORDER BY created_at DESC, id DESC
+         LIMIT 11`,
+        target.created_at,
+        target.created_at,
+        target.id
+      )
+      .toArray();
+
+    const hasMore = contextBefore.length > 10;
+    const contextSlice = hasMore ? contextBefore.slice(0, 10) : contextBefore;
+
+    // Deduplicate and sort chronologically
+    const byId = new Map<string, RawMessageRow>();
+    for (const r of [...newerThanTarget, ...contextSlice]) {
+      byId.set(r.id, r);
+    }
+    const merged = Array.from(byId.values()).sort((a, b) =>
+      a.created_at !== b.created_at ? a.created_at - b.created_at : a.id.localeCompare(b.id)
+    );
+
+    return {
+      messages: this.hydrateRows(merged),
+      hasMore,
+    };
+  }
+
+  private searchMessages(
+    query: string,
+    limit: number
+  ): { results: ChatMessage[]; total: number } {
+    const escaped = query
+      .toLowerCase()
+      .replace(/\\/g, "\\\\")
+      .replace(/%/g, "\\%")
+      .replace(/_/g, "\\_");
+    const pattern = `%${escaped}%`;
+
+    const countRow = this.sql
+      .exec<{ [key: string]: SqlStorageValue; cnt: number }>(
+        `SELECT COUNT(*) AS cnt
+         FROM messages
+         WHERE LOWER(content) LIKE ? ESCAPE '\\' OR LOWER(user_name) LIKE ? ESCAPE '\\'`,
+        pattern,
+        pattern
+      )
+      .toArray()[0];
+
+    const rows = this.sql
+      .exec<RawMessageRow>(
+        `SELECT id, user_id, user_name, user_avatar, content, parent_id, pinned_at, forwarded_from, created_at, updated_at
+         FROM messages
+         WHERE LOWER(content) LIKE ? ESCAPE '\\' OR LOWER(user_name) LIKE ? ESCAPE '\\'
+         ORDER BY created_at DESC, id DESC
+         LIMIT ?`,
+        pattern,
+        pattern,
+        limit
+      )
+      .toArray();
+
+    return {
+      results: this.hydrateRows(rows),
+      total: Number(countRow?.cnt ?? rows.length),
+    };
+  }
+
+  private getPinnedMessages(): ChatMessage[] {
+    const rows = this.sql
+      .exec<RawMessageRow>(
+        `SELECT id, user_id, user_name, user_avatar, content, parent_id, pinned_at, forwarded_from, created_at, updated_at
+         FROM messages
+         WHERE pinned_at IS NOT NULL
+         ORDER BY pinned_at DESC
+         LIMIT 20`
+      )
+      .toArray();
+
+    return this.hydrateRows(rows);
+  }
+
+  private getReactionsForMessage(messageId: string): ReactionGroup[] {
+    const rows = this.sql
+      .exec<RawReactionRow>(
+        `SELECT message_id, user_id, emoji FROM reactions WHERE message_id = ?`,
+        messageId
+      )
+      .toArray();
+
+    const emojiMap = new Map<string, string[]>();
+    for (const r of rows) {
+      const list = emojiMap.get(r.emoji) ?? [];
+      list.push(r.user_id);
+      emojiMap.set(r.emoji, list);
+    }
+
+    return Array.from(emojiMap.entries()).map(([emoji, userIds]) => ({
+      emoji,
+      userIds,
+    }));
+  }
+
+  private sendToSocket(ws: WebSocket, event: WsServerEvent): void {
+    try {
+      ws.send(JSON.stringify(event));
+    } catch {
+      // Ignore closed socket
+    }
+  }
+
+  private broadcast(event: WsServerEvent, exclude?: WebSocket): void {
+    const payload = JSON.stringify(event);
+    for (const sock of this.ctx.getWebSockets()) {
+      if (sock === exclude) continue;
+      try {
+        sock.send(payload);
+      } catch {
+        // Ignore broken sockets; webSocketClose/webSocketError will clean up
+      }
+    }
+  }
+}

@@ -1,0 +1,381 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type {
+  ChatMessage,
+  OnlineMember,
+  WsClientEvent,
+  WsServerEvent,
+} from "../../shared/types";
+
+interface TypingUser {
+  userId: string;
+  displayName: string;
+  expiresAt: number;
+}
+
+export interface RoomSearchState {
+  query: string;
+  results: ChatMessage[];
+  total: number;
+  loading: boolean;
+}
+
+export function useRoomSocket(
+  roomId: string | null,
+  currentUserId: string,
+  onError?: (message: string) => void
+) {
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [pendingJumpId, setPendingJumpId] = useState<string | null>(null);
+  const [pinnedMessages, setPinnedMessages] = useState<ChatMessage[]>([]);
+  const [onlineMembers, setOnlineMembers] = useState<OnlineMember[]>([]);
+  const [typingUsers, setTypingUsers] = useState<TypingUser[]>([]);
+  const [status, setStatus] = useState<"connecting" | "connected" | "disconnected">("disconnected");
+  const [searchState, setSearchState] = useState<RoomSearchState>({
+    query: "",
+    results: [],
+    total: 0,
+    loading: false,
+  });
+
+  const wsRef = useRef<WebSocket | null>(null);
+  const lastTypingSentRef = useRef<number>(0);
+  const activeSearchReqRef = useRef<string>("");
+  const messagesRef = useRef<ChatMessage[]>([]);
+  messagesRef.current = messages;
+  const onErrorRef = useRef(onError);
+  onErrorRef.current = onError;
+
+  useEffect(() => {
+    if (!roomId) return;
+
+    let cancelled = false;
+    let reconnectTimer: number | undefined;
+    let pingTimer: number | undefined;
+    let retryDelay = 1000;
+
+    setMessages([]);
+    setHasMore(false);
+    setLoadingOlder(false);
+    setPendingJumpId(null);
+    setPinnedMessages([]);
+    setOnlineMembers([]);
+    setTypingUsers([]);
+    setSearchState({ query: "", results: [], total: 0, loading: false });
+    activeSearchReqRef.current = "";
+
+    const connect = () => {
+      if (cancelled) return;
+      setStatus("connecting");
+
+      const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+      const ws = new WebSocket(`${proto}//${window.location.host}/ws/rooms/${roomId}`);
+      wsRef.current = ws;
+
+      ws.onopen = () => {
+        if (cancelled) return;
+        setStatus("connected");
+        retryDelay = 1000;
+        // Zero-compute auto-response ping every 25s
+        pingTimer = window.setInterval(() => {
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send("ping");
+          }
+        }, 25_000);
+      };
+
+      ws.onmessage = (ev) => {
+        if (ev.data === "pong") return;
+        let event: WsServerEvent;
+        try {
+          event = JSON.parse(ev.data as string) as WsServerEvent;
+        } catch {
+          return;
+        }
+
+        switch (event.type) {
+          case "INIT":
+            setMessages(event.messages);
+            setHasMore(Boolean(event.hasMore));
+            setLoadingOlder(false);
+            setPinnedMessages(event.pinnedMessages ?? []);
+            setOnlineMembers(event.onlineMembers);
+            break;
+          case "OLDER_MESSAGES":
+            setMessages((prev) => {
+              if (event.messages.length === 0) return prev;
+              const byId = new Map<string, ChatMessage>();
+              for (const m of event.messages) byId.set(m.id, m);
+              for (const m of prev) byId.set(m.id, m);
+              return Array.from(byId.values()).sort((a, b) =>
+                a.created_at !== b.created_at
+                  ? a.created_at - b.created_at
+                  : a.id.localeCompare(b.id)
+              );
+            });
+            setHasMore(Boolean(event.hasMore));
+            setLoadingOlder(false);
+            if (event.jumpToMessageId) {
+              setPendingJumpId(event.jumpToMessageId);
+            }
+            break;
+          case "SEARCH_RESULTS":
+            if (event.requestId !== activeSearchReqRef.current) return;
+            setSearchState({
+              query: event.query,
+              results: event.results,
+              total: event.total,
+              loading: false,
+            });
+            break;
+          case "NEW_MESSAGE":
+            setMessages((prev) => [...prev, event.message]);
+            setTypingUsers((prev) =>
+              prev.filter((u) => u.userId !== event.message.user_id)
+            );
+            break;
+          case "MESSAGE_EDITED":
+            setMessages((prev) =>
+              prev.map((m) => {
+                let next = m;
+                if (m.id === event.messageId) {
+                  next = {
+                    ...next,
+                    content: event.content,
+                    updated_at: event.updatedAt,
+                  };
+                }
+                if (m.reply_to && m.reply_to.id === event.messageId) {
+                  next = {
+                    ...next,
+                    reply_to: { ...m.reply_to, content: event.content },
+                  };
+                }
+                return next;
+              })
+            );
+            setPinnedMessages((prev) =>
+              prev.map((m) =>
+                m.id === event.messageId
+                  ? { ...m, content: event.content, updated_at: event.updatedAt }
+                  : m
+              )
+            );
+            break;
+          case "REACTION_UPDATED":
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === event.messageId ? { ...m, reactions: event.reactions } : m
+              )
+            );
+            break;
+          case "MESSAGES_DELETED": {
+            const deletedSet = new Set(event.messageIds);
+            setMessages((prev) =>
+              prev
+                .filter((m) => !deletedSet.has(m.id))
+                .map((m) =>
+                  m.parent_id && deletedSet.has(m.parent_id)
+                    ? { ...m, reply_to: null }
+                    : m
+                )
+            );
+            setPinnedMessages((prev) =>
+              prev.filter((m) => !deletedSet.has(m.id))
+            );
+            break;
+          }
+          case "MESSAGE_PINNED":
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === event.messageId
+                  ? { ...m, pinned_at: event.pinnedAt }
+                  : m
+              )
+            );
+            setPinnedMessages(event.pinnedMessages ?? []);
+            break;
+          case "USER_JOINED":
+            setOnlineMembers((prev) =>
+              prev.some((m) => m.userId === event.member.userId)
+                ? prev
+                : [...prev, event.member]
+            );
+            break;
+          case "USER_LEFT":
+            setOnlineMembers((prev) =>
+              prev.filter((m) => m.userId !== event.userId)
+            );
+            break;
+          case "USER_TYPING":
+            if (event.userId === currentUserId) return;
+            setTypingUsers((prev) => {
+              const filtered = prev.filter((u) => u.userId !== event.userId);
+              return [
+                ...filtered,
+                {
+                  userId: event.userId,
+                  displayName: event.displayName,
+                  expiresAt: Date.now() + 3000,
+                },
+              ];
+            });
+            break;
+          case "ERROR":
+            onErrorRef.current?.(event.error);
+            break;
+        }
+      };
+
+      ws.onclose = () => {
+        if (pingTimer) clearInterval(pingTimer);
+        if (cancelled) return;
+        setStatus("disconnected");
+        reconnectTimer = window.setTimeout(() => {
+          retryDelay = Math.min(retryDelay * 2, 15_000);
+          connect();
+        }, retryDelay);
+      };
+    };
+
+    connect();
+
+    const typingCleanup = window.setInterval(() => {
+      const now = Date.now();
+      setTypingUsers((prev) => prev.filter((u) => u.expiresAt > now));
+    }, 1000);
+
+    return () => {
+      cancelled = true;
+      if (pingTimer) clearInterval(pingTimer);
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      clearInterval(typingCleanup);
+      wsRef.current?.close();
+      wsRef.current = null;
+    };
+  }, [roomId, currentUserId]);
+
+  const sendEvent = useCallback((event: WsClientEvent) => {
+    if (wsRef.current?.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify(event));
+    }
+  }, []);
+
+  const sendMessage = useCallback(
+    (content: string, parentId?: string | null, forwardedFrom?: string | null) => {
+      sendEvent({ type: "SEND_MESSAGE", content, parentId, forwardedFrom });
+    },
+    [sendEvent]
+  );
+
+  const toggleReaction = useCallback(
+    (messageId: string, emoji: string, currentlyReacted: boolean) => {
+      sendEvent({
+        type: currentlyReacted ? "REMOVE_REACTION" : "ADD_REACTION",
+        messageId,
+        emoji,
+      });
+    },
+    [sendEvent]
+  );
+
+  const editMessage = useCallback(
+    (messageId: string, content: string) => {
+      sendEvent({ type: "EDIT_MESSAGE", messageId, content });
+    },
+    [sendEvent]
+  );
+
+  const deleteMessages = useCallback(
+    (messageIds: string[]) => {
+      if (messageIds.length === 0) return;
+      sendEvent({ type: "DELETE_MESSAGE", messageIds });
+    },
+    [sendEvent]
+  );
+
+  const pinMessage = useCallback(
+    (messageId: string, pinned: boolean) => {
+      sendEvent({ type: "PIN_MESSAGE", messageId, pinned });
+    },
+    [sendEvent]
+  );
+
+  const sendTyping = useCallback(() => {
+    const now = Date.now();
+    if (now - lastTypingSentRef.current < 2500) return;
+    lastTypingSentRef.current = now;
+    sendEvent({ type: "TYPING" });
+  }, [sendEvent]);
+
+  const loadOlderMessages = useCallback(
+    (limit = 40) => {
+      const oldest = messagesRef.current[0];
+      if (!oldest || wsRef.current?.readyState !== WebSocket.OPEN) return;
+      setLoadingOlder(true);
+      sendEvent({
+        type: "LOAD_OLDER",
+        beforeCreatedAt: oldest.created_at,
+        beforeId: oldest.id,
+        limit,
+      });
+    },
+    [sendEvent]
+  );
+
+  const loadUntilMessage = useCallback(
+    (messageId: string) => {
+      if (!messageId || wsRef.current?.readyState !== WebSocket.OPEN) return;
+      const oldest = messagesRef.current[0];
+      setLoadingOlder(true);
+      sendEvent({
+        type: "LOAD_UNTIL_MESSAGE",
+        messageId,
+        beforeCreatedAt: oldest?.created_at,
+      });
+    },
+    [sendEvent]
+  );
+
+  const searchMessages = useCallback(
+    (query: string) => {
+      const trimmed = query.trim();
+      const reqId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      activeSearchReqRef.current = reqId;
+      if (!trimmed) {
+        setSearchState({ query: "", results: [], total: 0, loading: false });
+        return;
+      }
+      setSearchState((prev) => ({ ...prev, query: trimmed, loading: true }));
+      sendEvent({ type: "SEARCH_MESSAGES", query: trimmed, requestId: reqId });
+    },
+    [sendEvent]
+  );
+
+  const clearPendingJump = useCallback(() => {
+    setPendingJumpId(null);
+  }, []);
+
+  return {
+    messages,
+    hasMore,
+    loadingOlder,
+    pendingJumpId,
+    pinnedMessages,
+    onlineMembers,
+    typingUsers,
+    status,
+    searchState,
+    sendMessage,
+    editMessage,
+    toggleReaction,
+    deleteMessages,
+    pinMessage,
+    sendTyping,
+    loadOlderMessages,
+    loadUntilMessage,
+    searchMessages,
+    clearPendingJump,
+  };
+}

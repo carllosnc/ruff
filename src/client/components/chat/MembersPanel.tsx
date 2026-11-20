@@ -1,0 +1,84 @@
+import { AnimatePresence, motion } from "motion/react";
+import { X } from "@phosphor-icons/react";
+import { snappySpring } from "../../lib/motion";
+import { Avatar } from "../ui/Avatar";
+
+export interface RoomMemberItem {
+  id: string;
+  username: string | null;
+  display_name: string | null;
+  avatar_url?: string | null;
+  role: string;
+}
+
+interface MembersPanelProps {
+  open: boolean;
+  members: RoomMemberItem[];
+  onlineUserIds: Set<string>;
+  onClose: () => void;
+}
+
+export function MembersPanel({
+  open,
+  members,
+  onlineUserIds,
+  onClose,
+}: MembersPanelProps) {
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.aside
+          key="members-panel"
+          initial={{ opacity: 0, x: 18, scale: 0.97 }}
+          animate={{ opacity: 1, x: 0, scale: 1 }}
+          exit={{ opacity: 0, x: 14, scale: 0.97 }}
+          transition={snappySpring}
+          className="absolute top-3 right-4 z-30 w-60 max-h-[calc(100%-2rem)] rounded-xl border border-slate-800 bg-slate-900/95 backdrop-blur-md shadow-2xl p-3 overflow-y-auto"
+        >
+          <div className="flex items-center justify-between mb-2.5 px-1">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Members ({members.length})
+            </h3>
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.9 }}
+              onClick={onClose}
+              className="p-1 rounded-md text-slate-500 hover:text-slate-200 hover:bg-slate-800 transition cursor-pointer"
+              title="Close"
+              aria-label="Close member list"
+            >
+              <X size={16} weight="bold" />
+            </motion.button>
+          </div>
+          <div className="space-y-1.5">
+            {members.map((m) => {
+              const label = m.display_name ?? m.username ?? "?";
+              return (
+                <div
+                  key={m.id}
+                  className="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-slate-800/50 transition-colors"
+                >
+                  <Avatar
+                    name={label}
+                    src={m.avatar_url}
+                    size="sm"
+                    variant="neutral"
+                    online={onlineUserIds.has(m.id)}
+                  />
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-slate-200 truncate">
+                      {label}
+                    </p>
+                    <p className="text-[10px] text-slate-500 truncate">
+                      {m.role}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </motion.aside>
+      )}
+    </AnimatePresence>
+  );
+}
