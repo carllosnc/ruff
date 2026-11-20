@@ -31,7 +31,7 @@ export function PinnedMessageBanner({
           animate={{ opacity: 1, height: "auto" }}
           exit={{ opacity: 0, height: 0 }}
           transition={fastEase}
-          className="shrink-0 overflow-hidden border-b border-slate-800/80 bg-slate-900/70"
+          className="shrink-0 overflow-hidden border-b border-sapphire-700/50 bg-sapphire-900/75"
         >
           <div className="px-5 py-2 flex items-center justify-between gap-3">
             <button
@@ -39,8 +39,8 @@ export function PinnedMessageBanner({
               onClick={() => onSelectPinned(activePinned.id)}
               className="flex items-center gap-2.5 min-w-0 flex-1 text-left group cursor-pointer"
             >
-              <div className="w-0.5 h-7 rounded-full bg-indigo-400 shrink-0" />
-              <PushPin size={16} weight="duotone" className="text-indigo-400 shrink-0" />
+              <div className="w-0.5 h-7 rounded-full bg-cobalt-400 shrink-0" />
+              <PushPin size={16} weight="duotone" className="text-cobalt-300 shrink-0" />
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div
                   key={activePinned.id}
@@ -50,19 +50,19 @@ export function PinnedMessageBanner({
                   transition={fastEase}
                   className="min-w-0 flex-1"
                 >
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-indigo-300 leading-tight">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-cobalt-200 leading-tight">
                     <span>
                       Pinned Message
                       {pinnedMessages.length > 1
                         ? ` #${(pinnedIndex % pinnedMessages.length) + 1} of ${pinnedMessages.length}`
                         : ""}
                     </span>
-                    <span className="text-slate-500 font-normal">•</span>
-                    <span className="text-slate-300 font-medium truncate">
+                    <span className="text-sapphire-500 font-normal">•</span>
+                    <span className="text-sapphire-200 font-medium truncate">
                       {activePinned.user_name}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-400 truncate group-hover:text-slate-200 transition-colors">
+                  <p className="text-xs text-sapphire-300 truncate group-hover:text-sapphire-100 transition-colors">
                     {stripFormatting(activePinned.content)}
                   </p>
                 </motion.div>
@@ -72,7 +72,7 @@ export function PinnedMessageBanner({
               type="button"
               whileTap={{ scale: 0.9 }}
               onClick={() => onUnpin(activePinned.id)}
-              className="p-1.5 rounded-md text-slate-500 hover:text-slate-200 hover:bg-slate-800 transition cursor-pointer shrink-0"
+              className="p-1.5 rounded-md text-sapphire-400 hover:text-sapphire-100 hover:bg-sapphire-800 transition cursor-pointer shrink-0"
               title="Unpin message"
               aria-label="Unpin message"
             >
