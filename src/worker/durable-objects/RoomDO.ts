@@ -2,12 +2,14 @@ import { DurableObject } from "cloudflare:workers";
 import type { Env } from "../env";
 import type {
   ChatMessage,
+  MessageEmbed,
   OnlineMember,
   ReactionGroup,
   ReplyPreview,
   WsClientEvent,
   WsServerEvent,
 } from "../../shared/types";
+import { unfurlMessageUrls } from "../lib/unfurl";
 
 interface SocketAttachment {
   userId: string;
@@ -29,6 +31,7 @@ interface RawMessageRow {
   forwarded_from: string | null;
   created_at: number;
   updated_at: number | null;
+  embeds_json: string | null;
 }
 
 interface RawReactionRow {
@@ -69,7 +72,8 @@ export class RoomDO extends DurableObject<Env> {
           pinned_at INTEGER NULL,
           forwarded_from TEXT NULL,
           created_at INTEGER NOT NULL,
-          updated_at INTEGER NULL
+          updated_at INTEGER NULL,
+          embeds_json TEXT NULL
         );
         CREATE INDEX IF NOT EXISTS idx_messages_created ON messages(created_at DESC);
         CREATE TABLE IF NOT EXISTS reactions (
@@ -93,6 +97,9 @@ export class RoomDO extends DurableObject<Env> {
       }
       if (!cols.includes("forwarded_from")) {
         this.sql.exec("ALTER TABLE messages ADD COLUMN forwarded_from TEXT NULL");
+      }
+      if (!cols.includes("embeds_json")) {
+        this.sql.exec("ALTER TABLE messages ADD COLUMN embeds_json TEXT NULL");
       }
     });
   }
@@ -147,9 +154,11 @@ export class RoomDO extends DurableObject<Env> {
           created_at: now,
           updated_at: null,
           reactions: [],
+          embeds: [],
         };
 
         this.broadcast({ type: "NEW_MESSAGE", message });
+        this.scheduleUnfurl(id, content);
       });
 
       return new Response(JSON.stringify({ ok: true }), {
@@ -286,9 +295,11 @@ export class RoomDO extends DurableObject<Env> {
           created_at: now,
           updated_at: null,
           reactions: [],
+          embeds: [],
         };
 
         this.broadcast({ type: "NEW_MESSAGE", message });
+        this.scheduleUnfurl(id, content);
         break;
       }
 
@@ -320,7 +331,7 @@ export class RoomDO extends DurableObject<Env> {
 
         const updatedAt = Date.now();
         this.sql.exec(
-          `UPDATE messages SET content = ?, updated_at = ? WHERE id = ?`,
+          `UPDATE messages SET content = ?, updated_at = ?, embeds_json = NULL WHERE id = ?`,
           content,
           updatedAt,
           event.messageId
@@ -332,6 +343,7 @@ export class RoomDO extends DurableObject<Env> {
           content,
           updatedAt,
         });
+        this.scheduleUnfurl(event.messageId, content, true);
         break;
       }
 
@@ -586,6 +598,16 @@ export class RoomDO extends DurableObject<Env> {
           }))
         : [];
 
+      let embeds: MessageEmbed[] = [];
+      if (row.embeds_json) {
+        try {
+          const parsed = JSON.parse(row.embeds_json);
+          if (Array.isArray(parsed)) embeds = parsed;
+        } catch {
+          embeds = [];
+        }
+      }
+
       return {
         id: row.id,
         user_id: row.user_id,
@@ -599,14 +621,18 @@ export class RoomDO extends DurableObject<Env> {
         created_at: row.created_at,
         updated_at: row.updated_at,
         reactions,
+        embeds,
       };
     });
   }
 
+  private static readonly MESSAGE_COLUMNS =
+    "id, user_id, user_name, user_avatar, content, parent_id, pinned_at, forwarded_from, created_at, updated_at, embeds_json";
+
   private getRecentMessages(limit: number): { messages: ChatMessage[]; hasMore: boolean } {
     const rows = this.sql
       .exec<RawMessageRow>(
-        `SELECT id, user_id, user_name, user_avatar, content, parent_id, pinned_at, forwarded_from, created_at, updated_at
+        `SELECT ${RoomDO.MESSAGE_COLUMNS}
          FROM messages
          ORDER BY created_at DESC, id DESC
          LIMIT ?`,
@@ -629,7 +655,7 @@ export class RoomDO extends DurableObject<Env> {
   ): { messages: ChatMessage[]; hasMore: boolean } {
     const rows = this.sql
       .exec<RawMessageRow>(
-        `SELECT id, user_id, user_name, user_avatar, content, parent_id, pinned_at, forwarded_from, created_at, updated_at
+        `SELECT ${RoomDO.MESSAGE_COLUMNS}
          FROM messages
          WHERE created_at < ? OR (created_at = ? AND id < ?)
          ORDER BY created_at DESC, id DESC
@@ -668,7 +694,7 @@ export class RoomDO extends DurableObject<Env> {
       typeof beforeCreatedAt === "number"
         ? this.sql
             .exec<RawMessageRow>(
-              `SELECT id, user_id, user_name, user_avatar, content, parent_id, pinned_at, forwarded_from, created_at, updated_at
+              `SELECT ${RoomDO.MESSAGE_COLUMNS}
                FROM messages
                WHERE created_at >= ? AND created_at <= ?
                ORDER BY created_at DESC, id DESC
@@ -679,7 +705,7 @@ export class RoomDO extends DurableObject<Env> {
             .toArray()
         : this.sql
             .exec<RawMessageRow>(
-              `SELECT id, user_id, user_name, user_avatar, content, parent_id, pinned_at, forwarded_from, created_at, updated_at
+              `SELECT ${RoomDO.MESSAGE_COLUMNS}
                FROM messages
                WHERE created_at >= ?
                ORDER BY created_at DESC, id DESC
@@ -690,7 +716,7 @@ export class RoomDO extends DurableObject<Env> {
 
     const contextBefore = this.sql
       .exec<RawMessageRow>(
-        `SELECT id, user_id, user_name, user_avatar, content, parent_id, pinned_at, forwarded_from, created_at, updated_at
+        `SELECT ${RoomDO.MESSAGE_COLUMNS}
          FROM messages
          WHERE created_at < ? OR (created_at = ? AND id < ?)
          ORDER BY created_at DESC, id DESC
@@ -742,7 +768,7 @@ export class RoomDO extends DurableObject<Env> {
 
     const rows = this.sql
       .exec<RawMessageRow>(
-        `SELECT id, user_id, user_name, user_avatar, content, parent_id, pinned_at, forwarded_from, created_at, updated_at
+        `SELECT ${RoomDO.MESSAGE_COLUMNS}
          FROM messages
          WHERE LOWER(content) LIKE ? ESCAPE '\\' OR LOWER(user_name) LIKE ? ESCAPE '\\'
          ORDER BY created_at DESC, id DESC
@@ -762,7 +788,7 @@ export class RoomDO extends DurableObject<Env> {
   private getPinnedMessages(): ChatMessage[] {
     const rows = this.sql
       .exec<RawMessageRow>(
-        `SELECT id, user_id, user_name, user_avatar, content, parent_id, pinned_at, forwarded_from, created_at, updated_at
+        `SELECT ${RoomDO.MESSAGE_COLUMNS}
          FROM messages
          WHERE pinned_at IS NOT NULL
          ORDER BY pinned_at DESC
@@ -771,6 +797,45 @@ export class RoomDO extends DurableObject<Env> {
       .toArray();
 
     return this.hydrateRows(rows);
+  }
+
+  private scheduleUnfurl(
+    messageId: string,
+    content: string,
+    clearIfEmpty = false
+  ): void {
+    this.ctx.waitUntil(
+      (async () => {
+        try {
+          const embeds = await unfurlMessageUrls(content);
+          if (embeds.length === 0 && !clearIfEmpty) return;
+
+          // Ensure message still exists and content wasn't edited again while fetching
+          const current = this.sql
+            .exec<{ [key: string]: SqlStorageValue; content: string }>(
+              `SELECT content FROM messages WHERE id = ?`,
+              messageId
+            )
+            .toArray()[0];
+
+          if (!current || current.content !== content) return;
+
+          this.sql.exec(
+            `UPDATE messages SET embeds_json = ? WHERE id = ?`,
+            embeds.length > 0 ? JSON.stringify(embeds) : null,
+            messageId
+          );
+
+          this.broadcast({
+            type: "MESSAGE_EMBEDS_UPDATED",
+            messageId,
+            embeds,
+          });
+        } catch (err) {
+          console.error("Failed to unfurl message URLs:", err);
+        }
+      })()
+    );
   }
 
   private getReactionsForMessage(messageId: string): ReactionGroup[] {
