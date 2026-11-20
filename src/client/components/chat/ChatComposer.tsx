@@ -29,7 +29,7 @@ import {
   FORMAT_ACTIONS,
   type FormatAction,
 } from "../../lib/formatSelection";
-import { stripFormatting } from "../../lib/formatText";
+import { renderComposerPreview, stripFormatting } from "../../lib/formatText";
 import { fastEase, snappySpring } from "../../lib/motion";
 
 interface ChatComposerProps {
@@ -47,7 +47,7 @@ interface ChatComposerProps {
   onCancelEdit: () => void;
 }
 
-const MAX_TEXTAREA_HEIGHT = 128;
+const MAX_TEXTAREA_HEIGHT = 144;
 
 function FormatIcon({ id }: { id: FormatAction["id"] }) {
   switch (id) {
@@ -86,6 +86,7 @@ export function ChatComposer({
   const [showToolbar, setShowToolbar] = useState(false);
   const [hasSelection, setHasSelection] = useState(false);
   const wasEditingRef = useRef(false);
+  const backdropRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setDraft("");
@@ -116,6 +117,9 @@ export function ChatComposer({
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, MAX_TEXTAREA_HEIGHT)}px`;
+    if (backdropRef.current) {
+      backdropRef.current.scrollTop = el.scrollTop;
+    }
   }, [draft, textareaRef]);
 
   const syncSelectionState = useCallback(() => {
@@ -222,7 +226,7 @@ export function ChatComposer({
       exit={{ opacity: 0, y: 6 }}
       transition={fastEase}
       onSubmit={handleSubmit}
-      className="relative p-4 pt-1"
+      className="ruff-composer-bar pointer-events-none relative px-5 pb-4 pt-0 w-full max-w-[calc(48rem+2.5rem)] mx-auto"
     >
       {/* Floating Formatting Pill when text is highlighted */}
       <AnimatePresence>
@@ -233,7 +237,7 @@ export function ChatComposer({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 4, scale: 0.95 }}
             transition={snappySpring}
-            className="absolute -top-9 left-5 z-20 flex items-center gap-0.5 rounded-full border border-slate-700/80 bg-[#151e2c]/95 backdrop-blur-md px-1.5 py-1 shadow-xl"
+            className="pointer-events-auto absolute -top-9 left-5 z-20 flex items-center gap-0.5 rounded-full border border-sapphire-700/80 bg-sapphire-850/95 backdrop-blur-xl px-1.5 py-1 shadow-xl"
           >
             {FORMAT_ACTIONS.slice(0, 6).map((action) => (
               <motion.button
@@ -244,7 +248,7 @@ export function ChatComposer({
                 onClick={() => applyFormat(action)}
                 title={`${action.label} (${action.shortcut})`}
                 aria-label={action.label}
-                className="p-1.5 rounded-full text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                className="p-1.5 rounded-full text-sapphire-200 hover:text-sapphire-50 hover:bg-sapphire-800/80 transition-colors cursor-pointer"
               >
                 <FormatIcon id={action.id} />
               </motion.button>
@@ -254,10 +258,10 @@ export function ChatComposer({
       </AnimatePresence>
 
       <div
-        className={`rounded-xl border bg-slate-900 transition-colors overflow-hidden ${
+        className={`pointer-events-auto rounded-2xl border bg-sapphire-850 shadow-[var(--shadow-composer)] transition-colors overflow-hidden ${
           isEditing
-            ? "border-amber-500/50 focus-within:border-amber-400"
-            : "border-slate-800 focus-within:border-indigo-500"
+            ? "border-amber-500/60 focus-within:border-amber-400"
+            : "border-sapphire-700/85 focus-within:border-cobalt-400"
         }`}
       >
         {/* Reply / Edit Context Banner */}
@@ -269,7 +273,7 @@ export function ChatComposer({
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
               transition={fastEase}
-              className="overflow-hidden border-b border-slate-800/80 bg-slate-950/50"
+              className="overflow-hidden border-b border-sapphire-700/50 bg-sapphire-950/90"
             >
               <div className="flex items-center justify-between gap-3 px-3.5 py-2">
                 <div className="flex items-center gap-2 min-w-0">
@@ -278,7 +282,7 @@ export function ChatComposer({
                     <p className="text-[11px] font-semibold text-amber-300 leading-tight">
                       Editing message
                     </p>
-                    <p className="text-xs text-slate-400 truncate">
+                    <p className="text-xs text-sapphire-300 truncate">
                       {stripFormatting(editingMessage.content)}
                     </p>
                   </div>
@@ -287,7 +291,7 @@ export function ChatComposer({
                   type="button"
                   whileTap={{ scale: 0.9 }}
                   onClick={handleCancelEdit}
-                  className="p-1 rounded-md text-slate-500 hover:text-slate-200 hover:bg-slate-800 transition cursor-pointer shrink-0"
+                  className="p-1 rounded-md text-sapphire-400 hover:text-sapphire-100 hover:bg-sapphire-800 transition cursor-pointer shrink-0"
                   title="Cancel edit (Esc)"
                   aria-label="Cancel edit"
                 >
@@ -302,16 +306,16 @@ export function ChatComposer({
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
               transition={fastEase}
-              className="overflow-hidden border-b border-slate-800/80 bg-slate-950/50"
+              className="overflow-hidden border-b border-sapphire-700/50 bg-sapphire-950/90"
             >
               <div className="flex items-center justify-between gap-3 px-3.5 py-2">
                 <div className="flex items-center gap-2 min-w-0">
-                  <ArrowBendUpLeft size={16} className="text-indigo-400 shrink-0" />
+                  <ArrowBendUpLeft size={16} className="text-cobalt-300 shrink-0" />
                   <div className="min-w-0">
-                    <p className="text-[11px] font-semibold text-indigo-300 leading-tight">
+                    <p className="text-[11px] font-semibold text-cobalt-200 leading-tight">
                       Replying to {replyingTo.user_name}
                     </p>
-                    <p className="text-xs text-slate-400 truncate">
+                    <p className="text-xs text-sapphire-300 truncate">
                       {stripFormatting(replyingTo.content)}
                     </p>
                   </div>
@@ -320,7 +324,7 @@ export function ChatComposer({
                   type="button"
                   whileTap={{ scale: 0.9 }}
                   onClick={onCancelReply}
-                  className="p-1 rounded-md text-slate-500 hover:text-slate-200 hover:bg-slate-800 transition cursor-pointer shrink-0"
+                  className="p-1 rounded-md text-sapphire-400 hover:text-sapphire-100 hover:bg-sapphire-800 transition cursor-pointer shrink-0"
                   title="Cancel reply"
                   aria-label="Cancel reply"
                 >
@@ -340,7 +344,7 @@ export function ChatComposer({
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
               transition={fastEase}
-              className="overflow-hidden border-b border-slate-800/80 bg-slate-950/40"
+              className="overflow-hidden border-b border-sapphire-700/50 bg-sapphire-900/50"
             >
               <div className="flex items-center gap-1 px-2.5 py-1.5">
                 {FORMAT_ACTIONS.map((action) => (
@@ -352,7 +356,7 @@ export function ChatComposer({
                     onClick={() => applyFormat(action)}
                     title={`${action.label} (${action.shortcut})`}
                     aria-label={action.label}
-                    className="p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                    className="p-1.5 rounded-md text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-800 transition-colors cursor-pointer"
                   >
                     <FormatIcon id={action.id} />
                   </motion.button>
@@ -362,7 +366,8 @@ export function ChatComposer({
           )}
         </AnimatePresence>
 
-        <div className="flex items-end gap-2 px-3 py-2">
+        {/* Single-Row Composer: [Aa] [Textarea] [Send] */}
+        <div className="flex items-end gap-2 px-2.5 py-2">
           <motion.button
             type="button"
             whileTap={{ scale: 0.92 }}
@@ -371,35 +376,54 @@ export function ChatComposer({
             title="Toggle text formatting"
             aria-label="Toggle text formatting"
             aria-expanded={showToolbar}
-            className={`px-2 py-1.5 rounded-lg text-xs font-semibold tracking-tight transition-colors cursor-pointer shrink-0 ${
+            className={`h-8.5 px-2.5 rounded-xl text-xs font-semibold tracking-tight transition-colors cursor-pointer shrink-0 flex items-center justify-center ${
               showToolbar
-                ? "bg-indigo-500/20 text-indigo-300 border border-indigo-500/30"
-                : "text-slate-400 hover:text-slate-200 hover:bg-slate-800 border border-transparent"
+                ? "bg-cobalt-500/20 text-cobalt-200 border border-cobalt-400/40"
+                : "text-sapphire-300 hover:text-sapphire-100 hover:bg-sapphire-800 border border-transparent"
             }`}
           >
             Aa
           </motion.button>
 
-          <textarea
-            ref={textareaRef}
-            rows={1}
-            value={draft}
-            onChange={(e) => {
-              setDraft(e.target.value);
-              if (!isEditing) onTyping();
-            }}
-            onSelect={syncSelectionState}
-            onKeyUp={syncSelectionState}
-            onMouseUp={syncSelectionState}
-            onBlur={() => setHasSelection(false)}
-            onKeyDown={handleKeyDown}
-            placeholder={
-              isEditing
-                ? "Edit your message..."
-                : `Message ${isDm ? roomName : `#${roomName}`} (Shift+Enter for new line)`
-            }
-            className="flex-1 resize-none bg-transparent text-[14.5px] leading-[1.48] tracking-[-0.006em] text-white placeholder-slate-500 focus:outline-none max-h-32 py-1"
-          />
+          <div className="relative flex-1 min-w-0 py-1">
+            <div
+              ref={backdropRef}
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-1 bottom-1 overflow-hidden text-base leading-[1.55] tracking-[-0.006em] text-sapphire-50 whitespace-pre-wrap [overflow-wrap:anywhere]"
+            >
+              {draft ? (
+                <>
+                  {renderComposerPreview(draft)}
+                  {draft.endsWith("\n") ? "\u200B" : null}
+                </>
+              ) : null}
+            </div>
+            <textarea
+              ref={textareaRef}
+              rows={1}
+              value={draft}
+              onChange={(e) => {
+                setDraft(e.target.value);
+                if (!isEditing) onTyping();
+              }}
+              onScroll={(e) => {
+                if (backdropRef.current) {
+                  backdropRef.current.scrollTop = e.currentTarget.scrollTop;
+                }
+              }}
+              onSelect={syncSelectionState}
+              onKeyUp={syncSelectionState}
+              onMouseUp={syncSelectionState}
+              onBlur={() => setHasSelection(false)}
+              onKeyDown={handleKeyDown}
+              placeholder={
+                isEditing
+                  ? "Edit your message..."
+                  : `Message ${isDm ? roomName : `#${roomName}`}...`
+              }
+              className="relative z-10 w-full block resize-none bg-transparent text-base leading-[1.55] tracking-[-0.006em] text-transparent caret-sapphire-50 selection:bg-cobalt-500/30 placeholder-sapphire-400 focus:outline-none max-h-36 scrollbar-none"
+            />
+          </div>
 
           <motion.button
             type="submit"
@@ -407,16 +431,16 @@ export function ChatComposer({
             whileTap={canSubmit ? { scale: 0.92 } : undefined}
             disabled={!canSubmit}
             aria-label={isEditing ? "Save edit" : "Send message"}
-            className={`p-2 rounded-lg text-white disabled:opacity-40 cursor-pointer transition-colors shrink-0 ${
+            className={`h-8.5 w-8.5 rounded-xl flex items-center justify-center disabled:opacity-40 cursor-pointer transition-colors shrink-0 ${
               isEditing
-                ? "bg-amber-600 hover:bg-amber-500"
-                : "bg-indigo-600 hover:bg-indigo-500"
+                ? "bg-amber-500 hover:bg-amber-400 text-sapphire-950"
+                : "bg-cobalt-500 hover:bg-cobalt-400 text-white"
             }`}
           >
             {isEditing ? (
-              <Check size={19} weight="bold" />
+              <Check size={17} weight="bold" />
             ) : (
-              <PaperPlaneRight size={19} weight="fill" />
+              <PaperPlaneRight size={17} weight="fill" />
             )}
           </motion.button>
         </div>
