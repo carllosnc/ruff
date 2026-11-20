@@ -1,4 +1,6 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
+import { Check, Copy } from "@phosphor-icons/react";
+import { copyToClipboard } from "./clipboard";
 
 // Matches inline code, bold, underline, strikethrough, highlight, italic, or http(s) URLs.
 // Italic uses negative lookbehind/lookahead so a stray "**" is never half-consumed as "*".
@@ -53,8 +55,8 @@ function renderInline(
           key={key}
           className={
             isLight
-              ? "rounded bg-slate-100 border border-slate-200 px-1.5 py-0.5 font-mono text-[0.86em] text-indigo-700"
-              : "rounded bg-black/30 border border-white/10 px-1.5 py-0.5 font-mono text-[0.86em] text-indigo-200"
+              ? "rounded bg-neutral-100 border border-neutral-200 px-1.5 py-0.5 font-mono text-[0.9em] text-neutral-900"
+              : "rounded bg-sapphire-800/85 border border-sapphire-700/80 px-1.5 py-0.5 font-mono text-[0.9em] text-cobalt-100"
           }
         >
           {code.slice(1, -1)}
@@ -64,7 +66,7 @@ function renderInline(
       nodes.push(
         <strong
           key={key}
-          className={isLight ? "font-[750] text-slate-950" : "font-[750] text-white"}
+          className={isLight ? "font-[750] text-neutral-950" : "font-[750] text-sapphire-50"}
         >
           {renderInline(bold.slice(2, -2), tone, depth + 1, key)}
         </strong>
@@ -75,8 +77,8 @@ function renderInline(
           key={key}
           className={
             isLight
-              ? "underline underline-offset-3 decoration-slate-400 text-slate-900"
-              : "underline underline-offset-3 decoration-slate-300/90 text-slate-100"
+              ? "underline underline-offset-3 decoration-neutral-400 text-neutral-900"
+              : "underline underline-offset-3 decoration-sapphire-300/80 text-sapphire-50"
           }
         >
           {renderInline(underline.slice(2, -2), tone, depth + 1, key)}
@@ -95,7 +97,7 @@ function renderInline(
           className={
             isLight
               ? "rounded bg-amber-200/80 text-amber-950 px-1 py-0.2"
-              : "rounded bg-amber-400/25 text-amber-100 px-1 py-0.2"
+              : "rounded bg-amber-400/30 text-sapphire-50 px-1 py-0.2"
           }
         >
           {renderInline(highlight.slice(2, -2), tone, depth + 1, key)}
@@ -107,8 +109,8 @@ function renderInline(
           key={key}
           className={
             isLight
-              ? "italic text-indigo-700 tracking-[0.005em]"
-              : "italic text-indigo-200 tracking-[0.005em]"
+              ? "italic text-neutral-700 tracking-[0.005em]"
+              : "italic text-cobalt-200/90 tracking-[0.005em]"
           }
         >
           {renderInline(italic.slice(1, -1), tone, depth + 1, key)}
@@ -125,8 +127,8 @@ function renderInline(
             onClick={(e) => e.stopPropagation()}
             className={
               isLight
-                ? "text-indigo-600 hover:text-indigo-500 underline underline-offset-2"
-                : "text-sky-300 hover:text-sky-200 underline underline-offset-2"
+                ? "text-neutral-900 hover:text-black underline decoration-neutral-400 underline-offset-2"
+                : "text-cobalt-300 hover:text-cobalt-200 underline decoration-cobalt-400/50 hover:decoration-cobalt-300 underline-offset-2"
             }
           >
             {cleanUrl}
@@ -148,6 +150,175 @@ function renderInline(
   return nodes;
 }
 
+/**
+ * Renders live inline formatting for the composer backdrop overlay while
+ * preserving exact character widths so the transparent textarea caret stays aligned.
+ */
+export function renderComposerPreview(
+  text: string,
+  depth = 0,
+  keyPrefix = "cp"
+): ReactNode[] {
+  if (!text) return [];
+  if (depth > 3) return [text];
+
+  const nodes: ReactNode[] = [];
+  let lastIndex = 0;
+  const regex = new RegExp(INLINE_TOKEN_RE.source, "g");
+  let match: RegExpExecArray | null;
+  let idx = 0;
+
+  while ((match = regex.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      nodes.push(text.slice(lastIndex, match.index));
+    }
+
+    const key = `${keyPrefix}-${depth}-${idx++}`;
+    const [full, code, bold, underline, strike, highlight, italic, url] = match;
+
+    if (code) {
+      nodes.push(
+        <span
+          key={key}
+          className="rounded-xs bg-sapphire-800/80 text-cobalt-200 ring-1 ring-inset ring-sapphire-700/70"
+        >
+          <span className="text-sapphire-400/55">`</span>
+          {code.slice(1, -1)}
+          <span className="text-sapphire-400/55">`</span>
+        </span>
+      );
+    } else if (bold) {
+      nodes.push(
+        <span key={key} className="[text-shadow:0_0_0.65px_currentColor] text-sapphire-50">
+          <span className="text-sapphire-400/55 [text-shadow:none]">**</span>
+          {renderComposerPreview(bold.slice(2, -2), depth + 1, key)}
+          <span className="text-sapphire-400/55 [text-shadow:none]">**</span>
+        </span>
+      );
+    } else if (underline) {
+      nodes.push(
+        <span key={key} className="underline underline-offset-3 decoration-sapphire-300/80">
+          <span className="text-sapphire-400/55 no-underline">__</span>
+          {renderComposerPreview(underline.slice(2, -2), depth + 1, key)}
+          <span className="text-sapphire-400/55 no-underline">__</span>
+        </span>
+      );
+    } else if (strike) {
+      nodes.push(
+        <span key={key} className="line-through opacity-65">
+          <span className="text-sapphire-400/55">~~</span>
+          {renderComposerPreview(strike.slice(2, -2), depth + 1, key)}
+          <span className="text-sapphire-400/55">~~</span>
+        </span>
+      );
+    } else if (highlight) {
+      nodes.push(
+        <mark
+          key={key}
+          className="rounded-xs bg-amber-400/35 text-sapphire-50"
+        >
+          <span className="text-sapphire-400/55">==</span>
+          {renderComposerPreview(highlight.slice(2, -2), depth + 1, key)}
+          <span className="text-sapphire-400/55">==</span>
+        </mark>
+      );
+    } else if (italic) {
+      nodes.push(
+        <em key={key} className="italic">
+          <span className="text-sapphire-400/55 not-italic">*</span>
+          {renderComposerPreview(italic.slice(1, -1), depth + 1, key)}
+          <span className="text-sapphire-400/55 not-italic">*</span>
+        </em>
+      );
+    } else if (url) {
+      nodes.push(
+        <span key={key} className="text-cobalt-300 underline underline-offset-2">
+          {full}
+        </span>
+      );
+    }
+
+    lastIndex = match.index + full.length;
+  }
+
+  if (lastIndex < text.length) {
+    nodes.push(text.slice(lastIndex));
+  }
+
+  return nodes;
+}
+
+function CodeBlock({
+  code,
+  lang,
+  isLight,
+}: {
+  code: string;
+  lang: string;
+  isLight: boolean;
+}) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const ok = await copyToClipboard(code);
+    if (!ok) return;
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1800);
+  };
+
+  return (
+    <div
+      className={
+        isLight
+          ? "my-2 rounded-lg border border-neutral-200 bg-neutral-100 overflow-hidden"
+          : "my-2 rounded-lg border border-sapphire-700/80 bg-sapphire-950 overflow-hidden"
+      }
+    >
+      <div
+        className={
+          isLight
+            ? "flex items-center justify-between px-3 py-1.5 border-b border-neutral-200 bg-neutral-200/50 text-[11px] font-mono text-neutral-600"
+            : "flex items-center justify-between px-3 py-1.5 border-b border-sapphire-700/70 bg-sapphire-800/60 text-[11px] font-mono text-sapphire-200"
+        }
+      >
+        <span className="uppercase tracking-wider">{lang || "code"}</span>
+        <button
+          type="button"
+          onClick={handleCopy}
+          className={
+            isLight
+              ? "inline-flex items-center gap-1 text-neutral-600 hover:text-neutral-900 cursor-pointer transition-colors"
+              : "inline-flex items-center gap-1 text-sapphire-300 hover:text-sapphire-50 cursor-pointer transition-colors"
+          }
+          title="Copy code"
+        >
+          {copied ? (
+            <>
+              <Check size={13} weight="bold" className="text-emerald-500" />
+              <span>Copied</span>
+            </>
+          ) : (
+            <>
+              <Copy size={13} />
+              <span>Copy</span>
+            </>
+          )}
+        </button>
+      </div>
+      <pre
+        className={
+          isLight
+            ? "px-3.5 py-2.5 text-[13.5px] leading-[1.55] font-mono text-neutral-800 overflow-x-auto whitespace-pre"
+            : "px-3.5 py-2.5 text-[13.5px] leading-[1.55] font-mono text-sapphire-100 overflow-x-auto whitespace-pre"
+        }
+      >
+        <code>{code}</code>
+      </pre>
+    </div>
+  );
+}
+
 export function FormattedText({
   text,
   tone = "dark",
@@ -164,22 +335,20 @@ export function FormattedText({
       {parts.map((part, idx) => {
         if (!part) return null;
         if (part.startsWith("```") && part.endsWith("```") && part.length >= 6) {
-          const inner = part
-            .slice(3, -3)
+          const raw = part.slice(3, -3);
+          const langMatch = raw.match(/^([a-zA-Z0-9_-]+)\n/);
+          const lang = langMatch ? langMatch[1] : "";
+          const inner = raw
             .replace(/^[a-zA-Z0-9_-]+\n/, "")
             .replace(/^\n/, "")
             .replace(/\n$/, "");
           return (
-            <pre
+            <CodeBlock
               key={`cb-${idx}`}
-              className={
-                isLight
-                  ? "my-1.5 rounded-md bg-slate-100 border border-slate-200 px-3 py-2 text-[12.5px] leading-[1.55] font-mono text-slate-800 overflow-x-auto whitespace-pre"
-                  : "my-1.5 rounded-md bg-black/35 border border-white/10 px-3 py-2 text-[12.5px] leading-[1.55] font-mono text-slate-200 overflow-x-auto whitespace-pre"
-              }
-            >
-              <code>{inner}</code>
-            </pre>
+              code={inner}
+              lang={lang}
+              isLight={isLight}
+            />
           );
         }
         return (
