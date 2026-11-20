@@ -12,16 +12,17 @@ interface TypingIndicatorProps {
 
 export function TypingIndicator({ typingUsers }: TypingIndicatorProps) {
   return (
-    <div className="h-5 px-5 text-xs text-slate-400 flex items-center">
-      <AnimatePresence>
-        {typingUsers.length > 0 && (
-          <motion.div
-            initial={{ opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 4 }}
-            transition={fastEase}
-            className="flex items-center gap-1.5"
-          >
+    <AnimatePresence initial={false}>
+      {typingUsers.length > 0 && (
+        <motion.div
+          key="typing-indicator"
+          initial={{ opacity: 0, height: 0 }}
+          animate={{ opacity: 1, height: "auto" }}
+          exit={{ opacity: 0, height: 0 }}
+          transition={fastEase}
+          className="overflow-hidden px-5 w-full max-w-3xl mx-auto text-xs text-sapphire-300"
+        >
+          <div className="flex items-center gap-1.5 py-1">
             <span className="inline-flex items-center gap-0.5">
               {[0, 1, 2].map((dot) => (
                 <motion.span
@@ -33,7 +34,7 @@ export function TypingIndicator({ typingUsers }: TypingIndicatorProps) {
                     delay: dot * 0.14,
                     ease: "easeInOut",
                   }}
-                  className="h-1 w-1 rounded-full bg-indigo-400"
+                  className="h-1 w-1 rounded-full bg-cobalt-400"
                 />
               ))}
             </span>
@@ -41,9 +42,9 @@ export function TypingIndicator({ typingUsers }: TypingIndicatorProps) {
               {typingUsers.map((u) => u.displayName).join(", ")}{" "}
               {typingUsers.length === 1 ? "is" : "are"} typing...
             </span>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
