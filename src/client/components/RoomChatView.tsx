@@ -41,12 +41,24 @@ interface Props {
   rooms: Room[];
   currentUser: User;
   friends: FriendUser[];
+  sidebarCollapsed?: boolean;
+  onToggleSidebar?: () => void;
 }
 
-const GROUP_WINDOW_MS = 5 * 60 * 1000;
 const NEAR_BOTTOM_PX = 100;
 
-export function RoomChatView({ room, rooms, currentUser, friends }: Props) {
+function isSameMinute(a: number, b: number): boolean {
+  return Math.floor(a / 60_000) === Math.floor(b / 60_000);
+}
+
+export function RoomChatView({
+  room,
+  rooms,
+  currentUser,
+  friends,
+  sidebarCollapsed,
+  onToggleSidebar,
+}: Props) {
   const { toast, showToast } = useToast();
 
   const isDm = room.type === "dm";
@@ -306,20 +318,62 @@ export function RoomChatView({ room, rooms, currentUser, friends }: Props) {
     []
   );
 
-  const toggleSelectMessage = useCallback((id: string) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
+  const getCardMessageIds = useCallback(
+    (id: string): string[] => {
+      const idx = messages.findIndex((m) => m.id === id);
+      if (idx === -1) return [id];
+      const target = messages[idx];
+      const targetDate = getDateKey(target.created_at);
+      let start = idx;
+      while (start > 0) {
+        const prev = messages[start - 1];
+        if (
+          prev.user_id === target.user_id &&
+          getDateKey(prev.created_at) === targetDate &&
+          isSameMinute(prev.created_at, target.created_at)
+        ) {
+          start--;
+        } else {
+          break;
+        }
       }
-      if (next.size === 0) {
-        setSelectMode(false);
+      let end = idx;
+      while (end < messages.length - 1) {
+        const next = messages[end + 1];
+        if (
+          next.user_id === target.user_id &&
+          getDateKey(next.created_at) === targetDate &&
+          isSameMinute(next.created_at, target.created_at)
+        ) {
+          end++;
+        } else {
+          break;
+        }
       }
-      return next;
-    });
-  }, []);
+      return messages.slice(start, end + 1).map((m) => m.id);
+    },
+    [messages]
+  );
+
+  const toggleSelectMessage = useCallback(
+    (id: string) => {
+      const cardIds = getCardMessageIds(id);
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        const allSelected = cardIds.every((cid) => next.has(cid));
+        if (allSelected) {
+          for (const cid of cardIds) next.delete(cid);
+        } else {
+          for (const cid of cardIds) next.add(cid);
+        }
+        if (next.size === 0) {
+          setSelectMode(false);
+        }
+        return next;
+      });
+    },
+    [getCardMessageIds]
+  );
 
   const exitSelectMode = useCallback(() => {
     setSelectMode(false);
@@ -384,6 +438,8 @@ export function RoomChatView({ room, rooms, currentUser, friends }: Props) {
         status={status}
         onlineCount={onlineMembers.length}
         showMembers={showMembers}
+        sidebarCollapsed={sidebarCollapsed}
+        onToggleSidebar={onToggleSidebar}
         onOpenSearch={() => setShowSearchModal(true)}
         onOpenInvite={() => setShowInviteModal(true)}
         onToggleMembers={() => setShowMembers((v) => !v)}
@@ -405,51 +461,51 @@ export function RoomChatView({ room, rooms, currentUser, friends }: Props) {
       />
 
       <div className="relative flex-1 flex min-h-0">
-        <div className="flex-1 flex flex-col min-w-0">
-          {/* Scrollable Message Feed + Floating Scroll-to-Bottom */}
+        <div className="relative flex-1 flex flex-col min-w-0">
+          {/* Scrollable Message Feed */}
           <div className="relative flex-1 min-h-0 flex flex-col">
             <div
               ref={scrollContainerRef}
               onScroll={handleFeedScroll}
-              className="flex-1 overflow-y-auto overflow-x-hidden px-5 py-4"
+              className="flex-1 overflow-y-auto overflow-x-hidden px-5 pt-4 pb-44 [scrollbar-gutter:stable_both-edges]"
             >
               {messages.length === 0 ? (
                 <motion.div
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={gentleSpring}
-                  className="h-full flex flex-col items-center justify-center text-center text-slate-500"
+                  className="h-full flex flex-col items-center justify-center text-center text-sapphire-400"
                 >
                   {isDm ? (
-                    <ChatCircleDots size={40} className="mb-2 text-slate-600" />
+                    <ChatCircleDots size={40} className="mb-2 text-sapphire-500" />
                   ) : (
-                    <Hash size={40} className="mb-2 text-slate-600" />
+                    <Hash size={40} className="mb-2 text-sapphire-500" />
                   )}
-                  <p className="text-sm font-medium text-slate-400">
+                  <p className="text-sm font-medium text-sapphire-200">
                     {isDm ? `Direct message with ${room.name}` : `Welcome to #${room.name}`}
                   </p>
-                  <p className="text-xs">Send a message to start the conversation.</p>
+                  <p className="text-xs text-sapphire-400">Send a message to start the conversation.</p>
                 </motion.div>
               ) : (
-                <div className="flex flex-col">
+                <div className="flex flex-col w-full max-w-3xl mx-auto">
                   {/* History Pagination Header */}
                   <div className="flex justify-center mb-2">
                     {loadingOlder ? (
-                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-slate-800 bg-slate-900/70 text-[11px] text-slate-400">
-                        <CircleNotch size={15} weight="bold" className="animate-spin text-indigo-400" />
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sapphire-850 text-xs font-mono text-sapphire-200">
+                        <CircleNotch size={15} weight="bold" className="animate-spin text-cobalt-300" />
                         Loading older messages…
                       </span>
                     ) : hasMore ? (
                       <button
                         type="button"
                         onClick={triggerLoadOlder}
-                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-slate-800 bg-slate-900/70 hover:bg-slate-800 text-[11px] font-medium text-slate-300 transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sapphire-850 hover:bg-sapphire-800 text-xs font-medium text-sapphire-100 transition-colors cursor-pointer"
                       >
-                        <ClockCounterClockwise size={15} className="text-indigo-400" />
+                        <ClockCounterClockwise size={15} className="text-cobalt-300" />
                         Load older messages
                       </button>
                     ) : (
-                      <span className="text-[11px] text-slate-600 py-1">
+                      <span className="text-xs font-mono text-sapphire-400 py-1">
                         Beginning of {isDm ? `your conversation with ${room.name}` : `#${room.name}`}
                       </span>
                     )}
@@ -468,12 +524,12 @@ export function RoomChatView({ room, rooms, currentUser, friends }: Props) {
                         showDateSeparator ||
                         !prev ||
                         prev.user_id !== msg.user_id ||
-                        msg.created_at - prev.created_at > GROUP_WINDOW_MS;
+                        !isSameMinute(msg.created_at, prev.created_at);
                       const isLastInGroup =
                         !next ||
                         currDateKey !== nextDateKey ||
                         next.user_id !== msg.user_id ||
-                        next.created_at - msg.created_at > GROUP_WINDOW_MS;
+                        !isSameMinute(next.created_at, msg.created_at);
 
                       return (
                         <Fragment key={msg.id}>
@@ -505,7 +561,10 @@ export function RoomChatView({ room, rooms, currentUser, friends }: Props) {
               )}
               <div ref={bottomRef} />
             </div>
+          </div>
 
+          {/* Transparent Bottom Overlay (messages scroll cleanly behind the floating bar) */}
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col">
             {/* Floating Scroll-to-Bottom Button */}
             <AnimatePresence>
               {showScrollDown && (
@@ -521,7 +580,7 @@ export function RoomChatView({ room, rooms, currentUser, friends }: Props) {
                   onClick={() => scrollToBottom("smooth")}
                   title="Jump to latest messages"
                   aria-label="Jump to latest messages"
-                  className="absolute bottom-3 right-5 z-20 h-9 min-w-9 px-2.5 rounded-full border border-slate-700/80 bg-slate-900/95 backdrop-blur-md text-slate-200 hover:bg-slate-800 shadow-xl flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="pointer-events-auto self-end mr-5 mb-3 h-9 min-w-9 px-2.5 rounded-full border border-sapphire-700/80 bg-sapphire-850/95 backdrop-blur-md text-sapphire-100 hover:bg-sapphire-800 shadow-xl flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <CaretDown size={18} weight="bold" />
                   {unreadCount > 0 && (
@@ -530,7 +589,7 @@ export function RoomChatView({ room, rooms, currentUser, friends }: Props) {
                       initial={{ scale: 0.6 }}
                       animate={{ scale: 1 }}
                       transition={popSpring}
-                      className="px-1.5 py-0.5 rounded-full bg-indigo-500 text-[11px] font-semibold tabular-nums text-white leading-none"
+                      className="px-1.5 py-0.5 rounded-full bg-cobalt-500 text-[11px] font-semibold tabular-nums text-white leading-none"
                     >
                       {unreadCount}
                     </motion.span>
@@ -538,10 +597,9 @@ export function RoomChatView({ room, rooms, currentUser, friends }: Props) {
                 </motion.button>
               )}
             </AnimatePresence>
-          </div>
 
-          <ToastPill message={toast} />
-          <TypingIndicator typingUsers={typingUsers} />
+            <ToastPill message={toast} />
+            <TypingIndicator typingUsers={typingUsers} />
 
           <AnimatePresence mode="wait" initial={false}>
             {selectMode ? (
@@ -587,6 +645,7 @@ export function RoomChatView({ room, rooms, currentUser, friends }: Props) {
               />
             )}
           </AnimatePresence>
+          </div>
         </div>
 
         <MembersPanel
@@ -637,7 +696,7 @@ export function RoomChatView({ room, rooms, currentUser, friends }: Props) {
             }}
             onSelect={() => {
               setSelectMode(true);
-              setSelectedIds(new Set([activeMenuMessage.id]));
+              setSelectedIds(new Set(getCardMessageIds(activeMenuMessage.id)));
             }}
           />
         )}
