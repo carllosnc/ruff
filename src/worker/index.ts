@@ -16,10 +16,44 @@ app.route("/api", authRoutes);
 app.route("/api/friends", friendsRoutes);
 app.route("/api/rooms", roomsRoutes);
 
+function isPrivateLanHost(host: string): boolean {
+  if (host.endsWith(".local")) return true;
+  const parts = host.split(".");
+  if (parts.length !== 4) return false;
+  const nums = parts.map((p) => (/^\d{1,3}$/.test(p) ? Number(p) : -1));
+  if (nums.some((n) => n < 0 || n > 255)) return false;
+  const [a, b] = nums;
+  return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+}
+
+function isAllowedWsOrigin(originHeader: string | undefined, requestUrl: string): boolean {
+  if (!originHeader) return false;
+  try {
+    const origin = new URL(originHeader);
+    const req = new URL(requestUrl);
+    if (origin.origin === req.origin) return true;
+
+    const isLocalhost = (host: string) =>
+      host === "localhost" || host === "127.0.0.1" || host === "[::1]";
+    if (!isLocalhost(req.hostname)) return false;
+
+    return (
+      isLocalhost(origin.hostname) ||
+      (origin.protocol === "http:" && isPrivateLanHost(origin.hostname))
+    );
+  } catch {
+    return false;
+  }
+}
+
 // WebSocket Gateway -> RoomDO
 app.get("/ws/rooms/:roomId", async (c) => {
   if (c.req.header("Upgrade") !== "websocket") {
     return c.json({ error: "Expected WebSocket upgrade" }, 426);
+  }
+
+  if (!isAllowedWsOrigin(c.req.header("Origin"), c.req.url)) {
+    return c.json({ error: "Forbidden: invalid WebSocket origin" }, 403);
   }
 
   const token = getCookie(c, AUTH_COOKIE_NAME);
@@ -41,13 +75,19 @@ app.get("/ws/rooms/:roomId", async (c) => {
   const roomId = c.req.param("roomId");
 
   const member = await c.env.DB.prepare(
-    `SELECT u.username, u.display_name, u.avatar_url, rm.role
+    `SELECT u.username, u.display_name, u.avatar_url, rm.role, r.type AS room_type
      FROM room_members rm
      JOIN users u ON u.id = rm.user_id
+     JOIN rooms r ON r.id = rm.room_id
      WHERE rm.room_id = ? AND rm.user_id = ?`
   )
     .bind(roomId, userId)
-    .first<Pick<User, "username" | "display_name" | "avatar_url"> & { role: string }>();
+    .first<
+      Pick<User, "username" | "display_name" | "avatar_url"> & {
+        role: string;
+        room_type: string;
+      }
+    >();
 
   if (!member) {
     return c.json({ error: "Forbidden: not a member of this room" }, 403);
@@ -61,6 +101,7 @@ app.get("/ws/rooms/:roomId", async (c) => {
   headers.set("x-username", member.username ?? "user");
   headers.set("x-display-name", member.display_name ?? member.username ?? "User");
   headers.set("x-user-role", member.role ?? "member");
+  headers.set("x-room-type", member.room_type ?? "private_room");
   if (member.avatar_url) {
     headers.set("x-user-avatar", member.avatar_url);
   } else {
