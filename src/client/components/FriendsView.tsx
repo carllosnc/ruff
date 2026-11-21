@@ -6,6 +6,7 @@ import { Avatar } from "./ui/Avatar";
 interface Props {
   friends: FriendsResponse;
   rooms: Room[];
+  sidebarCollapsed?: boolean;
   onSendRequest: (identifier: string) => Promise<void>;
   onRespond: (friendId: string, action: "accept" | "decline") => Promise<void>;
   onInviteToRoom: (roomId: string, friendId: string) => Promise<void>;
@@ -15,6 +16,7 @@ interface Props {
 export function FriendsView({
   friends,
   rooms,
+  sidebarCollapsed = false,
   onSendRequest,
   onRespond,
   onInviteToRoom,
@@ -48,7 +50,11 @@ export function FriendsView({
 
   return (
     <div className="flex-1 h-full overflow-y-auto">
-      <div className="w-full max-w-3xl mx-auto p-6 flex flex-col">
+      <div
+        className={`w-full max-w-3xl mx-auto px-4 pb-6 sm:p-6 flex flex-col ${
+          sidebarCollapsed ? "pt-14 sm:pt-6" : "pt-6"
+        }`}
+      >
       <h1 className="text-xl font-bold tracking-[-0.02em] text-sapphire-50 mb-1">Friends</h1>
       <p className="text-sm text-sapphire-300 mb-6">
         Add friends by @username or email, manage requests, and invite them to rooms.
@@ -62,18 +68,18 @@ export function FriendsView({
         <label className="block text-xs font-mono font-medium uppercase tracking-wider text-sapphire-300 mb-2">
           Add Friend
         </label>
-        <div className="flex gap-2">
+        <div className="flex flex-col sm:flex-row gap-2">
           <input
             type="text"
             value={identifier}
             onChange={(e) => setIdentifier(e.target.value)}
             placeholder="@username or friend@example.com"
-            className="flex-1 rounded-lg border border-sapphire-700/70 bg-sapphire-950 px-3.5 py-2 text-sm text-sapphire-100 placeholder-sapphire-500 focus:border-cobalt-400 focus:outline-none"
+            className="flex-1 min-w-0 rounded-lg border border-sapphire-700/70 bg-sapphire-950 px-3.5 py-2 text-sm text-sapphire-100 placeholder-sapphire-500 focus:border-cobalt-400 focus:outline-none"
           />
           <button
             type="submit"
             disabled={submitting || !identifier.trim()}
-            className="px-4 py-2 rounded-lg bg-cobalt-500 hover:bg-cobalt-400 text-sm font-semibold text-white disabled:opacity-40 flex items-center gap-2 cursor-pointer transition-colors"
+            className="px-4 py-2 rounded-lg bg-cobalt-500 hover:bg-cobalt-400 text-sm font-semibold text-white disabled:opacity-40 flex items-center justify-center gap-2 shrink-0 cursor-pointer transition-colors"
           >
             <UserPlus size={18} />
             Send Request
@@ -100,7 +106,7 @@ export function FriendsView({
             {friends.incoming.map((f) => (
               <div
                 key={f.id}
-                className="flex items-center justify-between rounded-xl bg-sapphire-900 px-4 py-3"
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-sapphire-900 px-4 py-3"
               >
                 <div>
                   <p className="text-sm font-medium text-sapphire-100">
@@ -144,7 +150,7 @@ export function FriendsView({
             {friends.accepted.map((f) => (
               <div
                 key={f.id}
-                className="flex items-center justify-between rounded-xl bg-sapphire-900 px-4 py-3"
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-sapphire-900 px-4 py-3"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <Avatar
