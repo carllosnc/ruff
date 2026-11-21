@@ -47,10 +47,6 @@ interface Props {
 
 const NEAR_BOTTOM_PX = 100;
 
-function isSameMinute(a: number, b: number): boolean {
-  return Math.floor(a / 60_000) === Math.floor(b / 60_000);
-}
-
 export function RoomChatView({
   room,
   rooms,
@@ -66,6 +62,7 @@ export function RoomChatView({
 
   const {
     messages,
+    initialized,
     hasMore,
     loadingOlder,
     pendingJumpId,
@@ -120,6 +117,7 @@ export function RoomChatView({
   const prevLastMsgIdRef = useRef<string | null>(null);
   const prependAnchorRef = useRef<{ scrollHeight: number; scrollTop: number } | null>(null);
   const isNearBottomRef = useRef(true);
+  const initialEntranceDoneRef = useRef(false);
 
   const scrollToBottom = useCallback((behavior: ScrollBehavior = "smooth") => {
     bottomRef.current?.scrollIntoView({ behavior });
@@ -173,7 +171,16 @@ export function RoomChatView({
     prevFirstMsgIdRef.current = null;
     prevLastMsgIdRef.current = null;
     prependAnchorRef.current = null;
+    initialEntranceDoneRef.current = false;
   }, [room.id]);
+
+  useEffect(() => {
+    if (!initialized || initialEntranceDoneRef.current) return;
+    const timer = window.setTimeout(() => {
+      initialEntranceDoneRef.current = true;
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [initialized, room.id]);
 
   // Preserve scroll position when older messages are prepended
   useLayoutEffect(() => {
@@ -318,42 +325,7 @@ export function RoomChatView({
     []
   );
 
-  const getCardMessageIds = useCallback(
-    (id: string): string[] => {
-      const idx = messages.findIndex((m) => m.id === id);
-      if (idx === -1) return [id];
-      const target = messages[idx];
-      const targetDate = getDateKey(target.created_at);
-      let start = idx;
-      while (start > 0) {
-        const prev = messages[start - 1];
-        if (
-          prev.user_id === target.user_id &&
-          getDateKey(prev.created_at) === targetDate &&
-          isSameMinute(prev.created_at, target.created_at)
-        ) {
-          start--;
-        } else {
-          break;
-        }
-      }
-      let end = idx;
-      while (end < messages.length - 1) {
-        const next = messages[end + 1];
-        if (
-          next.user_id === target.user_id &&
-          getDateKey(next.created_at) === targetDate &&
-          isSameMinute(next.created_at, target.created_at)
-        ) {
-          end++;
-        } else {
-          break;
-        }
-      }
-      return messages.slice(start, end + 1).map((m) => m.id);
-    },
-    [messages]
-  );
+  const getCardMessageIds = useCallback((id: string): string[] => [id], []);
 
   const toggleSelectMessage = useCallback(
     (id: string) => {
@@ -429,36 +401,38 @@ export function RoomChatView({
   );
 
   return (
-    <div className="flex-1 flex flex-col h-full min-w-0">
-      <ChatHeader
-        roomName={room.name}
-        isDm={isDm}
-        dmUsername={room.dm_peer?.username}
-        dmAvatarUrl={room.dm_peer?.avatar_url}
-        status={status}
-        onlineCount={onlineMembers.length}
-        showMembers={showMembers}
-        sidebarCollapsed={sidebarCollapsed}
-        onToggleSidebar={onToggleSidebar}
-        onOpenSearch={() => setShowSearchModal(true)}
-        onOpenInvite={() => setShowInviteModal(true)}
-        onToggleMembers={() => setShowMembers((v) => !v)}
-      />
+    <div className="relative flex-1 flex flex-col h-full min-w-0">
+      <div className="absolute inset-x-0 top-0 z-20">
+        <ChatHeader
+          roomName={room.name}
+          isDm={isDm}
+          dmUsername={room.dm_peer?.username}
+          dmAvatarUrl={room.dm_peer?.avatar_url}
+          status={status}
+          onlineCount={onlineMembers.length}
+          showMembers={showMembers}
+          sidebarCollapsed={sidebarCollapsed}
+          onToggleSidebar={onToggleSidebar}
+          onOpenSearch={() => setShowSearchModal(true)}
+          onOpenInvite={() => setShowInviteModal(true)}
+          onToggleMembers={() => setShowMembers((v) => !v)}
+        />
 
-      <PinnedMessageBanner
-        pinnedMessages={pinnedMessages}
-        pinnedIndex={pinnedIndex}
-        onSelectPinned={(messageId) => {
-          jumpToMessage(messageId);
-          if (pinnedMessages.length > 1) {
-            setPinnedIndex((i) => (i + 1) % pinnedMessages.length);
-          }
-        }}
-        onUnpin={(messageId) => {
-          pinMessage(messageId, false);
-          showToast("Message unpinned");
-        }}
-      />
+        <PinnedMessageBanner
+          pinnedMessages={pinnedMessages}
+          pinnedIndex={pinnedIndex}
+          onSelectPinned={(messageId) => {
+            jumpToMessage(messageId);
+            if (pinnedMessages.length > 1) {
+              setPinnedIndex((i) => (i + 1) % pinnedMessages.length);
+            }
+          }}
+          onUnpin={(messageId) => {
+            pinMessage(messageId, false);
+            showToast("Message unpinned");
+          }}
+        />
+      </div>
 
       <div className="relative flex-1 flex min-h-0">
         <div className="relative flex-1 flex flex-col min-w-0">
@@ -467,9 +441,32 @@ export function RoomChatView({
             <div
               ref={scrollContainerRef}
               onScroll={handleFeedScroll}
-              className="flex-1 overflow-y-auto overflow-x-hidden px-5 pt-4 pb-44 [scrollbar-gutter:stable_both-edges]"
+              className={`flex-1 overflow-y-auto overflow-x-hidden px-3 sm:px-5 pb-44 sm:[scrollbar-gutter:stable_both-edges] ${
+                pinnedMessages.length > 0 ? "pt-32" : "pt-18"
+              }`}
             >
-              {messages.length === 0 ? (
+              {!initialized ? (
+                <div className="flex flex-col w-full max-w-[38rem] mx-auto gap-3 py-2">
+                  {[0, 1, 2, 3].map((i) => (
+                    <motion.div
+                      key={i}
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ ...gentleSpring, delay: i * 0.04 }}
+                      className="flex items-start gap-3 px-4 py-3.5 rounded-2xl border border-sapphire-800/60 bg-sapphire-900/50 animate-pulse"
+                    >
+                      <div className="w-8 h-8 rounded-full bg-sapphire-800/80 shrink-0" />
+                      <div className="flex-1 space-y-2 pt-0.5">
+                        <div className="flex items-center gap-2">
+                          <div className="h-3 w-24 rounded bg-sapphire-800/80" />
+                          <div className="h-2.5 w-10 rounded bg-sapphire-800/50" />
+                        </div>
+                        <div className="h-3.5 w-3/4 rounded bg-sapphire-800/60" />
+                      </div>
+                    </motion.div>
+                  ))}
+                </div>
+              ) : messages.length === 0 ? (
                 <motion.div
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -487,7 +484,13 @@ export function RoomChatView({
                   <p className="text-xs text-sapphire-400">Send a message to start the conversation.</p>
                 </motion.div>
               ) : (
-                <div className="flex flex-col w-full max-w-3xl mx-auto">
+                <motion.div
+                  key={room.id}
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={gentleSpring}
+                  className="flex flex-col w-full max-w-[38rem] mx-auto"
+                >
                   {/* History Pagination Header */}
                   <div className="flex justify-center mb-2">
                     {loadingOlder ? (
@@ -510,26 +513,22 @@ export function RoomChatView({
                       </span>
                     )}
                   </div>
-                  <AnimatePresence initial={false}>
+                  <AnimatePresence>
                     {messages.map((msg, idx) => {
                       const prev = messages[idx - 1];
-                      const next = messages[idx + 1];
 
                       const currDateKey = getDateKey(msg.created_at);
                       const prevDateKey = prev ? getDateKey(prev.created_at) : null;
-                      const nextDateKey = next ? getDateKey(next.created_at) : null;
                       const showDateSeparator = !prev || currDateKey !== prevDateKey;
 
-                      const isFirstInGroup =
-                        showDateSeparator ||
-                        !prev ||
-                        prev.user_id !== msg.user_id ||
-                        !isSameMinute(msg.created_at, prev.created_at);
-                      const isLastInGroup =
-                        !next ||
-                        currDateKey !== nextDateKey ||
-                        next.user_id !== msg.user_id ||
-                        !isSameMinute(next.created_at, msg.created_at);
+                      const isFirstInGroup = true;
+                      const isLastInGroup = true;
+
+                      const tailStart = Math.max(0, messages.length - 8);
+                      const enterDelay =
+                        !initialEntranceDoneRef.current && idx >= tailStart
+                          ? (idx - tailStart) * 0.022
+                          : 0;
 
                       return (
                         <Fragment key={msg.id}>
@@ -544,6 +543,7 @@ export function RoomChatView({
                             isFirstMessage={idx === 0 || showDateSeparator}
                             isFirstInGroup={isFirstInGroup}
                             isLastInGroup={isLastInGroup}
+                            enterDelay={enterDelay}
                             selectMode={selectMode}
                             isSelected={selectedIds.has(msg.id)}
                             isHighlighted={highlightedMsgId === msg.id}
@@ -557,7 +557,7 @@ export function RoomChatView({
                       );
                     })}
                   </AnimatePresence>
-                </div>
+                </motion.div>
               )}
               <div ref={bottomRef} />
             </div>
