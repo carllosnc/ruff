@@ -89,7 +89,22 @@ authRoutes.patch("/me/profile", requireAuth, async (c) => {
   const username = (body.username ?? "").trim().replace(/^@/, "").toLowerCase();
   const displayName = (body.display_name ?? "").trim();
   const bio = (body.bio ?? "").trim().slice(0, 160) || null;
-  const avatarUrl = (body.avatar_url ?? "").trim() || null;
+  const rawAvatarUrl = (body.avatar_url ?? "").trim();
+  let avatarUrl: string | null = null;
+  if (rawAvatarUrl) {
+    if (rawAvatarUrl.length > 500) {
+      return c.json({ error: "Avatar URL must be 500 characters or fewer" }, 400);
+    }
+    try {
+      const parsed = new URL(rawAvatarUrl);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+        return c.json({ error: "Avatar URL must use http or https" }, 400);
+      }
+      avatarUrl = parsed.toString();
+    } catch {
+      return c.json({ error: "Avatar URL must be a valid URL" }, 400);
+    }
+  }
 
   if (!USERNAME_RE.test(username)) {
     return c.json(
