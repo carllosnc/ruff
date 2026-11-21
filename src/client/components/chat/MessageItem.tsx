@@ -8,12 +8,12 @@ import { Avatar } from "../ui/Avatar";
 import { EmbedCard } from "./EmbedCard";
 
 const AUTHOR_COLORS = [
-  "text-blue-600 dark:text-blue-400",
-  "text-emerald-600 dark:text-emerald-400",
-  "text-violet-600 dark:text-violet-400",
-  "text-amber-600 dark:text-amber-400",
-  "text-cyan-600 dark:text-cyan-400",
-  "text-rose-600 dark:text-rose-400",
+  "text-blue-700 dark:text-blue-400",
+  "text-emerald-700 dark:text-emerald-400",
+  "text-violet-700 dark:text-violet-400",
+  "text-amber-700 dark:text-amber-400",
+  "text-cyan-700 dark:text-cyan-400",
+  "text-rose-700 dark:text-rose-400",
 ] as const;
 
 function getAuthorColorClass(userId: string): string {
@@ -30,6 +30,7 @@ interface MessageItemProps {
   isFirstMessage: boolean;
   isFirstInGroup: boolean;
   isLastInGroup: boolean;
+  enterDelay?: number;
   selectMode: boolean;
   isSelected: boolean;
   isHighlighted: boolean;
@@ -46,6 +47,7 @@ export const MessageItem = memo(function MessageItem({
   isFirstMessage,
   isFirstInGroup,
   isLastInGroup,
+  enterDelay = 0,
   selectMode,
   isSelected,
   isHighlighted,
@@ -65,19 +67,19 @@ export const MessageItem = memo(function MessageItem({
 
   const cardRadiusClass =
     isFirstInGroup && isLastInGroup
-      ? "rounded-2xl border py-3.5"
+      ? "rounded-xl py-3.5"
       : isFirstInGroup
-      ? "rounded-t-2xl border-t border-x pt-3.5 pb-1.5"
+      ? "rounded-t-xl pt-3.5 pb-1.5"
       : isLastInGroup
-      ? "rounded-b-2xl border-b border-x pt-1.5 pb-3.5"
-      : "border-x py-1.5";
+      ? "rounded-b-xl pt-1.5 pb-3.5"
+      : "py-1.5";
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 8 }}
+      initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.14 } }}
-      transition={gentleSpring}
+      transition={enterDelay > 0 ? { ...gentleSpring, delay: enterDelay } : gentleSpring}
       ref={(el) => registerRef(message.id, el)}
       onClick={selectMode ? () => onToggleSelect(message.id) : undefined}
       onContextMenu={(e) => {
@@ -86,15 +88,15 @@ export const MessageItem = memo(function MessageItem({
         onOpenContextMenu(message.id, e.clientX, e.clientY);
       }}
       className={`group flex items-start gap-3 px-4 transition-colors duration-200 ${cardRadiusClass} ${
-        isFirstMessage ? "" : isFirstInGroup ? "mt-3" : "mt-0"
+        isFirstMessage ? "" : isFirstInGroup ? "mt-1.5" : "mt-0"
       } ${selectMode ? "cursor-pointer" : ""} ${
         isSelected
-          ? "bg-cobalt-500/15 border-cobalt-400/50"
+          ? "bg-cobalt-500/15 ring-1 ring-inset ring-cobalt-400/50"
           : isHighlighted
-          ? "bg-cobalt-500/20 border-cobalt-400/60"
+          ? "bg-cobalt-500/20 ring-1 ring-inset ring-cobalt-400/60"
           : isOwn
-          ? "bg-sapphire-900 border-sapphire-800/85 hover:bg-sapphire-950/50 dark:hover:bg-sapphire-850/90"
-          : "bg-[#e8eff7] border-[#cfdbe8] hover:bg-[#dfe8f4] dark:bg-[#13203b] dark:border-[#24375e] dark:hover:bg-[#172747]"
+          ? "bg-gradient-to-r from-[#dbeafe] to-[#c7ddff] dark:from-[#1f396d] dark:to-[#172b54]"
+          : "bg-sapphire-900 dark:bg-[#111c32]"
       }`}
     >
       {/* Selection Checkbox (shown once per card, spacer on subsequent rows) */}
@@ -153,7 +155,7 @@ export const MessageItem = memo(function MessageItem({
                 {message.user_name}
               </span>
               {isOwn && (
-                <span className="px-1.5 py-0.5 rounded bg-cobalt-500/20 border border-cobalt-400/35 text-[10px] font-mono font-semibold uppercase tracking-wider text-cobalt-100 leading-none select-none">
+                <span className="px-1.5 py-0.5 rounded bg-cobalt-500/12 dark:bg-cobalt-500/20 border border-cobalt-500/30 dark:border-cobalt-400/35 text-[10px] font-mono font-semibold uppercase tracking-wider text-cobalt-700 dark:text-cobalt-100 leading-none select-none">
                   you
                 </span>
               )}
@@ -168,7 +170,7 @@ export const MessageItem = memo(function MessageItem({
 
           {/* Forwarded label */}
           {message.forwarded_from && (
-            <div className="flex items-center gap-1 text-xs text-cobalt-200/80 italic mb-1">
+            <div className="flex items-center gap-1 text-xs text-slate-600 dark:text-cobalt-200/80 italic mb-1">
               <ShareFat size={13} className="shrink-0" />
               <span>Forwarded from {message.forwarded_from}</span>
             </div>
@@ -182,18 +184,18 @@ export const MessageItem = memo(function MessageItem({
                 e.stopPropagation();
                 onJumpToMessage(message.reply_to!.id);
               }}
-              className="w-full text-left border-l-2 border-cobalt-400 bg-sapphire-800/75 hover:bg-sapphire-800 rounded-r-md px-3 py-1.5 mb-1.5 transition-colors cursor-pointer"
+              className="w-full text-left border border-slate-900/12 border-l-2 border-l-cobalt-600 bg-slate-900/[0.06] hover:bg-slate-900/[0.1] dark:border-sapphire-700/40 dark:border-l-cobalt-400 dark:bg-sapphire-950/60 dark:hover:bg-sapphire-950/85 rounded-r-md px-3 py-1.5 mb-1.5 transition-colors cursor-pointer"
             >
-              <div className="text-xs font-semibold text-cobalt-200 leading-tight truncate">
+              <div className="text-xs font-semibold text-cobalt-700 dark:text-cobalt-200 leading-tight truncate">
                 {message.reply_to.user_name}
               </div>
-              <div className="text-sm text-sapphire-300 truncate max-w-[420px]">
+              <div className="text-sm text-slate-700 dark:text-sapphire-200 truncate max-w-[420px]">
                 {stripFormatting(message.reply_to.content)}
               </div>
             </button>
           )}
 
-          <div className="text-base leading-[1.58] tracking-[-0.006em] text-sapphire-100 whitespace-pre-wrap [overflow-wrap:anywhere]">
+          <div className="text-sm leading-[1.58] tracking-[-0.006em] text-sapphire-100 whitespace-pre-wrap [overflow-wrap:anywhere]">
             <FormattedText text={message.content} />
             {message.updated_at && (
               <span className="ml-1.5 text-xs font-mono italic text-sapphire-300 select-none">
@@ -238,10 +240,10 @@ export const MessageItem = memo(function MessageItem({
                         e.stopPropagation();
                         onToggleReaction(message.id, r.emoji, reacted);
                       }}
-                      className={`px-2 py-1 rounded-lg text-sm flex items-center gap-1.5 cursor-pointer transition-colors ${
+                      className={`px-2 py-1 rounded-lg text-sm flex items-center gap-1.5 cursor-pointer transition-colors border ${
                         reacted
-                          ? "bg-cobalt-500/25 hover:bg-cobalt-500/35 text-cobalt-100"
-                          : "bg-sapphire-800/80 hover:bg-sapphire-750 text-sapphire-100"
+                          ? "bg-cobalt-600/18 hover:bg-cobalt-600/26 border-cobalt-600/40 text-cobalt-900 dark:bg-cobalt-500/25 dark:hover:bg-cobalt-500/35 dark:border-cobalt-400/30 dark:text-cobalt-100"
+                          : "bg-slate-900/[0.07] hover:bg-slate-900/[0.12] border-slate-900/12 text-slate-800 dark:bg-sapphire-800/80 dark:hover:bg-sapphire-750 dark:border-transparent dark:text-sapphire-100"
                       }`}
                     >
                       <span className="text-[17px] leading-none">{r.emoji}</span>
