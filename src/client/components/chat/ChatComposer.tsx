@@ -226,7 +226,7 @@ export function ChatComposer({
       exit={{ opacity: 0, y: 6 }}
       transition={fastEase}
       onSubmit={handleSubmit}
-      className="ruff-composer-bar pointer-events-none relative px-5 pb-4 pt-0 w-full max-w-[calc(48rem+2.5rem)] mx-auto"
+      className="ruff-composer-bar pointer-events-none relative px-3 sm:px-5 pb-3 sm:pb-4 pt-0 w-full max-w-[calc(38rem+1.5rem)] sm:max-w-[calc(38rem+2.5rem)] mx-auto"
     >
       {/* Floating Formatting Pill when text is highlighted */}
       <AnimatePresence>
@@ -346,7 +346,7 @@ export function ChatComposer({
               transition={fastEase}
               className="overflow-hidden border-b border-sapphire-700/50 bg-sapphire-900/50"
             >
-              <div className="flex items-center gap-1 px-2.5 py-1.5">
+              <div className="flex flex-wrap items-center gap-1 px-2.5 py-1.5">
                 {FORMAT_ACTIONS.map((action) => (
                   <motion.button
                     key={action.id}
