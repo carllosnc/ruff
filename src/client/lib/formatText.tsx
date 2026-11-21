@@ -56,7 +56,7 @@ function renderInline(
           className={
             isLight
               ? "rounded bg-neutral-100 border border-neutral-200 px-1.5 py-0.5 font-mono text-[0.9em] text-neutral-900"
-              : "rounded bg-sapphire-800/85 border border-sapphire-700/80 px-1.5 py-0.5 font-mono text-[0.9em] text-cobalt-100"
+              : "rounded bg-slate-900/[0.08] border border-slate-900/18 text-slate-900 dark:bg-sapphire-800/85 dark:border-sapphire-700/80 dark:text-cobalt-100 px-1.5 py-0.5 font-mono text-[0.9em]"
           }
         >
           {code.slice(1, -1)}
@@ -110,7 +110,7 @@ function renderInline(
           className={
             isLight
               ? "italic text-neutral-700 tracking-[0.005em]"
-              : "italic text-cobalt-200/90 tracking-[0.005em]"
+              : "italic text-slate-700 dark:text-cobalt-200/90 tracking-[0.005em]"
           }
         >
           {renderInline(italic.slice(1, -1), tone, depth + 1, key)}
@@ -272,14 +272,14 @@ function CodeBlock({
       className={
         isLight
           ? "my-2 rounded-lg border border-neutral-200 bg-neutral-100 overflow-hidden"
-          : "my-2 rounded-lg border border-sapphire-700/80 bg-sapphire-950 overflow-hidden"
+          : "my-2 rounded-lg border border-slate-900/12 bg-slate-900/[0.05] dark:border-sapphire-700/80 dark:bg-sapphire-950 overflow-hidden"
       }
     >
       <div
         className={
           isLight
             ? "flex items-center justify-between px-3 py-1.5 border-b border-neutral-200 bg-neutral-200/50 text-[11px] font-mono text-neutral-600"
-            : "flex items-center justify-between px-3 py-1.5 border-b border-sapphire-700/70 bg-sapphire-800/60 text-[11px] font-mono text-sapphire-200"
+            : "flex items-center justify-between px-3 py-1.5 border-b border-slate-900/10 bg-slate-900/[0.05] text-slate-600 dark:border-sapphire-700/70 dark:bg-sapphire-800/60 text-[11px] font-mono dark:text-sapphire-200"
         }
       >
         <span className="uppercase tracking-wider">{lang || "code"}</span>
