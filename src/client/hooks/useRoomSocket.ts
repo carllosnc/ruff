@@ -25,6 +25,7 @@ export function useRoomSocket(
   onError?: (message: string) => void
 ) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [initialized, setInitialized] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [pendingJumpId, setPendingJumpId] = useState<string | null>(null);
@@ -56,6 +57,7 @@ export function useRoomSocket(
     let retryDelay = 1000;
 
     setMessages([]);
+    setInitialized(false);
     setHasMore(false);
     setLoadingOlder(false);
     setPendingJumpId(null);
@@ -97,6 +99,7 @@ export function useRoomSocket(
         switch (event.type) {
           case "INIT":
             setMessages(event.messages);
+            setInitialized(true);
             setHasMore(Boolean(event.hasMore));
             setLoadingOlder(false);
             setPinnedMessages(event.pinnedMessages ?? []);
@@ -372,6 +375,7 @@ export function useRoomSocket(
 
   return {
     messages,
+    initialized,
     hasMore,
     loadingOlder,
     pendingJumpId,
