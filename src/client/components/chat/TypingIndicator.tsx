@@ -20,7 +20,7 @@ export function TypingIndicator({ typingUsers }: TypingIndicatorProps) {
           animate={{ opacity: 1, height: "auto" }}
           exit={{ opacity: 0, height: 0 }}
           transition={fastEase}
-          className="overflow-hidden px-5 w-full max-w-3xl mx-auto text-xs text-sapphire-300"
+          className="overflow-hidden px-3 sm:px-5 w-full max-w-[38rem] mx-auto text-xs text-sapphire-300"
         >
           <div className="flex items-center gap-1.5 py-1">
             <span className="inline-flex items-center gap-0.5">
