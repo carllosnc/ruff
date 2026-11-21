@@ -418,6 +418,43 @@ function matchIframeEmbed(parsed: URL, originalUrl: string): MessageEmbed | null
   return null;
 }
 
+async function fetchSafePublicUrl(
+  initialUrl: string,
+  maxRedirects = 4
+): Promise<{ response: Response; finalUrl: string } | null> {
+  let currentUrl = initialUrl;
+
+  for (let hop = 0; hop <= maxRedirects; hop++) {
+    if (!isSafePublicUrl(currentUrl)) return null;
+
+    const res = await fetch(currentUrl, {
+      method: "GET",
+      redirect: "manual",
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      headers: {
+        "User-Agent": "Mozilla/5.0 (compatible; RuffBot/1.0; +https://ruff.chat)",
+        Accept: "text/html,application/xhtml+xml,image/*,video/*,audio/*;q=0.8,*/*;q=0.5",
+      },
+    });
+
+    if (res.status >= 300 && res.status < 400) {
+      const location = res.headers.get("location");
+      await res.body?.cancel();
+      if (!location) return null;
+      try {
+        currentUrl = new URL(location, currentUrl).toString();
+      } catch {
+        return null;
+      }
+      continue;
+    }
+
+    return { response: res, finalUrl: currentUrl };
+  }
+
+  return null;
+}
+
 export async function unfurlUrl(rawUrl: string): Promise<MessageEmbed | null> {
   const safeUrl = isSafePublicUrl(rawUrl);
   if (!safeUrl) return null;
@@ -430,20 +467,9 @@ export async function unfurlUrl(rawUrl: string): Promise<MessageEmbed | null> {
   const cached = await getCachedEmbed(normalizedUrl);
   if (cached !== undefined) return cached;
 
-  let response: Response;
-  try {
-    response = await fetch(normalizedUrl, {
-      method: "GET",
-      redirect: "follow",
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      headers: {
-        "User-Agent": "Mozilla/5.0 (compatible; RuffBot/1.0; +https://ruff.chat)",
-        Accept: "text/html,application/xhtml+xml,image/*,video/*,audio/*;q=0.8,*/*;q=0.5",
-      },
-    });
-  } catch {
-    return null;
-  }
+  const fetched = await fetchSafePublicUrl(normalizedUrl).catch(() => null);
+  if (!fetched) return null;
+  const { response, finalUrl } = fetched;
 
   if (!response.ok) {
     await response.body?.cancel();
@@ -451,7 +477,6 @@ export async function unfurlUrl(rawUrl: string): Promise<MessageEmbed | null> {
     return null;
   }
 
-  const finalUrl = response.url || normalizedUrl;
   const finalParsed = isSafePublicUrl(finalUrl);
   if (!finalParsed) {
     await response.body?.cancel();
