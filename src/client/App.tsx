@@ -26,7 +26,13 @@ export default function App() {
     { type: "friends" } | { type: "room"; roomId: string }
   >({ type: "friends" });
   const [showCreateRoom, setShowCreateRoom] = useState(false);
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== "undefined" ? window.matchMedia("(max-width: 767px)").matches : false
+  );
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    if (typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches) {
+      return true;
+    }
     try {
       return localStorage.getItem("ruff:sidebarCollapsed") === "1";
     } catch {
@@ -34,13 +40,33 @@ export default function App() {
     }
   });
 
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const onChange = (e: MediaQueryListEvent) => {
+      setIsMobile(e.matches);
+      if (e.matches) {
+        setSidebarCollapsed(true);
+      } else {
+        try {
+          setSidebarCollapsed(localStorage.getItem("ruff:sidebarCollapsed") === "1");
+        } catch {
+          setSidebarCollapsed(false);
+        }
+      }
+    };
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
   const toggleSidebar = useCallback(() => {
     setSidebarCollapsed((prev) => {
       const next = !prev;
-      try {
-        localStorage.setItem("ruff:sidebarCollapsed", next ? "1" : "0");
-      } catch {
-        // ignore storage errors
+      if (!window.matchMedia("(max-width: 767px)").matches) {
+        try {
+          localStorage.setItem("ruff:sidebarCollapsed", next ? "1" : "0");
+        } catch {
+          // ignore storage errors
+        }
       }
       return next;
     });
@@ -116,7 +142,7 @@ export default function App() {
       : null;
 
   return (
-    <div id="ruff-app" className="h-screen w-full flex bg-sapphire-925 text-sapphire-100 overflow-hidden">
+    <div id="ruff-app" className="h-dvh w-full flex bg-sapphire-925 text-sapphire-100 overflow-hidden">
       <Sidebar
         user={user}
         rooms={rooms}
@@ -124,18 +150,27 @@ export default function App() {
         pendingRequestsCount={friends?.incoming?.length ?? 0}
         theme={theme}
         collapsed={sidebarCollapsed}
+        isMobile={isMobile}
         onToggleCollapse={toggleSidebar}
         onToggleTheme={toggleTheme}
         onSelectFriends={() => {
           setActiveView({ type: "friends" });
+          if (isMobile) setSidebarCollapsed(true);
           loadDashboardData();
         }}
-        onSelectRoom={(roomId) => setActiveView({ type: "room", roomId })}
-        onOpenCreateRoom={() => setShowCreateRoom(true)}
+        onSelectRoom={(roomId) => {
+          setActiveView({ type: "room", roomId });
+          if (isMobile) setSidebarCollapsed(true);
+        }}
+        onOpenCreateRoom={() => {
+          if (isMobile) setSidebarCollapsed(true);
+          setShowCreateRoom(true);
+        }}
         onJoinByCode={async (code) => {
           const { room } = await api.joinRoomByCode(code);
           await loadDashboardData();
           setActiveView({ type: "room", roomId: room.id });
+          if (isMobile) setSidebarCollapsed(true);
         }}
         onLogout={async () => {
           await api.logout();
@@ -153,7 +188,7 @@ export default function App() {
                 onClick={toggleSidebar}
                 title="Expand sidebar (Ctrl+\)"
                 aria-label="Expand sidebar"
-                className="absolute top-3.5 left-4 z-20 p-1.5 rounded-lg border border-sapphire-800/80 bg-sapphire-900/90 text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-800/80 transition-colors cursor-pointer"
+                className="absolute top-3.5 left-3 sm:left-4 z-20 p-1.5 rounded-lg border border-sapphire-800/80 bg-sapphire-900/90 text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-800/80 transition-colors cursor-pointer"
               >
                 <SidebarSimple size={19} />
               </button>
@@ -161,6 +196,7 @@ export default function App() {
             <FriendsView
             friends={friends}
             rooms={rooms}
+            sidebarCollapsed={sidebarCollapsed}
             onSendRequest={async (identifier) => {
               await api.requestFriend(identifier);
               await loadDashboardData();
