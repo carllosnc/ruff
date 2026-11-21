@@ -17,7 +17,27 @@ interface SocketAttachment {
   displayName: string;
   avatarUrl: string | null;
   role: string;
+  roomType: string;
 }
+
+interface TokenBucketState {
+  tokens: number;
+  lastRefill: number;
+}
+
+const MAX_SOCKETS_PER_USER = 5;
+const MAX_WS_PAYLOAD_CHARS = 16_384;
+const TYPING_COOLDOWN_MS = 2_000;
+const MAX_FORWARDED_FROM_LEN = 80;
+
+const RATE_LIMITS = {
+  message: { capacity: 5, refillPerSec: 1 },
+  reaction: { capacity: 15, refillPerSec: 1.5 },
+  search: { capacity: 5, refillPerSec: 0.5 },
+  general: { capacity: 20, refillPerSec: 2 },
+} as const;
+
+type RateLimitKind = keyof typeof RATE_LIMITS;
 
 interface RawMessageRow {
   [key: string]: SqlStorageValue;
@@ -50,6 +70,8 @@ interface RawReplyRow {
 
 export class RoomDO extends DurableObject<Env> {
   private sql: SqlStorage;
+  private rateBuckets = new Map<string, TokenBucketState>();
+  private typingLastSentAt = new Map<string, number>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -127,7 +149,8 @@ export class RoomDO extends DurableObject<Env> {
 
         const id = crypto.randomUUID();
         const now = baseNow + idx;
-        const forwardedFrom = (item.forwardedFrom ?? "").trim() || null;
+        const forwardedFrom =
+          (item.forwardedFrom ?? "").trim().slice(0, MAX_FORWARDED_FROM_LEN) || null;
 
         this.sql.exec(
           `INSERT INTO messages (id, user_id, user_name, user_avatar, content, parent_id, pinned_at, forwarded_from, created_at)
@@ -175,12 +198,18 @@ export class RoomDO extends DurableObject<Env> {
     const displayName = request.headers.get("x-display-name") || username;
     const avatarUrl = request.headers.get("x-user-avatar") || null;
     const role = request.headers.get("x-user-role") || "member";
+    const roomType = request.headers.get("x-room-type") || "private_room";
 
     if (!userId) {
       return new Response("Missing user identity", { status: 400 });
     }
 
-    const wasAlreadyOnline = this.hasActiveSocketForUser(userId);
+    const activeSockets = this.countActiveSocketsForUser(userId);
+    if (activeSockets >= MAX_SOCKETS_PER_USER) {
+      return new Response("Too many active connections in this room", { status: 429 });
+    }
+
+    const wasAlreadyOnline = activeSockets > 0;
 
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
@@ -192,6 +221,7 @@ export class RoomDO extends DurableObject<Env> {
       displayName,
       avatarUrl,
       role,
+      roomType,
     };
     server.serializeAttachment(attachment);
 
@@ -228,6 +258,11 @@ export class RoomDO extends DurableObject<Env> {
       return;
     }
 
+    if (rawMessage.length > MAX_WS_PAYLOAD_CHARS) {
+      this.sendToSocket(ws, { type: "ERROR", error: "Payload too large" });
+      return;
+    }
+
     let event: WsClientEvent;
     try {
       event = JSON.parse(rawMessage) as WsClientEvent;
@@ -238,6 +273,14 @@ export class RoomDO extends DurableObject<Env> {
 
     switch (event.type) {
       case "SEND_MESSAGE": {
+        if (!this.consumeRateLimit(attachment.userId, "message")) {
+          this.sendToSocket(ws, {
+            type: "ERROR",
+            error: "You are sending messages too fast. Please wait a moment.",
+          });
+          return;
+        }
+
         const content = (event.content ?? "").trim();
         if (!content || content.length > 4000) {
           this.sendToSocket(ws, {
@@ -249,8 +292,33 @@ export class RoomDO extends DurableObject<Env> {
 
         const id = crypto.randomUUID();
         const now = Date.now();
-        const parentId = event.parentId ?? null;
-        const forwardedFrom = event.forwardedFrom ?? null;
+        const rawParentId =
+          typeof event.parentId === "string" && event.parentId.trim()
+            ? event.parentId.trim()
+            : null;
+        const forwardedFrom =
+          typeof event.forwardedFrom === "string"
+            ? event.forwardedFrom.trim().slice(0, MAX_FORWARDED_FROM_LEN) || null
+            : null;
+
+        let parentId: string | null = null;
+        let replyTo: ReplyPreview | null = null;
+        if (rawParentId) {
+          const parentRow = this.sql
+            .exec<RawReplyRow>(
+              `SELECT id, user_name, content FROM messages WHERE id = ?`,
+              rawParentId
+            )
+            .toArray()[0];
+          if (parentRow) {
+            parentId = parentRow.id;
+            replyTo = {
+              id: parentRow.id,
+              user_name: parentRow.user_name,
+              content: parentRow.content,
+            };
+          }
+        }
 
         this.sql.exec(
           `INSERT INTO messages (id, user_id, user_name, user_avatar, content, parent_id, pinned_at, forwarded_from, created_at)
@@ -264,23 +332,6 @@ export class RoomDO extends DurableObject<Env> {
           forwardedFrom,
           now
         );
-
-        let replyTo: ReplyPreview | null = null;
-        if (parentId) {
-          const parentRow = this.sql
-            .exec<RawReplyRow>(
-              `SELECT id, user_name, content FROM messages WHERE id = ?`,
-              parentId
-            )
-            .toArray()[0];
-          if (parentRow) {
-            replyTo = {
-              id: parentRow.id,
-              user_name: parentRow.user_name,
-              content: parentRow.content,
-            };
-          }
-        }
 
         const message: ChatMessage = {
           id,
@@ -304,6 +355,13 @@ export class RoomDO extends DurableObject<Env> {
       }
 
       case "EDIT_MESSAGE": {
+        if (!this.consumeRateLimit(attachment.userId, "general")) {
+          this.sendToSocket(ws, {
+            type: "ERROR",
+            error: "Too many requests. Please wait a moment.",
+          });
+          return;
+        }
         const content = (event.content ?? "").trim();
         if (!event.messageId || !content || content.length > 4000) {
           this.sendToSocket(ws, {
@@ -348,6 +406,13 @@ export class RoomDO extends DurableObject<Env> {
       }
 
       case "DELETE_MESSAGE": {
+        if (!this.consumeRateLimit(attachment.userId, "general")) {
+          this.sendToSocket(ws, {
+            type: "ERROR",
+            error: "Too many requests. Please wait a moment.",
+          });
+          return;
+        }
         const ids = Array.isArray(event.messageIds)
           ? event.messageIds.filter((id) => typeof id === "string" && id.length > 0).slice(0, 50)
           : [];
@@ -379,6 +444,24 @@ export class RoomDO extends DurableObject<Env> {
       }
 
       case "PIN_MESSAGE": {
+        if (!this.consumeRateLimit(attachment.userId, "general")) {
+          this.sendToSocket(ws, {
+            type: "ERROR",
+            error: "Too many requests. Please wait a moment.",
+          });
+          return;
+        }
+        const canPin =
+          attachment.roomType === "dm" ||
+          attachment.role === "owner" ||
+          attachment.role === "admin";
+        if (!canPin) {
+          this.sendToSocket(ws, {
+            type: "ERROR",
+            error: "Only room owners or admins can pin messages",
+          });
+          return;
+        }
         if (!event.messageId) return;
         const exists = this.sql
           .exec<{ [key: string]: SqlStorageValue; id: string }>(
@@ -405,12 +488,26 @@ export class RoomDO extends DurableObject<Env> {
       }
 
       case "ADD_REACTION": {
-        if (!event.messageId || !event.emoji || event.emoji.length > 16) return;
+        if (!this.consumeRateLimit(attachment.userId, "reaction")) {
+          return;
+        }
+        const emoji = typeof event.emoji === "string" ? event.emoji.trim() : "";
+        if (!event.messageId || !emoji || emoji.length > 16 || /\s/.test(emoji)) {
+          return;
+        }
+        const exists = this.sql
+          .exec<{ [key: string]: SqlStorageValue; id: string }>(
+            `SELECT id FROM messages WHERE id = ?`,
+            event.messageId
+          )
+          .toArray()[0];
+        if (!exists) return;
+
         this.sql.exec(
           `INSERT OR IGNORE INTO reactions (message_id, user_id, emoji) VALUES (?, ?, ?)`,
           event.messageId,
           attachment.userId,
-          event.emoji
+          emoji
         );
         this.broadcast({
           type: "REACTION_UPDATED",
@@ -421,12 +518,16 @@ export class RoomDO extends DurableObject<Env> {
       }
 
       case "REMOVE_REACTION": {
-        if (!event.messageId || !event.emoji) return;
+        if (!this.consumeRateLimit(attachment.userId, "reaction")) {
+          return;
+        }
+        const emoji = typeof event.emoji === "string" ? event.emoji.trim() : "";
+        if (!event.messageId || !emoji) return;
         this.sql.exec(
           `DELETE FROM reactions WHERE message_id = ? AND user_id = ? AND emoji = ?`,
           event.messageId,
           attachment.userId,
-          event.emoji
+          emoji
         );
         this.broadcast({
           type: "REACTION_UPDATED",
@@ -437,6 +538,7 @@ export class RoomDO extends DurableObject<Env> {
       }
 
       case "LOAD_OLDER": {
+        if (!this.consumeRateLimit(attachment.userId, "general")) return;
         if (typeof event.beforeCreatedAt !== "number" || !event.beforeId) return;
         const limit = Math.min(Math.max(Number(event.limit) || 40, 1), 100);
         const page = this.getOlderMessages(event.beforeCreatedAt, event.beforeId, limit);
@@ -449,6 +551,7 @@ export class RoomDO extends DurableObject<Env> {
       }
 
       case "LOAD_UNTIL_MESSAGE": {
+        if (!this.consumeRateLimit(attachment.userId, "general")) return;
         if (!event.messageId) return;
         const page = this.getMessagesUntil(event.messageId, event.beforeCreatedAt);
         if (!page) return;
@@ -464,6 +567,13 @@ export class RoomDO extends DurableObject<Env> {
       case "SEARCH_MESSAGES": {
         const query = (event.query ?? "").trim();
         const requestId = event.requestId ?? "";
+        if (!this.consumeRateLimit(attachment.userId, "search")) {
+          this.sendToSocket(ws, {
+            type: "ERROR",
+            error: "Too many search requests. Please wait a moment.",
+          });
+          return;
+        }
         if (!query) {
           this.sendToSocket(ws, {
             type: "SEARCH_RESULTS",
@@ -486,6 +596,11 @@ export class RoomDO extends DurableObject<Env> {
       }
 
       case "TYPING": {
+        const now = Date.now();
+        const last = this.typingLastSentAt.get(attachment.userId) ?? 0;
+        if (now - last < TYPING_COOLDOWN_MS) return;
+        this.typingLastSentAt.set(attachment.userId, now);
+
         this.broadcast(
           {
             type: "USER_TYPING",
@@ -516,17 +631,54 @@ export class RoomDO extends DurableObject<Env> {
     }
 
     if (attachment && !this.hasActiveSocketForUser(attachment.userId, ws)) {
+      this.clearUserRateLimitState(attachment.userId);
       this.broadcast({ type: "USER_LEFT", userId: attachment.userId });
     }
   }
 
-  private hasActiveSocketForUser(userId: string, exclude?: WebSocket): boolean {
+  private consumeRateLimit(userId: string, kind: RateLimitKind): boolean {
+    const rule = RATE_LIMITS[kind];
+    const key = `${userId}:${kind}`;
+    const now = Date.now();
+    const current = this.rateBuckets.get(key) ?? {
+      tokens: rule.capacity,
+      lastRefill: now,
+    };
+
+    const elapsedSec = Math.max(0, (now - current.lastRefill) / 1000);
+    const refilled = Math.min(
+      rule.capacity,
+      current.tokens + elapsedSec * rule.refillPerSec
+    );
+
+    if (refilled < 1) {
+      this.rateBuckets.set(key, { tokens: refilled, lastRefill: now });
+      return false;
+    }
+
+    this.rateBuckets.set(key, { tokens: refilled - 1, lastRefill: now });
+    return true;
+  }
+
+  private clearUserRateLimitState(userId: string): void {
+    for (const kind of Object.keys(RATE_LIMITS)) {
+      this.rateBuckets.delete(`${userId}:${kind}`);
+    }
+    this.typingLastSentAt.delete(userId);
+  }
+
+  private countActiveSocketsForUser(userId: string, exclude?: WebSocket): number {
+    let count = 0;
     for (const sock of this.ctx.getWebSockets()) {
       if (sock === exclude) continue;
       const att = sock.deserializeAttachment() as SocketAttachment | null;
-      if (att?.userId === userId) return true;
+      if (att?.userId === userId) count++;
     }
-    return false;
+    return count;
+  }
+
+  private hasActiveSocketForUser(userId: string, exclude?: WebSocket): boolean {
+    return this.countActiveSocketsForUser(userId, exclude) > 0;
   }
 
   private getOnlineMembers(): OnlineMember[] {
