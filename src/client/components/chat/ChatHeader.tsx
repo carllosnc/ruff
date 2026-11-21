@@ -32,7 +32,7 @@ export function ChatHeader({
   onToggleMembers,
 }: ChatHeaderProps) {
   return (
-    <header className="h-14 shrink-0 px-5 flex items-center justify-between bg-sapphire-925/85 backdrop-blur-md">
+    <header className="h-14 shrink-0 px-3 sm:px-5 flex items-center justify-between gap-2 bg-sapphire-925/70 backdrop-blur-xl">
       <div className="flex items-center gap-2.5 min-w-0">
         {sidebarCollapsed && onToggleSidebar && (
           <motion.button
@@ -80,14 +80,14 @@ export function ChatHeader({
         />
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <motion.button
           type="button"
           whileTap={{ scale: 0.95 }}
           onClick={onOpenSearch}
           title="Search messages (Ctrl+K)"
           aria-label="Search messages"
-          className="px-3 py-1.5 rounded-lg bg-sapphire-800/70 hover:bg-sapphire-800 text-xs text-sapphire-200 flex items-center gap-2 cursor-pointer transition-colors"
+          className="px-2.5 sm:px-3 py-1.5 rounded-lg bg-sapphire-800/70 hover:bg-sapphire-800 text-xs text-sapphire-200 flex items-center gap-2 cursor-pointer transition-colors"
         >
           <MagnifyingGlass size={16} className="text-sapphire-300" />
           <span className="hidden md:inline text-sapphire-200">Search</span>
@@ -101,10 +101,12 @@ export function ChatHeader({
             type="button"
             whileTap={{ scale: 0.95 }}
             onClick={onOpenInvite}
-            className="px-3 py-1.5 rounded-lg bg-cobalt-500 hover:bg-cobalt-400 text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer transition-colors"
+            title="Invite to room"
+            aria-label="Invite to room"
+            className="px-2.5 sm:px-3 py-1.5 rounded-lg bg-cobalt-500 hover:bg-cobalt-400 text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer transition-colors"
           >
             <UserPlus size={16} weight="bold" />
-            Invite
+            <span className="hidden sm:inline">Invite</span>
           </motion.button>
         )}
 
