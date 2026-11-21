@@ -33,7 +33,7 @@ export function MembersPanel({
           animate={{ opacity: 1, x: 0, scale: 1 }}
           exit={{ opacity: 0, x: 14, scale: 0.97 }}
           transition={snappySpring}
-          className="absolute top-3 right-4 z-30 w-60 max-h-[calc(100%-2rem)] rounded-xl border border-sapphire-700/70 bg-sapphire-850/95 backdrop-blur-md shadow-2xl p-3 overflow-y-auto"
+          className="absolute top-[4.25rem] right-3 sm:right-4 z-30 w-60 max-w-[calc(100vw-2rem)] max-h-[calc(100%-5.25rem)] rounded-xl border border-sapphire-700/70 bg-sapphire-850/95 backdrop-blur-md shadow-2xl p-3 overflow-y-auto"
         >
           <div className="flex items-center justify-between mb-2.5 px-1">
             <h3 className="text-xs font-mono font-medium uppercase tracking-wider text-sapphire-200">
