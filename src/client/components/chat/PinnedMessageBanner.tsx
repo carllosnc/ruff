@@ -31,7 +31,7 @@ export function PinnedMessageBanner({
           animate={{ opacity: 1, height: "auto" }}
           exit={{ opacity: 0, height: 0 }}
           transition={fastEase}
-          className="shrink-0 overflow-hidden border-b border-sapphire-700/50 bg-sapphire-900/75"
+          className="shrink-0 overflow-hidden border-b border-sapphire-700/50 bg-sapphire-900/70 backdrop-blur-xl"
         >
           <div className="px-5 py-2 flex items-center justify-between gap-3">
             <button
