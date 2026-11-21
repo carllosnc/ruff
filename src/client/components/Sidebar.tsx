@@ -1,10 +1,29 @@
 import { useState, type FormEvent } from "react";
-import { motion } from "motion/react";
+import { AnimatePresence, LayoutGroup, motion, type Transition } from "motion/react";
 import { Hash, Moon, Plus, SidebarSimple, SignOut, Sun, Ticket, UsersThree } from "@phosphor-icons/react";
 import type { Room, User } from "../../shared/types";
 import { popSpring, snappySpring } from "../lib/motion";
 import type { ThemeMode } from "../lib/theme";
 import { Avatar } from "./ui/Avatar";
+
+const pillTransition: Transition = {
+  type: "spring",
+  stiffness: 430,
+  damping: 32,
+  mass: 0.75,
+};
+
+function ActivePill() {
+  return (
+    <motion.span
+      layoutId="active-room-pill"
+      transition={pillTransition}
+      className="absolute inset-0 rounded-lg bg-white/18 border border-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] pointer-events-none"
+    >
+      <span className="absolute left-0 top-1/2 -translate-y-1/2 h-4 w-0.5 rounded-r-full bg-white/90" />
+    </motion.span>
+  );
+}
 
 interface Props {
   user: User;
@@ -13,6 +32,7 @@ interface Props {
   pendingRequestsCount: number;
   theme: ThemeMode;
   collapsed: boolean;
+  isMobile?: boolean;
   onToggleCollapse: () => void;
   onToggleTheme: () => void;
   onSelectFriends: () => void;
@@ -29,6 +49,7 @@ export function Sidebar({
   pendingRequestsCount,
   theme,
   collapsed,
+  isMobile = false,
   onToggleCollapse,
   onToggleTheme,
   onSelectFriends,
@@ -60,16 +81,9 @@ export function Sidebar({
   const dmRooms = rooms.filter((r) => r.type === "dm");
   const groupRooms = rooms.filter((r) => r.type !== "dm");
 
-  return (
-    <motion.aside
-      initial={false}
-      animate={{ width: collapsed ? 0 : 284, opacity: collapsed ? 0 : 1 }}
-      transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-      aria-hidden={collapsed}
-      className="shrink-0 overflow-hidden h-full"
-    >
-      <div className="w-[284px] h-full p-3 pr-0">
-        <div className="ruff-sidebar w-full h-full flex flex-col rounded-2xl bg-gradient-to-b from-cobalt-600 via-[#1b45b8] to-[#112769] shadow-[0_14px_34px_-10px_rgba(29,78,216,0.42),0_4px_12px_-2px_rgba(15,23,42,0.18)] dark:shadow-[0_16px_40px_-10px_rgba(2,6,23,0.75)] overflow-hidden">
+  const sidebarCard = (
+      <div className={`w-full h-full ${isMobile ? "p-3" : "p-3 pr-0"}`}>
+        <div className="ruff-sidebar w-full h-full flex flex-col rounded-2xl bg-gradient-to-b from-cobalt-600 via-[#1b45b8] to-[#112769] overflow-hidden">
         {/* Header */}
         <div className="h-14 px-4 flex items-center justify-between border-b border-sapphire-700/50">
           <div className="flex items-center gap-2">
@@ -92,35 +106,37 @@ export function Sidebar({
         </div>
 
       {/* Navigation */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-5">
-        <motion.button
-          whileTap={{ scale: 0.98 }}
-          onClick={onSelectFriends}
-          className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
-            activeView.type === "friends"
-              ? "bg-white/20 text-white"
-              : "text-sapphire-200 hover:bg-sapphire-800/60 hover:text-sapphire-50"
-          }`}
-        >
-          <span className="flex items-center gap-2.5">
-            <UsersThree
-              size={19}
-              weight={activeView.type === "friends" ? "fill" : "duotone"}
-              className={activeView.type === "friends" ? "text-cobalt-300" : "text-sapphire-300"}
-            />
-            Friends
-          </span>
-          {pendingRequestsCount > 0 && (
-            <motion.span
-              initial={{ scale: 0.6, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={popSpring}
-              className="px-1.5 py-0.5 text-[11px] rounded-full bg-cobalt-500 text-white font-semibold tabular-nums"
-            >
-              {pendingRequestsCount}
-            </motion.span>
-          )}
-        </motion.button>
+      <LayoutGroup id="sidebar-nav">
+        <div className="flex-1 overflow-y-auto p-3 space-y-5">
+          <motion.button
+            whileTap={{ scale: 0.98 }}
+            onClick={onSelectFriends}
+            className={`relative w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-150 cursor-pointer ${
+              activeView.type === "friends"
+                ? "text-white"
+                : "text-sapphire-200 hover:bg-sapphire-800/60 hover:text-sapphire-50"
+            }`}
+          >
+            {activeView.type === "friends" && <ActivePill />}
+            <span className="relative z-10 flex items-center gap-2.5">
+              <UsersThree
+                size={19}
+                weight={activeView.type === "friends" ? "fill" : "duotone"}
+                className={activeView.type === "friends" ? "text-cobalt-300" : "text-sapphire-300"}
+              />
+              Friends
+            </span>
+            {pendingRequestsCount > 0 && (
+              <motion.span
+                initial={{ scale: 0.6, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={popSpring}
+                className="relative z-10 px-1.5 py-0.5 text-[11px] rounded-full bg-cobalt-500 text-white font-semibold tabular-nums"
+              >
+                {pendingRequestsCount}
+              </motion.span>
+            )}
+          </motion.button>
 
         {/* Direct Messages */}
         {dmRooms.length > 0 && (
@@ -145,13 +161,7 @@ export function Sidebar({
                         : "text-sapphire-200 hover:bg-sapphire-800/60 hover:text-sapphire-50"
                     }`}
                   >
-                    {isActive && (
-                      <motion.span
-                        layoutId="active-room-pill"
-                        transition={snappySpring}
-                        className="absolute inset-0 rounded-lg bg-white/20"
-                      />
-                    )}
+                    {isActive && <ActivePill />}
                     <span className="relative z-10 shrink-0">
                       <Avatar
                         name={room.name}
@@ -207,13 +217,7 @@ export function Sidebar({
                         : "text-sapphire-200 hover:bg-sapphire-800/60 hover:text-sapphire-50"
                     }`}
                   >
-                    {isActive && (
-                      <motion.span
-                        layoutId="active-room-pill"
-                        transition={snappySpring}
-                        className="absolute inset-0 rounded-lg bg-white/20"
-                      />
-                    )}
+                    {isActive && <ActivePill />}
                     <Hash
                       size={18}
                       weight={isActive ? "bold" : "duotone"}
@@ -253,7 +257,8 @@ export function Sidebar({
           </div>
           {joinError && <p className="px-1 text-[11px] text-rose-400">{joinError}</p>}
         </form>
-      </div>
+        </div>
+      </LayoutGroup>
 
       {/* User Badge */}
       <div className="p-3 border-t border-sapphire-700/50 flex items-center justify-between gap-2 bg-sapphire-950/50">
@@ -295,6 +300,48 @@ export function Sidebar({
       </div>
       </div>
       </div>
+  );
+
+  if (isMobile) {
+    return (
+      <AnimatePresence>
+        {!collapsed && (
+          <>
+            <motion.div
+              key="sidebar-backdrop"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              onClick={onToggleCollapse}
+              aria-hidden="true"
+              className="fixed inset-0 z-40 bg-sapphire-950/65 backdrop-blur-[2px]"
+            />
+            <motion.aside
+              key="sidebar-drawer"
+              initial={{ x: "-100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "-100%" }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              className="fixed inset-y-0 left-0 z-50 w-[284px] max-w-[85vw] h-full"
+            >
+              {sidebarCard}
+            </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
+    );
+  }
+
+  return (
+    <motion.aside
+      initial={false}
+      animate={{ width: collapsed ? 0 : 284, opacity: collapsed ? 0 : 1 }}
+      transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+      aria-hidden={collapsed}
+      className="shrink-0 overflow-hidden h-full"
+    >
+      <div className="w-[284px] h-full">{sidebarCard}</div>
     </motion.aside>
   );
 }
