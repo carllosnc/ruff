@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowSquareOut, Globe } from "@phosphor-icons/react";
+import { ArrowSquareOut, Globe, X } from "@phosphor-icons/react";
 import type { MessageEmbed } from "../../../shared/types";
 
 interface EmbedCardProps {
   embed: MessageEmbed;
+  onOpenImage?: (src: string) => void;
 }
 
 function TwitterEmbed({ embedUrl }: { embedUrl: string }) {
@@ -56,9 +57,19 @@ function TwitterEmbed({ embedUrl }: { embedUrl: string }) {
   );
 }
 
-export function EmbedCard({ embed }: EmbedCardProps) {
+export function EmbedCard({ embed, onOpenImage }: EmbedCardProps) {
   const [mediaError, setMediaError] = useState(false);
   const [faviconError, setFaviconError] = useState(false);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+
+  useEffect(() => {
+    if (!lightboxOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLightboxOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [lightboxOpen]);
 
   if (embed.type === "iframe" && embed.embedUrl) {
     if (embed.provider === "twitter") {
@@ -163,6 +174,58 @@ export function EmbedCard({ embed }: EmbedCardProps) {
 
   if (embed.type === "image" && embed.image) {
     if (mediaError) return null;
+    const isDataUrl = embed.image.startsWith("data:");
+    if (onOpenImage || isDataUrl) {
+      return (
+        <>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              if (onOpenImage) {
+                onOpenImage(embed.image!);
+              } else {
+                setLightboxOpen(true);
+              }
+            }}
+            title="Click to enlarge"
+            className="block w-fit max-w-full rounded-lg overflow-hidden border border-sapphire-700/60 bg-sapphire-900/50 hover:border-cobalt-400/70 transition-colors cursor-zoom-in"
+          >
+            <img
+              src={embed.image}
+              alt={isDataUrl ? "Pasted image" : "Embedded image"}
+              loading="lazy"
+              onError={() => setMediaError(true)}
+              className="max-h-72 max-w-full object-contain block"
+            />
+          </button>
+          {!onOpenImage && lightboxOpen && (
+            <div
+              onClick={(e) => {
+                e.stopPropagation();
+                setLightboxOpen(false);
+              }}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 dark:bg-white/18 backdrop-blur-xl p-4 cursor-zoom-out"
+            >
+              <button
+                type="button"
+                onClick={() => setLightboxOpen(false)}
+                aria-label="Close image preview"
+                className="absolute top-4 right-4 p-2 rounded-full bg-white/10 hover:bg-white/20 text-white cursor-pointer transition-colors"
+              >
+                <X size={20} weight="bold" />
+              </button>
+              <img
+                src={embed.image}
+                alt="Pasted image full size"
+                onClick={(e) => e.stopPropagation()}
+                className="max-h-[90vh] max-w-[92vw] rounded-xl object-contain shadow-2xl cursor-default"
+              />
+            </div>
+          )}
+        </>
+      );
+    }
     return (
       <a
         href={embed.url}
