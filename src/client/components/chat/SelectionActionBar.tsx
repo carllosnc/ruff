@@ -1,12 +1,11 @@
 import { motion } from "motion/react";
-import { Copy, ShareFat, Trash, X } from "@phosphor-icons/react";
+import { Copy, Trash, X } from "@phosphor-icons/react";
 import { fastEase } from "../../lib/motion";
 
 interface SelectionActionBarProps {
   selectedCount: number;
   deletableCount: number;
   onCancel: () => void;
-  onForward: () => void;
   onCopy: () => void;
   onDelete: () => void;
 }
@@ -15,7 +14,6 @@ export function SelectionActionBar({
   selectedCount,
   deletableCount,
   onCancel,
-  onForward,
   onCopy,
   onDelete,
 }: SelectionActionBarProps) {
@@ -46,18 +44,6 @@ export function SelectionActionBar({
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.95 }}
-            disabled={selectedCount === 0}
-            onClick={onForward}
-            title="Forward selected"
-            aria-label="Forward selected"
-            className="px-2.5 sm:px-3 py-1.5 rounded-lg bg-sapphire-800 hover:bg-sapphire-750 text-xs font-medium text-sapphire-100 flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
-          >
-            <ShareFat size={16} />
-            <span className="hidden sm:inline">Forward</span>
-          </motion.button>
           <motion.button
             type="button"
             whileTap={{ scale: 0.95 }}
