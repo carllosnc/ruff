@@ -98,7 +98,7 @@ export function FloatingSettings({
           exit={{ opacity: 0, y: -8, scale: 0.96, transition: fastEase }}
           transition={snappySpring}
           aria-label="Settings"
-          className="fixed top-16 right-4 z-50 w-[calc(100vw-2rem)] max-w-sm rounded-2xl border border-sapphire-700/80 bg-sapphire-900/95 backdrop-blur-xl shadow-2xl p-5 text-sapphire-100"
+          className="fixed top-16 right-4 z-50 w-[calc(100vw-2rem)] max-w-sm max-h-[calc(100dvh-5rem)] overflow-y-auto overscroll-contain rounded-2xl border border-sapphire-700/80 bg-sapphire-900/95 backdrop-blur-xl shadow-2xl p-5 text-sapphire-100"
         >
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
@@ -167,7 +167,7 @@ export function FloatingSettings({
                   value={nameInput}
                   onChange={(e) => setNameInput(e.target.value)}
                   placeholder="Your name"
-                  className="w-full rounded-lg border border-sapphire-700 bg-sapphire-950 pl-9 pr-3 py-2 text-xs text-sapphire-50 placeholder-sapphire-400 focus:border-cobalt-400 focus:ring-2 focus:ring-cobalt-500/20 focus:outline-none transition-colors"
+                  className="w-full rounded-lg border border-transparent bg-zinc-200/75 dark:bg-sapphire-950 pl-9 pr-3 py-2 text-xs text-sapphire-50 placeholder-sapphire-400 focus:border-cobalt-400 focus:ring-2 focus:ring-cobalt-500/20 focus:outline-none transition-colors"
                 />
               </div>
 
