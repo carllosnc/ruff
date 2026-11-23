@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Check, DotsThree, PushPin, ShareFat } from "@phosphor-icons/react";
 import type { ChatMessage } from "../../../shared/types";
 import { FormattedText, stripFormatting } from "../../lib/formatText";
-import { gentleSpring, snappySpring } from "../../lib/motion";
+import { fastEase, gentleSpring, snappySpring } from "../../lib/motion";
 import { Avatar } from "../ui/Avatar";
 import { EmbedCard } from "./EmbedCard";
 
@@ -96,6 +96,7 @@ export const MessageItem = memo(function MessageItem({
   );
 
   const getCardRadiusClass = () => {
+    const outerRadius = isEmbedOnlyFollowUp && hasWideEmbed ? "rounded-[20px]" : "rounded-2xl";
     const padding = isEmbedOnlyFollowUp
       ? "p-2"
       : compact
@@ -105,37 +106,94 @@ export const MessageItem = memo(function MessageItem({
       : "px-3.5 py-2";
 
     if (isFirstInGroup && isLastInGroup) {
-      return `rounded-2xl ${padding}`;
+      return `${outerRadius} ${padding}`;
     }
 
     if (isOwn) {
       const corners = isFirstInGroup
-        ? "rounded-2xl rounded-br-md"
+        ? `${outerRadius} rounded-br-md`
         : isLastInGroup
-        ? "rounded-2xl rounded-tr-md"
-        : "rounded-2xl rounded-r-md";
+        ? `${outerRadius} rounded-tr-md`
+        : `${outerRadius} rounded-r-md`;
       return `${corners} ${padding}`;
     }
 
     const corners = isFirstInGroup
-      ? "rounded-2xl rounded-bl-md"
+      ? `${outerRadius} rounded-bl-md`
       : isLastInGroup
-      ? "rounded-2xl rounded-tl-md"
-      : "rounded-2xl rounded-l-md";
+      ? `${outerRadius} rounded-tl-md`
+      : `${outerRadius} rounded-l-md`;
     return `${corners} ${padding}`;
   };
 
   const cardRadiusClass = getCardRadiusClass();
+  const collapseTransition = {
+    duration: 0.22,
+    delay: 0.06,
+    ease: [0.32, 0.72, 0, 1] as const,
+  };
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.14 } }}
+      exit={{
+        opacity: 0,
+        scale: 0.94,
+        x: isOwn ? 18 : -18,
+        height: 0,
+        marginTop: 0,
+        paddingTop: 0,
+        paddingBottom: 0,
+        overflow: "hidden",
+        transition: {
+          opacity: { duration: 0.16, ease: "easeOut" },
+          scale: { duration: 0.18, ease: "easeOut" },
+          x: { duration: 0.2, ease: [0.32, 0.72, 0, 1] },
+          height: collapseTransition,
+          marginTop: collapseTransition,
+          paddingTop: collapseTransition,
+          paddingBottom: collapseTransition,
+        },
+      }}
       transition={enterDelay > 0 ? { ...gentleSpring, delay: enterDelay } : gentleSpring}
       ref={(el) => registerRef(message.id, el)}
+      role={selectMode ? "checkbox" : undefined}
+      aria-checked={selectMode ? isSelected : undefined}
+      tabIndex={selectMode ? 0 : undefined}
+      onClick={
+        selectMode
+          ? (e) => {
+              if (
+                e.target instanceof Element &&
+                e.target.closest("a, button, input, textarea, [role='button']")
+              ) {
+                return;
+              }
+              onToggleSelect(message.id);
+            }
+          : undefined
+      }
+      onKeyDown={
+        selectMode
+          ? (e) => {
+              if (e.key === " " || e.key === "Enter") {
+                e.preventDefault();
+                onToggleSelect(message.id);
+              }
+            }
+          : undefined
+      }
       className={`group flex w-full items-start gap-2 ${
         isOwn ? "flex-row-reverse justify-start" : "flex-row justify-start"
+      } ${
+        selectMode
+          ? `cursor-pointer px-1.5 -mx-1.5 py-0.5 rounded-xl transition-colors ${
+              isSelected
+                ? "bg-cobalt-500/10 dark:bg-cobalt-400/12"
+                : "hover:bg-sapphire-800/20 dark:hover:bg-white/[0.04]"
+            }`
+          : ""
       } ${
         isFirstMessage
           ? ""
@@ -146,30 +204,36 @@ export const MessageItem = memo(function MessageItem({
           : "mt-0.5"
       }`}
     >
-      {/* Selection Checkbox (outside bubble, shown once per group) */}
+      {/* Selection Checkbox (shown for every message in select mode) */}
       <AnimatePresence initial={false}>
         {selectMode && (
           <motion.div
-            initial={{ opacity: 0, width: 0, scale: 0.6 }}
-            animate={{ opacity: 1, width: 24, scale: 1 }}
-            exit={{ opacity: 0, width: 0, scale: 0.6 }}
-            transition={snappySpring}
-            onClick={() => onToggleSelect(message.id)}
-            className="shrink-0 flex items-center justify-center pt-2 overflow-hidden cursor-pointer"
+            initial={{ opacity: 0, width: 0 }}
+            animate={{ opacity: 1, width: 28 }}
+            exit={{ opacity: 0, width: 0 }}
+            transition={fastEase}
+            className="shrink-0 self-center flex items-center justify-center py-1"
           >
-            {isFirstInGroup && (
-              <motion.div
-                animate={{ scale: isSelected ? [1, 1.15, 1] : 1 }}
-                transition={{ duration: 0.2 }}
-                className={`h-4.5 w-4.5 rounded-full border flex items-center justify-center transition-colors ${
-                  isSelected
-                    ? "bg-cobalt-500 border-cobalt-400 text-white"
-                    : "border-sapphire-600 bg-sapphire-900/80"
-                }`}
-              >
-                {isSelected && <Check size={12} weight="bold" />}
-              </motion.div>
-            )}
+            <motion.div
+              animate={{ scale: isSelected ? [1, 1.1, 1] : 1 }}
+              transition={{ duration: 0.18, ease: "easeOut" }}
+              className={`h-5 w-5 rounded-full border-[1.5px] flex items-center justify-center transition-colors ${
+                isSelected
+                  ? "bg-cobalt-500 border-cobalt-500 text-white shadow-xs"
+                  : "border-sapphire-500/70 bg-transparent group-hover:border-cobalt-500"
+              }`}
+            >
+              {isSelected && (
+                <motion.span
+                  initial={{ scale: 0.5, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  transition={{ duration: 0.14, ease: "easeOut" }}
+                  className="flex items-center justify-center"
+                >
+                  <Check size={12} weight="bold" />
+                </motion.span>
+              )}
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -188,7 +252,6 @@ export const MessageItem = memo(function MessageItem({
 
       {/* Colored Message Bubble (tightly wraps content) */}
       <div
-        onClick={selectMode ? () => onToggleSelect(message.id) : undefined}
         onContextMenu={(e) => {
           if (selectMode) return;
           e.preventDefault();
@@ -198,16 +261,14 @@ export const MessageItem = memo(function MessageItem({
           hasWideEmbed
             ? "w-full max-w-[85%] sm:max-w-[76%]"
             : "max-w-[78%] sm:max-w-[70%]"
-        } min-w-0 transition-colors duration-200 ${cardRadiusClass} ${
-          selectMode ? "cursor-pointer" : ""
-        } ${
-          isSelected
-            ? "bg-cobalt-500/15 ring-1 ring-inset ring-cobalt-400/50"
-            : isHighlighted
+        } min-w-0 transition-all duration-200 ${cardRadiusClass} ${
+          isHighlighted
             ? "bg-cobalt-500/20 ring-1 ring-inset ring-cobalt-400/60"
             : isOwn
             ? "bg-gradient-to-r from-[#bfdbfe] via-[#99f6e4] to-[#a7f3d0] dark:from-[#183d7a] dark:via-[#145075] dark:to-[#106665]"
-            : "bg-[#e2e8f0] dark:bg-[#111c32]"
+            : "bg-zinc-200/85 dark:bg-zinc-800"
+        } ${
+          isSelected ? "ring-2 ring-cobalt-500 dark:ring-cobalt-400 shadow-xs" : ""
         }`}
       >
         <div className="w-full max-w-[65ch] min-w-0">
@@ -259,7 +320,7 @@ export const MessageItem = memo(function MessageItem({
 
           {displayContent && (
             <div className="text-[0.9375rem] leading-[1.55] tracking-[-0.006em] text-sapphire-100 text-left whitespace-pre-wrap [overflow-wrap:anywhere]">
-              {isOwn && (
+              {isOwn && (!message.embeds || message.embeds.length === 0) && (
                 <span className="inline-block mr-2 align-baseline text-[11px] font-mono tabular-nums text-slate-600/80 dark:text-slate-300/75 select-none leading-none">
                   {timeStr}
                 </span>
@@ -277,7 +338,7 @@ export const MessageItem = memo(function MessageItem({
                   className="inline-block ml-1.5 text-cobalt-300 align-middle"
                 />
               )}
-              {!isOwn && (
+              {!isOwn && (!message.embeds || message.embeds.length === 0) && (
                 <span className="inline-block ml-2 align-baseline text-[11px] font-mono tabular-nums text-slate-600/80 dark:text-slate-300/75 select-none leading-none">
                   {timeStr}
                 </span>
@@ -302,8 +363,8 @@ export const MessageItem = memo(function MessageItem({
             </div>
           )}
 
-          {!displayContent && (
-            <div className={`flex mt-1 ${isOwn ? "justify-start" : "justify-end"}`}>
+          {(!displayContent || (message.embeds && message.embeds.length > 0)) && (
+            <div className={`flex mt-1.5 ${isOwn ? "justify-start" : "justify-end"}`}>
               <span className="text-[11px] font-mono tabular-nums text-slate-600/80 dark:text-slate-300/75 select-none leading-none">
                 {timeStr}
               </span>
@@ -336,7 +397,7 @@ export const MessageItem = memo(function MessageItem({
                       }}
                       className={`px-2 py-1 rounded-lg text-sm flex items-center gap-1.5 cursor-pointer transition-colors ${
                         reacted
-                          ? "bg-cobalt-600/25 hover:bg-cobalt-600/35 text-cobalt-950 dark:bg-cobalt-500/40 dark:hover:bg-cobalt-500/50 dark:text-white"
+                          ? "bg-sky-500/20 hover:bg-sky-500/30 text-sky-900 dark:bg-sky-400/25 dark:hover:bg-sky-400/35 dark:text-sky-100"
                           : "bg-white/85 hover:bg-white text-slate-900 dark:bg-white/[0.14] dark:hover:bg-white/[0.22] dark:text-slate-100"
                       }`}
                     >
