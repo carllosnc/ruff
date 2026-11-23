@@ -43,7 +43,7 @@ export function ModalShell({
         exit={{ opacity: 0, scale: 0.94, y: 10, transition: fastEase }}
         transition={snappySpring}
         onClick={(e) => e.stopPropagation()}
-        className={`w-full ${maxWidthClass} max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl border border-sapphire-700/70 bg-sapphire-850 shadow-2xl ${className}`}
+        className={`w-full ${maxWidthClass} max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-2xl border border-transparent bg-sapphire-850 ${className}`}
       >
         {children}
       </motion.div>
