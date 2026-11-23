@@ -1,4 +1,4 @@
-import type { FriendsResponse, Room, User } from "../../shared/types";
+import type { GuestSession, PublicRoomInfo, Room } from "../../shared/types";
 
 export class ApiError extends Error {
   status: number;
@@ -26,48 +26,43 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  login: (email: string) =>
-    request<{ user: User }>("/api/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ email }),
-    }),
-  logout: () =>
-    request<{ ok: boolean }>("/api/auth/logout", { method: "POST" }),
-  me: () => request<{ user: User }>("/api/me"),
-  updateProfile: (payload: {
-    username: string;
-    display_name: string;
-    bio?: string;
-    avatar_url?: string;
-  }) =>
-    request<{ user: User }>("/api/me/profile", {
+  getGuestSession: () =>
+    request<{ guest: GuestSession | null }>("/api/auth/guest"),
+  updateGuestProfile: (displayName: string) =>
+    request<{ guest: GuestSession }>("/api/auth/guest/profile", {
       method: "PATCH",
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ displayName }),
     }),
+  logoutGuest: () =>
+    request<{ ok: boolean }>("/api/auth/guest/logout", { method: "POST" }),
 
-  getFriends: () => request<FriendsResponse>("/api/friends"),
-  requestFriend: (identifier: string) =>
-    request<{ status: string }>("/api/friends/request", {
+  createInstantRoom: (name: string, displayName: string, requireApproval = false) =>
+    request<{ room: Room; guest: GuestSession }>("/api/rooms/instant", {
       method: "POST",
-      body: JSON.stringify({ identifier }),
+      body: JSON.stringify({ name, displayName, requireApproval }),
     }),
-  respondFriend: (friendId: string, action: "accept" | "decline") =>
-    request<{ status: string }>("/api/friends/respond", {
-      method: "POST",
-      body: JSON.stringify({ friendId, action }),
-    }),
-
-  getRooms: () => request<{ rooms: Room[] }>("/api/rooms"),
-  createRoom: (name: string) =>
-    request<{ room: Room }>("/api/rooms", {
-      method: "POST",
-      body: JSON.stringify({ name }),
-    }),
-  openDirectMessage: (friendId: string) =>
-    request<{ room: Room }>("/api/rooms/dm", {
-      method: "POST",
-      body: JSON.stringify({ friendId }),
-    }),
+  getRoomByInvite: (inviteCode: string) =>
+    request<{ room: PublicRoomInfo }>(
+      `/api/rooms/invite/${encodeURIComponent(inviteCode)}`
+    ),
+  joinRoomAsGuest: (inviteCode: string, displayName: string) =>
+    request<
+      | { status: "joined"; room: Room; guest: GuestSession }
+      | { status: "pending"; guestId: string; room: PublicRoomInfo }
+    >(
+      `/api/rooms/join/${encodeURIComponent(inviteCode)}/guest`,
+      {
+        method: "POST",
+        body: JSON.stringify({ displayName }),
+      }
+    ),
+  getGuestJoinStatus: (inviteCode: string, guestId: string) =>
+    request<
+      | { status: "approved"; room: Room; guest: GuestSession }
+      | { status: "pending" | "denied" | "none" }
+    >(
+      `/api/rooms/join/${encodeURIComponent(inviteCode)}/status?guestId=${encodeURIComponent(guestId)}`
+    ),
   getRoomMembers: (roomId: string) =>
     request<{
       members: Array<{
@@ -78,22 +73,5 @@ export const api = {
         role: string;
         joined_at: number;
       }>;
-    }>(`/api/rooms/${roomId}/members`),
-  inviteFriendToRoom: (roomId: string, friendId: string) =>
-    request<{ ok: boolean }>(`/api/rooms/${roomId}/invite`, {
-      method: "POST",
-      body: JSON.stringify({ friendId }),
-    }),
-  joinRoomByCode: (inviteCode: string) =>
-    request<{ room: Room }>(`/api/rooms/join/${encodeURIComponent(inviteCode)}`, {
-      method: "POST",
-    }),
-  forwardMessages: (
-    roomId: string,
-    items: Array<{ content: string; forwardedFrom: string }>
-  ) =>
-    request<{ ok: boolean }>(`/api/rooms/${roomId}/forward`, {
-      method: "POST",
-      body: JSON.stringify({ items }),
-    }),
+    }>(`/api/rooms/${encodeURIComponent(roomId)}/members`),
 };
