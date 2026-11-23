@@ -5,7 +5,7 @@ interface AvatarProps {
   name: string;
   src?: string | null;
   seed?: string;
-  size?: "sm" | "md" | "lg";
+  size?: "xs" | "sm" | "md" | "lg";
   variant?: "own" | "guest" | "accent" | "neutral";
   rounded?: "lg" | "full";
   online?: boolean;
@@ -13,16 +13,17 @@ interface AvatarProps {
 }
 
 const SIZE_CLASSES = {
+  xs: "h-5 w-5 text-[10px] font-semibold",
   sm: "h-7 w-7 text-xs font-semibold",
   md: "h-8 w-8 text-xs font-bold",
   lg: "h-9 w-9 text-sm font-bold",
 } as const;
 
 const VARIANT_CLASSES = {
-  own: "bg-cobalt-500/20 border border-cobalt-400/35 text-cobalt-100",
-  guest: "bg-sapphire-850 border border-sapphire-700/70 text-sapphire-100",
-  accent: "bg-cobalt-500/25 border border-cobalt-400/40 text-cobalt-100",
-  neutral: "bg-sapphire-850 border border-sapphire-700/70 text-sapphire-100",
+  own: "bg-cobalt-500/20 text-cobalt-100",
+  guest: "bg-sapphire-850 text-sapphire-100",
+  accent: "bg-cobalt-500/25 text-cobalt-100",
+  neutral: "bg-sapphire-850 text-sapphire-100",
 } as const;
 
 export function Avatar({
