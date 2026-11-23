@@ -114,6 +114,8 @@ export interface ReplyPreview {
 
 export interface ChatMessage {
   id: string;
+  kind?: "user" | "system";
+  systemVariant?: "join" | "leave" | "removed";
   user_id: string;
   user_name: string;
   user_avatar: string | null;
@@ -153,6 +155,7 @@ export type WsClientEvent =
   | { type: "SEARCH_MESSAGES"; query: string; requestId: string }
   | { type: "UPDATE_DISPLAY_NAME"; displayName: string }
   | { type: "RESPOND_JOIN_REQUEST"; requestId: string; approved: boolean }
+  | { type: "REMOVE_MEMBER"; userId: string }
   | { type: "TYPING" };
 
 // RoomDO -> Client WebSocket messages
@@ -163,6 +166,7 @@ export type WsServerEvent =
       hasMore: boolean;
       pinnedMessages: ChatMessage[];
       onlineMembers: OnlineMember[];
+      ownerId?: string;
       pendingJoinRequests?: JoinRequest[];
     }
   | {
@@ -190,9 +194,10 @@ export type WsServerEvent =
       pinnedMessages: ChatMessage[];
     }
   | { type: "USER_JOINED"; member: OnlineMember }
-  | { type: "USER_LEFT"; userId: string }
+  | { type: "USER_LEFT"; userId: string; removed?: boolean; displayName?: string }
+  | { type: "KICKED"; reason?: string }
   | { type: "USER_RENAMED"; userId: string; displayName: string }
   | { type: "USER_TYPING"; userId: string; displayName: string }
   | { type: "JOIN_REQUEST"; request: JoinRequest }
   | { type: "JOIN_REQUEST_RESOLVED"; requestId: string; approved: boolean }
-  | { type: "ERROR"; error: string };
+  | { type: "ERROR"; error: string; code?: "RATE_LIMIT" };
