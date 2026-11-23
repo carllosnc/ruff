@@ -1,111 +1,97 @@
-import { useCallback, useEffect, useState } from "react";
-import { AnimatePresence } from "motion/react";
-import { SidebarSimple } from "@phosphor-icons/react";
-import type { FriendsResponse, Room, User } from "../shared/types";
+import { useEffect, useState } from "react";
+import type { GuestSession, Room, User } from "../shared/types";
 import { api } from "./lib/api";
-import { useTheme } from "./lib/theme";
-import { LoginView } from "./components/LoginView";
-import { OnboardingView } from "./components/OnboardingView";
-import { Sidebar } from "./components/Sidebar";
-import { FriendsView } from "./components/FriendsView";
+import { getInviteCodeFromLocation, isNotFoundRoute } from "./lib/invite";
+import { usePreferences } from "./lib/preferences";
+import { applyTheme, useTheme } from "./lib/theme";
+import { MeetHomeView } from "./components/MeetHomeView";
+import { GuestJoinView } from "./components/GuestJoinView";
+import { NotFoundView } from "./components/NotFoundView";
 import { RoomChatView } from "./components/RoomChatView";
-import { CreateRoomModal } from "./components/Modals";
+import { FloatingSettings } from "./components/FloatingSettings";
 
 export default function App() {
-  const { theme, toggleTheme } = useTheme();
-  const [user, setUser] = useState<User | null>(null);
-  const [checkingAuth, setCheckingAuth] = useState(true);
+  const { theme, setTheme } = useTheme();
+  const { preferences, updatePreferences } = usePreferences();
 
-  const [rooms, setRooms] = useState<Room[]>([]);
-  const [friends, setFriends] = useState<FriendsResponse>({
-    accepted: [],
-    incoming: [],
-    outgoing: [],
-  });
-  const [activeView, setActiveView] = useState<
-    { type: "friends" } | { type: "room"; roomId: string }
-  >({ type: "friends" });
-  const [showCreateRoom, setShowCreateRoom] = useState(false);
-  const [isMobile, setIsMobile] = useState(() =>
-    typeof window !== "undefined" ? window.matchMedia("(max-width: 767px)").matches : false
+  const [guestSession, setGuestSession] = useState<GuestSession | null>(null);
+  const [checkingSession, setCheckingSession] = useState(true);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  const [activeRoom, setActiveRoom] = useState<Room | null>(null);
+  const [inviteCode, setInviteCode] = useState<string | null>(() =>
+    getInviteCodeFromLocation()
   );
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
-    if (typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches) {
-      return true;
-    }
-    try {
-      return localStorage.getItem("ruff:sidebarCollapsed") === "1";
-    } catch {
-      return false;
-    }
-  });
+  const [isNotFound, setIsNotFound] = useState<boolean>(() => isNotFoundRoute());
 
   useEffect(() => {
-    const mq = window.matchMedia("(max-width: 767px)");
-    const onChange = (e: MediaQueryListEvent) => {
-      setIsMobile(e.matches);
-      if (e.matches) {
-        setSidebarCollapsed(true);
-      } else {
-        try {
-          setSidebarCollapsed(localStorage.getItem("ruff:sidebarCollapsed") === "1");
-        } catch {
-          setSidebarCollapsed(false);
-        }
+    document.title = activeRoom
+      ? `${activeRoom.name} · Ruff`
+      : isNotFound
+      ? "404 · Ruff"
+      : "Ruff — Instant Ephemeral Rooms";
+  }, [activeRoom, isNotFound]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const code = getInviteCodeFromLocation();
+      setInviteCode(code);
+      setIsNotFound(isNotFoundRoute());
+      if (!code) {
+        setActiveRoom(null);
       }
     };
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
-
-  const toggleSidebar = useCallback(() => {
-    setSidebarCollapsed((prev) => {
-      const next = !prev;
-      if (!window.matchMedia("(max-width: 767px)").matches) {
-        try {
-          localStorage.setItem("ruff:sidebarCollapsed", next ? "1" : "0");
-        } catch {
-          // ignore storage errors
-        }
-      }
-      return next;
-    });
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === "\\") {
-        e.preventDefault();
-        toggleSidebar();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [toggleSidebar]);
+    let cancelled = false;
+    const initialInvite = getInviteCodeFromLocation();
 
-  const loadDashboardData = useCallback(async () => {
-    const [roomsRes, friendsRes] = await Promise.all([
-      api.getRooms(),
-      api.getFriends(),
-    ]);
-    setRooms(roomsRes.rooms);
-    setFriends(friendsRes);
-  }, []);
-
-  useEffect(() => {
     api
-      .me()
-      .then(({ user }) => {
-        setUser(user);
-        if (user.is_onboarded === 1) {
-          loadDashboardData();
+      .getGuestSession()
+      .catch(() => ({ guest: null }))
+      .then(async (guestRes) => {
+        if (cancelled) return;
+        const guest = guestRes?.guest ?? null;
+        setGuestSession(guest);
+
+        if (!initialInvite || !guest) return;
+
+        try {
+          const { room: publicRoom } = await api.getRoomByInvite(initialInvite);
+          if (!cancelled && guest.roomIds.includes(publicRoom.id)) {
+            setActiveRoom({
+              id: publicRoom.id,
+              name: publicRoom.name,
+              type: publicRoom.type,
+              workspace_id: null,
+              owner_id: "",
+              invite_code: publicRoom.invite_code,
+              created_at: publicRoom.created_at,
+              role: "member",
+            });
+          }
+        } catch {
+          // Let GuestJoinView display invalid invite error
         }
       })
-      .catch(() => setUser(null))
-      .finally(() => setCheckingAuth(false));
-  }, [loadDashboardData]);
+      .finally(() => {
+        if (!cancelled) setCheckingSession(false);
+      });
 
-  if (checkingAuth) {
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleSaveName = async (displayName: string) => {
+    const { guest } = await api.updateGuestProfile(displayName);
+    setGuestSession(guest);
+  };
+
+  if (checkingSession) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-sapphire-925 text-sapphire-300 text-sm">
         Loading Ruff...
@@ -113,133 +99,110 @@ export default function App() {
     );
   }
 
-  if (!user) {
-    return (
-      <LoginView
-        onSuccess={(u) => {
-          setUser(u);
-          if (u.is_onboarded === 1) loadDashboardData();
+  const currentDisplayName = guestSession?.displayName ?? "Guest";
+
+  let content: React.ReactNode;
+
+  if (activeRoom) {
+    const currentUser: User = {
+      id: guestSession?.id ?? "guest",
+      email: "",
+      username: "guest",
+      display_name: guestSession?.displayName ?? "Guest",
+      avatar_url: null,
+      bio: null,
+      is_onboarded: 1,
+      created_at: Date.now(),
+    };
+
+    content = (
+      <div id="ruff-app" className="h-dvh w-full flex bg-sapphire-925 text-sapphire-100 overflow-hidden">
+        <main className="relative flex-1 flex min-w-0 h-full overflow-hidden">
+          <RoomChatView
+            key={activeRoom.id}
+            room={activeRoom}
+            rooms={[activeRoom]}
+            currentUser={currentUser}
+            friends={[]}
+            isGuest={true}
+            preferences={preferences}
+            onOpenSettings={() => setSettingsOpen(true)}
+            onLeaveGuestRoom={() => {
+              setActiveRoom(null);
+              setInviteCode(null);
+              window.history.pushState(null, "", "/");
+            }}
+          />
+        </main>
+      </div>
+    );
+  } else if (inviteCode) {
+    content = (
+      <GuestJoinView
+        inviteCode={inviteCode}
+        existingGuest={guestSession}
+        onJoined={(room, guest) => {
+          setGuestSession(guest);
+          setActiveRoom(room);
+          window.history.replaceState(null, "", `/r/${room.invite_code}`);
+        }}
+        onBackToLogin={() => {
+          setInviteCode(null);
+          setIsNotFound(false);
+          window.history.pushState(null, "", "/");
+        }}
+      />
+    );
+  } else if (isNotFound) {
+    content = (
+      <NotFoundView
+        mode="page"
+        onBackToHome={() => {
+          setInviteCode(null);
+          setActiveRoom(null);
+          setIsNotFound(false);
+          window.history.pushState(null, "", "/");
+        }}
+      />
+    );
+  } else {
+    content = (
+      <MeetHomeView
+        user={null}
+        guestSession={guestSession}
+        onOpenSettings={() => setSettingsOpen(true)}
+        onRoomCreated={(room, guest) => {
+          if (guest) setGuestSession(guest);
+          setActiveRoom(room);
+          setInviteCode(room.invite_code);
+          setIsNotFound(false);
+          window.history.pushState(null, "", `/r/${room.invite_code}`);
+        }}
+        onJoinWithCode={(code) => {
+          setInviteCode(code);
+          setIsNotFound(false);
+          window.history.pushState(null, "", `/r/${code}`);
         }}
       />
     );
   }
-
-  if (user.is_onboarded === 0) {
-    return (
-      <OnboardingView
-        user={user}
-        onComplete={(updated) => {
-          setUser(updated);
-          loadDashboardData();
-        }}
-      />
-    );
-  }
-
-  const activeRoom =
-    activeView.type === "room"
-      ? rooms.find((r) => r.id === activeView.roomId) ?? null
-      : null;
 
   return (
-    <div id="ruff-app" className="h-dvh w-full flex bg-sapphire-925 text-sapphire-100 overflow-hidden">
-      <Sidebar
-        user={user}
-        rooms={rooms}
-        activeView={activeView}
-        pendingRequestsCount={friends?.incoming?.length ?? 0}
+    <>
+      {content}
+      <FloatingSettings
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
         theme={theme}
-        collapsed={sidebarCollapsed}
-        isMobile={isMobile}
-        onToggleCollapse={toggleSidebar}
-        onToggleTheme={toggleTheme}
-        onSelectFriends={() => {
-          setActiveView({ type: "friends" });
-          if (isMobile) setSidebarCollapsed(true);
-          loadDashboardData();
+        onSetTheme={(nextTheme) => {
+          setTheme(nextTheme);
+          applyTheme(nextTheme, true);
         }}
-        onSelectRoom={(roomId) => {
-          setActiveView({ type: "room", roomId });
-          if (isMobile) setSidebarCollapsed(true);
-        }}
-        onOpenCreateRoom={() => {
-          if (isMobile) setSidebarCollapsed(true);
-          setShowCreateRoom(true);
-        }}
-        onJoinByCode={async (code) => {
-          const { room } = await api.joinRoomByCode(code);
-          await loadDashboardData();
-          setActiveView({ type: "room", roomId: room.id });
-          if (isMobile) setSidebarCollapsed(true);
-        }}
-        onLogout={async () => {
-          await api.logout();
-          setUser(null);
-          setRooms([]);
-        }}
+        displayName={currentDisplayName}
+        preferences={preferences}
+        onUpdatePreferences={updatePreferences}
+        onSaveName={handleSaveName}
       />
-
-      <main className="relative flex-1 flex min-w-0 h-full overflow-hidden">
-        {activeView.type === "friends" || !activeRoom ? (
-          <>
-            {sidebarCollapsed && (
-              <button
-                type="button"
-                onClick={toggleSidebar}
-                title="Expand sidebar (Ctrl+\)"
-                aria-label="Expand sidebar"
-                className="absolute top-3.5 left-3 sm:left-4 z-20 p-1.5 rounded-lg border border-sapphire-800/80 bg-sapphire-900/90 text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-800/80 transition-colors cursor-pointer"
-              >
-                <SidebarSimple size={19} />
-              </button>
-            )}
-            <FriendsView
-            friends={friends}
-            rooms={rooms}
-            sidebarCollapsed={sidebarCollapsed}
-            onSendRequest={async (identifier) => {
-              await api.requestFriend(identifier);
-              await loadDashboardData();
-            }}
-            onRespond={async (friendId, action) => {
-              await api.respondFriend(friendId, action);
-              await loadDashboardData();
-            }}
-            onInviteToRoom={async (roomId, friendId) => {
-              await api.inviteFriendToRoom(roomId, friendId);
-            }}
-            onStartDm={async (friendId) => {
-              const { room } = await api.openDirectMessage(friendId);
-              await loadDashboardData();
-              setActiveView({ type: "room", roomId: room.id });
-            }}
-          />
-          </>
-        ) : (
-          <RoomChatView
-            room={activeRoom}
-            rooms={rooms}
-            currentUser={user}
-            friends={friends.accepted}
-            sidebarCollapsed={sidebarCollapsed}
-            onToggleSidebar={toggleSidebar}
-          />
-        )}
-      </main>
-
-      <AnimatePresence>
-        {showCreateRoom && (
-          <CreateRoomModal
-            key="create-room-modal"
-            onClose={() => setShowCreateRoom(false)}
-            onCreate={async (name) => {
-              const { room } = await api.createRoom(name);
-              await loadDashboardData();
-              setActiveView({ type: "room", roomId: room.id });
-            }}
-          />
-        )}
-      </AnimatePresence>
-    </div>
+    </>
   );
 }
