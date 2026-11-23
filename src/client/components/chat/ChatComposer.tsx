@@ -4,6 +4,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ClipboardEvent,
   type FormEvent,
   type KeyboardEvent,
   type RefObject,
@@ -30,6 +31,7 @@ import {
   type FormatAction,
 } from "../../lib/formatSelection";
 import { renderComposerPreview, stripFormatting } from "../../lib/formatText";
+import { compressClipboardImage } from "../../lib/imagePaste";
 import { fastEase, snappySpring } from "../../lib/motion";
 
 interface ChatComposerProps {
@@ -40,7 +42,7 @@ interface ChatComposerProps {
   replyingTo: ChatMessage | null;
   editingMessage: ChatMessage | null;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
-  onSend: (content: string) => void;
+  onSend: (content: string, imageDataUrl?: string | null) => void;
   onSaveEdit: (messageId: string, content: string) => void;
   onTyping: () => void;
   onCancelReply: () => void;
@@ -83,6 +85,8 @@ export function ChatComposer({
   onCancelEdit,
 }: ChatComposerProps) {
   const [draft, setDraft] = useState("");
+  const [pendingImage, setPendingImage] = useState<string | null>(null);
+  const [pasteError, setPasteError] = useState<string | null>(null);
   const [showToolbar, setShowToolbar] = useState(false);
   const [hasSelection, setHasSelection] = useState(false);
   const wasEditingRef = useRef(false);
@@ -90,6 +94,8 @@ export function ChatComposer({
 
   useEffect(() => {
     setDraft("");
+    setPendingImage(null);
+    setPasteError(null);
     setHasSelection(false);
   }, [roomId]);
 
@@ -160,9 +166,10 @@ export function ChatComposer({
 
   const submitDraft = () => {
     const content = draft.trim();
-    if (!content || !connected) return;
+    if (!connected) return;
 
     if (editingMessage) {
+      if (!content) return;
       if (content !== editingMessage.content.trim()) {
         onSaveEdit(editingMessage.id, content);
       } else {
@@ -173,9 +180,36 @@ export function ChatComposer({
       return;
     }
 
-    onSend(content);
+    if (!content && !pendingImage) return;
+    onSend(content, pendingImage);
     setDraft("");
+    setPendingImage(null);
+    setPasteError(null);
     setHasSelection(false);
+  };
+
+  const handlePaste = async (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    if (editingMessage) return;
+    const items = e.clipboardData?.items;
+    if (!items) return;
+
+    for (const item of Array.from(items)) {
+      if (item.type.startsWith("image/")) {
+        const file = item.getAsFile();
+        if (!file) continue;
+        e.preventDefault();
+        setPasteError(null);
+        try {
+          const dataUrl = await compressClipboardImage(file);
+          setPendingImage(dataUrl);
+        } catch (err) {
+          setPasteError(
+            err instanceof Error ? err.message : "Could not paste image"
+          );
+        }
+        return;
+      }
+    }
   };
 
   const handleSubmit = (e: FormEvent) => {
@@ -215,7 +249,9 @@ export function ChatComposer({
   };
 
   const isEditing = Boolean(editingMessage);
-  const canSubmit = Boolean(draft.trim()) && connected;
+  const canSubmit =
+    (isEditing ? Boolean(draft.trim()) : Boolean(draft.trim()) || Boolean(pendingImage)) &&
+    connected;
   const showFloatingSelectionBar = hasSelection && !showToolbar;
 
   return (
@@ -335,6 +371,48 @@ export function ChatComposer({
           ) : null}
         </AnimatePresence>
 
+        {/* Clipboard Image Preview Banner */}
+        <AnimatePresence initial={false}>
+          {(pendingImage || pasteError) && !isEditing && (
+            <motion.div
+              key="image-preview-banner"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={fastEase}
+              className="overflow-hidden border-b border-sapphire-700/50 bg-sapphire-950/80"
+            >
+              <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                {pendingImage ? (
+                  <div className="flex items-center gap-3 min-w-0">
+                    <img
+                      src={pendingImage}
+                      alt="Pasted preview"
+                      className="h-14 w-auto max-w-[120px] rounded-lg border border-sapphire-700/70 object-cover"
+                    />
+                    <span className="text-xs text-sapphire-300 truncate">
+                      Image ready to send
+                    </span>
+                  </div>
+                ) : (
+                  <span className="text-xs text-rose-400">{pasteError}</span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPendingImage(null);
+                    setPasteError(null);
+                  }}
+                  aria-label="Remove image"
+                  className="p-1 rounded-md text-sapphire-400 hover:text-sapphire-100 hover:bg-sapphire-800 transition cursor-pointer shrink-0"
+                >
+                  <X size={16} weight="bold" />
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {/* Expandable Formatting Toolbar */}
         <AnimatePresence initial={false}>
           {showToolbar && (
@@ -415,6 +493,7 @@ export function ChatComposer({
               onKeyUp={syncSelectionState}
               onMouseUp={syncSelectionState}
               onBlur={() => setHasSelection(false)}
+              onPaste={handlePaste}
               onKeyDown={handleKeyDown}
               placeholder={
                 isEditing
