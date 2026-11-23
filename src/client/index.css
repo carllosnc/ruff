@@ -49,10 +49,10 @@ html {
 /* Nordic Slate Light overrides (when html.light is active) */
 html.light {
   color-scheme: light;
-  --shadow-composer: 0 10px 28px -8px rgba(15, 23, 42, 0.1), 0 2px 6px -1px rgba(15, 23, 42, 0.05);
-  --color-sapphire-950: #e2e8f0;
+  --shadow-composer: 0 10px 28px -8px rgba(15, 23, 42, 0.12), 0 2px 6px -1px rgba(15, 23, 42, 0.06);
+  --color-sapphire-950: #f8fafc;
   --color-sapphire-925: #ffffff;
-  --color-sapphire-900: #eef2f7;
+  --color-sapphire-900: #ffffff;
   --color-sapphire-850: #ffffff;
   --color-sapphire-800: #e2e8f0;
   --color-sapphire-750: #cbd5e1;
@@ -68,29 +68,6 @@ html.light {
   --color-cobalt-300: #2563eb;
   --color-cobalt-200: #1d4ed8;
   --color-cobalt-100: #1e3a8a;
-}
-
-/* Cobalt primary gradient sidebar tokens (consistent in both Light and Dark modes) */
-.ruff-sidebar {
-  color-scheme: dark;
-  --color-sapphire-950: rgba(8, 18, 48, 0.34);
-  --color-sapphire-925: rgba(10, 22, 58, 0.45);
-  --color-sapphire-900: #1d4ed8;
-  --color-sapphire-850: rgba(255, 255, 255, 0.12);
-  --color-sapphire-800: rgba(255, 255, 255, 0.15);
-  --color-sapphire-750: rgba(255, 255, 255, 0.22);
-  --color-sapphire-700: rgba(255, 255, 255, 0.25);
-  --color-sapphire-600: rgba(255, 255, 255, 0.35);
-  --color-sapphire-500: rgba(255, 255, 255, 0.55);
-  --color-sapphire-400: rgba(255, 255, 255, 0.68);
-  --color-sapphire-300: rgba(255, 255, 255, 0.8);
-  --color-sapphire-200: rgba(255, 255, 255, 0.92);
-  --color-sapphire-100: #ffffff;
-  --color-sapphire-50: #ffffff;
-
-  --color-cobalt-300: #ffffff;
-  --color-cobalt-200: #dbeafe;
-  --color-cobalt-100: #ffffff;
 }
 
 /* Inverted Composer / Selection Bar: dark navy in Light mode, crisp light in Dark mode */
