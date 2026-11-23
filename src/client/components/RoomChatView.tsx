@@ -15,17 +15,19 @@ import {
   ClockCounterClockwise,
   Hash,
 } from "@phosphor-icons/react";
-import type { ChatMessage, FriendUser, Room, User } from "../../shared/types";
+import type { ChatMessage, FriendUser, Room, User, UserPreferences } from "../../shared/types";
 import { useRoomSocket } from "../hooks/useRoomSocket";
 import { useToast } from "../hooks/useToast";
 import { api } from "../lib/api";
 import { copyToClipboard } from "../lib/clipboard";
 import { formatDateSeparator, getDateKey } from "../lib/dates";
 import { gentleSpring, popSpring, snappySpring } from "../lib/motion";
-import { ForwardMessagesModal, InviteMembersModal } from "./Modals";
+import { playMessageChime } from "../lib/preferences";
+import { InviteMembersModal } from "./Modals";
 import { MessageContextMenu } from "./MessageContextMenu";
 import { ToastPill } from "./ui/Toast";
 import { ChatHeader } from "./chat/ChatHeader";
+import { JoinRequestToasts } from "./chat/JoinRequestToasts";
 import { PinnedMessageBanner } from "./chat/PinnedMessageBanner";
 import { DateSeparator } from "./chat/DateSeparator";
 import { MessageItem } from "./chat/MessageItem";
@@ -33,16 +35,17 @@ import { TypingIndicator } from "./chat/TypingIndicator";
 import { SelectionActionBar } from "./chat/SelectionActionBar";
 import { ChatComposer } from "./chat/ChatComposer";
 import { MembersPanel, type RoomMemberItem } from "./chat/MembersPanel";
-import { ExportImageModal } from "./chat/ExportImageModal";
-import { SearchMessagesModal } from "./chat/SearchMessagesModal";
+import { ImageCarouselModal, type ChatImageItem } from "./chat/ImageCarouselModal";
 
 interface Props {
   room: Room;
   rooms: Room[];
   currentUser: User;
   friends: FriendUser[];
-  sidebarCollapsed?: boolean;
-  onToggleSidebar?: () => void;
+  isGuest?: boolean;
+  preferences?: UserPreferences;
+  onOpenSettings?: () => void;
+  onLeaveGuestRoom?: () => void;
 }
 
 const NEAR_BOTTOM_PX = 100;
@@ -52,8 +55,10 @@ export function RoomChatView({
   rooms,
   currentUser,
   friends,
-  sidebarCollapsed,
-  onToggleSidebar,
+  isGuest = false,
+  preferences,
+  onOpenSettings,
+  onLeaveGuestRoom,
 }: Props) {
   const { toast, showToast } = useToast();
 
@@ -68,25 +73,58 @@ export function RoomChatView({
     pendingJumpId,
     pinnedMessages,
     onlineMembers,
+    pendingJoinRequests,
     typingUsers,
     status,
-    searchState,
     sendMessage,
     editMessage,
     toggleReaction,
     deleteMessages,
     pinMessage,
     sendTyping,
+    updateDisplayName,
+    respondJoinRequest,
     loadOlderMessages,
     loadUntilMessage,
-    searchMessages,
     clearPendingJump,
   } = useRoomSocket(room.id, currentUser.id, showToast);
 
   const [showMembers, setShowMembers] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
-  const [showSearchModal, setShowSearchModal] = useState(false);
   const [roomMembers, setRoomMembers] = useState<RoomMemberItem[]>([]);
+  const [activeImageIndex, setActiveImageIndex] = useState<number | null>(null);
+
+  const chatImages = useMemo<ChatImageItem[]>(() => {
+    const items: ChatImageItem[] = [];
+    for (const msg of messages) {
+      if (!msg.embeds || msg.embeds.length === 0) continue;
+      for (let i = 0; i < msg.embeds.length; i++) {
+        const embed = msg.embeds[i];
+        if (embed.type === "image" && embed.image) {
+          items.push({
+            id: `${msg.id}-${i}`,
+            messageId: msg.id,
+            src: embed.image,
+            userName: msg.user_name,
+            createdAt: msg.created_at,
+          });
+        }
+      }
+    }
+    return items;
+  }, [messages]);
+
+  const handleOpenImage = useCallback(
+    (messageId: string, src: string) => {
+      const idx = chatImages.findIndex(
+        (item) => item.messageId === messageId && item.src === src
+      );
+      if (idx !== -1) {
+        setActiveImageIndex(idx);
+      }
+    },
+    [chatImages]
+  );
 
   const [contextMenu, setContextMenu] = useState<{
     messageId: string;
@@ -95,10 +133,6 @@ export function RoomChatView({
   } | null>(null);
   const [replyingTo, setReplyingTo] = useState<ChatMessage | null>(null);
   const [editingMessage, setEditingMessage] = useState<ChatMessage | null>(null);
-  const [exportingMessage, setExportingMessage] = useState<ChatMessage | null>(null);
-  const [forwardingMessages, setForwardingMessages] = useState<ChatMessage[] | null>(
-    null
-  );
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [pinnedIndex, setPinnedIndex] = useState(0);
@@ -118,6 +152,15 @@ export function RoomChatView({
   const prependAnchorRef = useRef<{ scrollHeight: number; scrollTop: number } | null>(null);
   const isNearBottomRef = useRef(true);
   const initialEntranceDoneRef = useRef(false);
+
+  const prevDisplayNameRef = useRef(currentUser.display_name);
+  useEffect(() => {
+    const nextName = currentUser.display_name?.trim();
+    if (nextName && nextName !== prevDisplayNameRef.current) {
+      prevDisplayNameRef.current = nextName;
+      updateDisplayName(nextName);
+    }
+  }, [currentUser.display_name, updateDisplayName]);
 
   const scrollToBottom = useCallback((behavior: ScrollBehavior = "smooth") => {
     bottomRef.current?.scrollIntoView({ behavior });
@@ -157,13 +200,10 @@ export function RoomChatView({
   useEffect(() => {
     setReplyingTo(null);
     setEditingMessage(null);
-    setExportingMessage(null);
-    setShowSearchModal(false);
     setContextMenu(null);
     setSelectMode(false);
     setSelectedIds(new Set());
     setPinnedIndex(0);
-    setForwardingMessages(null);
     setShowScrollDown(false);
     setUnreadCount(0);
     isNearBottomRef.current = true;
@@ -230,12 +270,21 @@ export function RoomChatView({
         setUnreadCount((c) => c + addedCount);
         setShowScrollDown(true);
       }
+
+      if (
+        prevCount > 0 &&
+        preferences?.soundEnabled &&
+        latest &&
+        latest.user_id !== currentUser.id
+      ) {
+        playMessageChime();
+      }
     }
 
     prevMsgCountRef.current = nextCount;
     prevFirstMsgIdRef.current = firstId;
     prevLastMsgIdRef.current = lastId;
-  }, [messages, currentUser.id, scrollToBottom]);
+  }, [messages, currentUser.id, scrollToBottom, preferences?.soundEnabled]);
 
   // Keep pinnedIndex in bounds
   useEffect(() => {
@@ -244,15 +293,10 @@ export function RoomChatView({
     }
   }, [pinnedMessages.length, pinnedIndex]);
 
-  // Global shortcuts: Ctrl/Cmd+K opens search; Escape exits select/edit/reply mode
+  // Global shortcuts: Escape exits select/edit/reply mode
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setShowSearchModal((v) => !v);
-        return;
-      }
-      if (e.key !== "Escape" || contextMenu || showSearchModal) return;
+      if (e.key !== "Escape" || contextMenu) return;
       if (selectMode) {
         setSelectMode(false);
         setSelectedIds(new Set());
@@ -264,7 +308,7 @@ export function RoomChatView({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [contextMenu, showSearchModal, selectMode, editingMessage, replyingTo]);
+  }, [contextMenu, selectMode, editingMessage, replyingTo]);
 
   const loadMembers = useCallback(async () => {
     try {
@@ -353,8 +397,8 @@ export function RoomChatView({
   }, []);
 
   const handleSend = useCallback(
-    (content: string) => {
-      sendMessage(content, replyingTo?.id ?? null);
+    (content: string, imageDataUrl?: string | null) => {
+      sendMessage(content, replyingTo?.id ?? null, null, imageDataUrl);
       setReplyingTo(null);
     },
     [sendMessage, replyingTo]
@@ -378,6 +422,22 @@ export function RoomChatView({
     [roomMembers]
   );
 
+  const mergedMembers = useMemo<RoomMemberItem[]>(() => {
+    const extraGuests: RoomMemberItem[] = [];
+    for (const om of onlineMembers) {
+      if (!memberIdsSet.has(om.userId)) {
+        extraGuests.push({
+          id: om.userId,
+          username: om.username,
+          display_name: om.displayName,
+          avatar_url: null,
+          role: "guest",
+        });
+      }
+    }
+    return [...roomMembers, ...extraGuests];
+  }, [roomMembers, onlineMembers, memberIdsSet]);
+
   const currentUserRole =
     roomMembers.find((m) => m.id === currentUser.id)?.role ?? room.role ?? "member";
   const isPrivileged = currentUserRole === "owner" || currentUserRole === "admin";
@@ -386,6 +446,17 @@ export function RoomChatView({
     (msg: ChatMessage) => msg.user_id === currentUser.id || isPrivileged,
     [currentUser.id, isPrivileged]
   );
+
+  const prevJoinRequestCountRef = useRef(0);
+  useEffect(() => {
+    if (
+      pendingJoinRequests.length > prevJoinRequestCountRef.current &&
+      preferences?.soundEnabled !== false
+    ) {
+      playMessageChime();
+    }
+    prevJoinRequestCountRef.current = pendingJoinRequests.length;
+  }, [pendingJoinRequests.length, preferences?.soundEnabled]);
 
   const activeMenuMessage = contextMenu
     ? messages.find((m) => m.id === contextMenu.messageId) ?? null
@@ -411,11 +482,10 @@ export function RoomChatView({
           status={status}
           onlineCount={onlineMembers.length}
           showMembers={showMembers}
-          sidebarCollapsed={sidebarCollapsed}
-          onToggleSidebar={onToggleSidebar}
-          onOpenSearch={() => setShowSearchModal(true)}
           onOpenInvite={() => setShowInviteModal(true)}
           onToggleMembers={() => setShowMembers((v) => !v)}
+          onOpenSettings={onOpenSettings}
+          onLeaveGuestRoom={onLeaveGuestRoom}
         />
 
         <PinnedMessageBanner
@@ -432,6 +502,11 @@ export function RoomChatView({
             showToast("Message unpinned");
           }}
         />
+
+        <JoinRequestToasts
+          requests={pendingJoinRequests}
+          onRespond={respondJoinRequest}
+        />
       </div>
 
       <div className="relative flex-1 flex min-h-0">
@@ -441,30 +516,69 @@ export function RoomChatView({
             <div
               ref={scrollContainerRef}
               onScroll={handleFeedScroll}
-              className={`flex-1 overflow-y-auto overflow-x-hidden px-3 sm:px-5 pb-44 sm:[scrollbar-gutter:stable_both-edges] ${
+              className={`flex-1 overflow-y-auto overflow-x-hidden px-3 sm:px-5 pb-30 sm:[scrollbar-gutter:stable_both-edges] ${
                 pinnedMessages.length > 0 ? "pt-32" : "pt-18"
               }`}
             >
               {!initialized ? (
-                <div className="flex flex-col w-full max-w-[38rem] mx-auto gap-3 py-2">
-                  {[0, 1, 2, 3].map((i) => (
-                    <motion.div
-                      key={i}
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ ...gentleSpring, delay: i * 0.04 }}
-                      className="flex items-start gap-3 px-4 py-3.5 rounded-2xl border border-sapphire-800/60 bg-sapphire-900/50 animate-pulse"
-                    >
-                      <div className="w-8 h-8 rounded-full bg-sapphire-800/80 shrink-0" />
-                      <div className="flex-1 space-y-2 pt-0.5">
-                        <div className="flex items-center gap-2">
-                          <div className="h-3 w-24 rounded bg-sapphire-800/80" />
-                          <div className="h-2.5 w-10 rounded bg-sapphire-800/50" />
+                <div className="flex flex-col w-full max-w-[38rem] mx-auto py-2">
+                  {[
+                    { own: false, first: true, last: false, width: "w-56", hasSecondLine: false },
+                    { own: false, first: false, last: true, width: "w-44", hasSecondLine: false },
+                    { own: true, first: true, last: false, width: "w-64", hasSecondLine: true },
+                    { own: true, first: false, last: true, width: "w-40", hasSecondLine: false },
+                    { own: false, first: true, last: true, width: "w-60", hasSecondLine: true },
+                  ].map((item, i) => {
+                    const corners =
+                      item.first && item.last
+                        ? "rounded-2xl"
+                        : item.own
+                        ? item.first
+                          ? "rounded-2xl rounded-br-md"
+                          : "rounded-2xl rounded-tr-md"
+                        : item.first
+                        ? "rounded-2xl rounded-bl-md"
+                        : "rounded-2xl rounded-tl-md";
+
+                    return (
+                      <motion.div
+                        key={i}
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ ...gentleSpring, delay: i * 0.04 }}
+                        className={`flex w-full items-start gap-2 animate-pulse ${
+                          item.own ? "flex-row-reverse justify-start" : "flex-row justify-start"
+                        } ${i === 0 ? "" : item.first ? "mt-3" : "mt-0.5"}`}
+                      >
+                        <div className="w-8 shrink-0 flex items-start justify-center pt-0.5">
+                          {item.first && (
+                            <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-sapphire-800/85" />
+                          )}
                         </div>
-                        <div className="h-3.5 w-3/4 rounded bg-sapphire-800/60" />
-                      </div>
-                    </motion.div>
-                  ))}
+                        <div
+                          className={`${corners} px-3.5 py-2.5 max-w-[75%] ${
+                            item.own
+                              ? "bg-gradient-to-r from-[#bfdbfe]/65 via-[#99f6e4]/65 to-[#a7f3d0]/65 dark:from-[#183d7a]/70 dark:via-[#145075]/70 dark:to-[#106665]/70"
+                              : "bg-[#e2e8f0]/80 dark:bg-[#111c32]/90"
+                          }`}
+                        >
+                          {item.first && (
+                            <div
+                              className={`h-2.5 w-20 rounded-full bg-slate-400/30 dark:bg-white/15 mb-1.5 ${
+                                item.own ? "ml-auto" : ""
+                              }`}
+                            />
+                          )}
+                          <div className={`space-y-1.5 ${item.width} max-w-full`}>
+                            <div className="h-2.5 w-full rounded-full bg-slate-400/25 dark:bg-white/12" />
+                            {item.hasSecondLine && (
+                              <div className="h-2.5 w-2/3 rounded-full bg-slate-400/20 dark:bg-white/10" />
+                            )}
+                          </div>
+                        </div>
+                      </motion.div>
+                    );
+                  })}
                 </div>
               ) : messages.length === 0 ? (
                 <motion.div
@@ -516,13 +630,29 @@ export function RoomChatView({
                   <AnimatePresence>
                     {messages.map((msg, idx) => {
                       const prev = messages[idx - 1];
+                      const next = messages[idx + 1];
 
                       const currDateKey = getDateKey(msg.created_at);
                       const prevDateKey = prev ? getDateKey(prev.created_at) : null;
+                      const nextDateKey = next ? getDateKey(next.created_at) : null;
                       const showDateSeparator = !prev || currDateKey !== prevDateKey;
+                      const nextHasDateSeparator = Boolean(next && currDateKey !== nextDateKey);
 
-                      const isFirstInGroup = true;
-                      const isLastInGroup = true;
+                      const GROUP_WINDOW_MS = 5 * 60 * 1000;
+                      const currMs = new Date(msg.created_at).getTime();
+                      const groupedWithPrev =
+                        Boolean(prev) &&
+                        !showDateSeparator &&
+                        prev.user_id === msg.user_id &&
+                        currMs - new Date(prev.created_at).getTime() <= GROUP_WINDOW_MS;
+                      const groupedWithNext =
+                        Boolean(next) &&
+                        !nextHasDateSeparator &&
+                        next.user_id === msg.user_id &&
+                        new Date(next.created_at).getTime() - currMs <= GROUP_WINDOW_MS;
+
+                      const isFirstInGroup = !groupedWithPrev;
+                      const isLastInGroup = !groupedWithNext;
 
                       const tailStart = Math.max(0, messages.length - 8);
                       const enterDelay =
@@ -547,11 +677,13 @@ export function RoomChatView({
                             selectMode={selectMode}
                             isSelected={selectedIds.has(msg.id)}
                             isHighlighted={highlightedMsgId === msg.id}
+                            compact={Boolean(preferences?.compactMode)}
                             registerRef={registerMessageRef}
                             onToggleSelect={toggleSelectMessage}
                             onOpenContextMenu={handleOpenContextMenu}
                             onJumpToMessage={jumpToMessage}
                             onToggleReaction={toggleReaction}
+                            onOpenImage={handleOpenImage}
                           />
                         </Fragment>
                       );
@@ -580,20 +712,20 @@ export function RoomChatView({
                   onClick={() => scrollToBottom("smooth")}
                   title="Jump to latest messages"
                   aria-label="Jump to latest messages"
-                  className="pointer-events-auto self-end mr-5 mb-3 h-9 min-w-9 px-2.5 rounded-full border border-sapphire-700/80 bg-sapphire-850/95 backdrop-blur-md text-sapphire-100 hover:bg-sapphire-800 shadow-xl flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="pointer-events-auto relative self-end mr-5 mb-3 h-10 w-10 rounded-full border border-sapphire-700/80 bg-sapphire-850/95 backdrop-blur-md text-sapphire-100 hover:bg-sapphire-800 shadow-xl flex items-center justify-center cursor-pointer"
                 >
-                  <CaretDown size={18} weight="bold" />
                   {unreadCount > 0 && (
                     <motion.span
                       key={unreadCount}
                       initial={{ scale: 0.6 }}
                       animate={{ scale: 1 }}
                       transition={popSpring}
-                      className="px-1.5 py-0.5 rounded-full bg-cobalt-500 text-[11px] font-semibold tabular-nums text-white leading-none"
+                      className="absolute -top-2.5 left-1/2 -translate-x-1/2 min-w-5.5 h-5.5 px-1.5 rounded-full bg-cobalt-500 border-2 border-sapphire-925 text-xs font-bold tabular-nums text-white leading-none flex items-center justify-center shadow-md"
                     >
                       {unreadCount}
                     </motion.span>
                   )}
+                  <CaretDown size={19} weight="bold" />
                 </motion.button>
               )}
             </AnimatePresence>
@@ -608,7 +740,6 @@ export function RoomChatView({
                 selectedCount={selectedIds.size}
                 deletableCount={deletableSelectedIds.length}
                 onCancel={exitSelectMode}
-                onForward={() => setForwardingMessages(selectedMessages)}
                 onCopy={async () => {
                   const text = selectedMessages
                     .map((m) => `${m.user_name}: ${m.content}`)
@@ -650,7 +781,7 @@ export function RoomChatView({
 
         <MembersPanel
           open={showMembers}
-          members={roomMembers}
+          members={mergedMembers}
           onlineUserIds={onlineSet}
           onClose={() => setShowMembers(false)}
         />
@@ -688,8 +819,6 @@ export function RoomChatView({
               await copyToClipboard(activeMenuMessage.content);
               showToast("Copied to clipboard");
             }}
-            onExportImage={() => setExportingMessage(activeMenuMessage)}
-            onForward={() => setForwardingMessages([activeMenuMessage])}
             onDelete={() => {
               deleteMessages([activeMenuMessage.id]);
               showToast("Message deleted");
@@ -703,70 +832,25 @@ export function RoomChatView({
       </AnimatePresence>
 
       <AnimatePresence>
-        {forwardingMessages && (
-          <ForwardMessagesModal
-            key="forward-modal"
-            messages={forwardingMessages}
-            rooms={rooms}
-            currentRoomId={room.id}
-            onForward={async (targetRoom) => {
-              await api.forwardMessages(
-                targetRoom.id,
-                forwardingMessages.map((m) => ({
-                  content: m.content,
-                  forwardedFrom: m.forwarded_from ?? m.user_name,
-                }))
-              );
-              showToast(
-                `Forwarded to ${targetRoom.type === "dm" ? targetRoom.name : `#${targetRoom.name}`}`
-              );
-              if (selectMode) exitSelectMode();
-            }}
-            onClose={() => setForwardingMessages(null)}
-          />
-        )}
-      </AnimatePresence>
-
-      <AnimatePresence>
-        {showSearchModal && (
-          <SearchMessagesModal
-            key="search-modal"
-            roomLabel={roomLabel}
-            searchState={searchState}
-            onSearch={searchMessages}
-            onSelectMessage={(msg) => jumpToMessage(msg.id)}
-            onClose={() => setShowSearchModal(false)}
-          />
-        )}
-      </AnimatePresence>
-
-      <AnimatePresence>
-        {exportingMessage && (
-          <ExportImageModal
-            key={exportingMessage.id}
-            message={exportingMessage}
-            roomName={room.name}
-            onClose={() => setExportingMessage(null)}
-            onNotify={showToast}
-          />
-        )}
-      </AnimatePresence>
-
-      <AnimatePresence>
         {showInviteModal && (
           <InviteMembersModal
             key="invite-modal"
             room={room}
             friends={friends}
             existingMemberIds={memberIdsSet}
-            onInviteFriend={async (friendId) => {
-              await api.inviteFriendToRoom(room.id, friendId);
-              await loadMembers();
-            }}
+            isGuest={isGuest}
+            onInviteFriend={async () => {}}
             onClose={() => setShowInviteModal(false)}
           />
         )}
       </AnimatePresence>
+
+      <ImageCarouselModal
+        images={chatImages}
+        activeIndex={activeImageIndex}
+        onChangeIndex={setActiveImageIndex}
+        onClose={() => setActiveImageIndex(null)}
+      />
     </div>
   );
 }
