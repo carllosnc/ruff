@@ -9,8 +9,6 @@
     "dev:client": "vite",
     "build": "vite build",
     "typecheck": "tsc --noEmit -p tsconfig.worker.json && tsc --noEmit -p tsconfig.client.json",
-    "db:migrate:local": "wrangler d1 execute ruff-db --local --file=./schema.sql",
-    "db:migrate:remote": "wrangler d1 execute ruff-db --remote --file=./schema.sql",
     "deploy": "bun run build && bunx wrangler deploy"
   },
   "dependencies": {
