@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { ArrowLeft, CircleNotch, Hash, ShieldCheck, UserCircle } from "@phosphor-icons/react";
+import { motion } from "motion/react";
+import { ArrowLeft, UserCircle } from "@phosphor-icons/react";
 import type { GuestSession, PublicRoomInfo, Room } from "../../shared/types";
 import { api } from "../lib/api";
 import { NotFoundView } from "./NotFoundView";
@@ -112,25 +113,12 @@ export function GuestJoinView({
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-sapphire-925 px-4">
-      <div className="w-full max-w-md rounded-2xl border border-sapphire-700/80 bg-slate-50 dark:bg-sapphire-900 p-8 shadow-2xl">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <RuffLogo className="h-6 w-auto" />
-            <p className="text-xs font-medium text-sapphire-200 mt-1.5">
-              Join room without an account
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={onBackToLogin}
-            className="px-3 py-1.5 rounded-lg border border-sapphire-700/70 bg-slate-200/80 hover:bg-slate-200 dark:bg-sapphire-800 dark:hover:bg-sapphire-750 text-xs font-medium text-sapphire-100 flex items-center gap-1.5 cursor-pointer transition-colors"
-          >
-            <ArrowLeft size={14} />
-            Home
-          </button>
-        </div>
+    <div className="min-h-screen flex flex-col items-center justify-center bg-sapphire-925 px-4 pb-8">
+      <RuffLogo className="h-9 w-auto mb-3" />
+      <p className="text-sm text-sapphire-200 mb-6 text-center">
+        You&apos;ve been invited to join this room
+      </p>
+      <div className="w-full max-w-md rounded-2xl border border-sapphire-700/75 bg-zinc-50 dark:bg-sapphire-900 p-8">
 
         {loadingRoom || !roomInfo ? (
           <div className="py-10 text-center text-sm text-sapphire-200">
@@ -138,44 +126,85 @@ export function GuestJoinView({
           </div>
         ) : (
           <>
-            <div className="mb-6 rounded-xl border border-cobalt-400/30 bg-blue-50/90 dark:bg-sapphire-850 p-4">
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-cobalt-700 dark:text-cobalt-200">
-                  Invited to room
-                </span>
-                {roomInfo.requireApproval ? (
-                  <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 dark:bg-amber-400/20 text-[11px] font-semibold text-amber-800 dark:text-amber-200 flex items-center gap-1">
-                    <ShieldCheck size={12} weight="fill" />
-                    Ask to join
-                  </span>
-                ) : (
-                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 dark:bg-emerald-400/20 text-[11px] font-semibold text-emerald-800 dark:text-emerald-200">
-                    Guest access
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-xl border border-cobalt-400/35 bg-cobalt-500/20 flex items-center justify-center text-cobalt-600 dark:text-cobalt-300 shrink-0">
-                  <Hash size={20} weight="bold" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-base font-bold text-sapphire-50 truncate">
-                    {roomInfo.name}
-                  </p>
-                  <p className="text-xs font-mono text-sapphire-200 mt-0.5">
-                    #{roomInfo.invite_code}
-                  </p>
-                </div>
-              </div>
+            <div className="mb-6 text-center">
+              <h1 className="text-xl font-bold text-sapphire-50 truncate">
+                {roomInfo.name}
+              </h1>
+              <p className="text-xs font-mono text-sapphire-200 mt-1">
+                #{roomInfo.invite_code}
+              </p>
             </div>
 
             {pendingGuestId ? (
-              <div className="rounded-xl border border-sapphire-700/70 bg-white dark:bg-sapphire-850 p-6 text-center space-y-3">
-                <CircleNotch
-                  size={30}
-                  weight="bold"
-                  className="mx-auto text-cobalt-400 animate-spin"
-                />
+              <div className="rounded-xl bg-white dark:bg-sapphire-850 p-6 text-center space-y-4">
+                <div
+                  role="status"
+                  aria-label="Waiting for approval"
+                  className="relative mx-auto h-11 w-11 flex items-center justify-center"
+                >
+                  {/* Expanding sonar pulse */}
+                  <motion.span
+                    aria-hidden="true"
+                    animate={{ scale: [0.85, 1.45], opacity: [0.45, 0] }}
+                    transition={{
+                      duration: 1.8,
+                      repeat: Infinity,
+                      ease: "easeOut",
+                    }}
+                    className="absolute inset-0 rounded-full border-2 border-cobalt-400/45"
+                  />
+
+                  {/* Outer variable-arc spinner */}
+                  <motion.svg
+                    aria-hidden="true"
+                    viewBox="0 0 40 40"
+                    className="h-10 w-10 text-cobalt-400"
+                    animate={{ rotate: 360 }}
+                    transition={{
+                      duration: 1.4,
+                      repeat: Infinity,
+                      ease: "linear",
+                    }}
+                  >
+                    <circle
+                      cx="20"
+                      cy="20"
+                      r="16"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeOpacity="0.16"
+                      strokeWidth="3"
+                    />
+                    <motion.circle
+                      cx="20"
+                      cy="20"
+                      r="16"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="3"
+                      strokeLinecap="round"
+                      strokeDasharray="100"
+                      animate={{ strokeDashoffset: [78, 28, 78] }}
+                      transition={{
+                        duration: 1.4,
+                        repeat: Infinity,
+                        ease: "easeInOut",
+                      }}
+                    />
+                  </motion.svg>
+
+                  {/* Breathing center dot */}
+                  <motion.span
+                    aria-hidden="true"
+                    animate={{ scale: [0.85, 1.2, 0.85], opacity: [0.6, 1, 0.6] }}
+                    transition={{
+                      duration: 1.4,
+                      repeat: Infinity,
+                      ease: "easeInOut",
+                    }}
+                    className="absolute h-2 w-2 rounded-full bg-cobalt-400"
+                  />
+                </div>
                 <div>
                   <p className="text-sm font-semibold text-sapphire-50">
                     Asking to join…
@@ -211,7 +240,7 @@ export function GuestJoinView({
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
                       placeholder="Enter your display name"
-                      className="w-full rounded-xl border border-sapphire-700 bg-white dark:bg-sapphire-950 pl-10 pr-3.5 py-3 text-sm text-sapphire-50 placeholder-sapphire-300 shadow-xs focus:border-cobalt-400 focus:ring-2 focus:ring-cobalt-500/20 focus:outline-none transition-colors"
+                      className="w-full rounded-xl border border-transparent bg-zinc-200/75 dark:bg-sapphire-950 pl-10 pr-3.5 py-3 text-sm text-sapphire-50 placeholder-sapphire-300 focus:border-cobalt-400 focus:ring-2 focus:ring-cobalt-500/20 focus:outline-none transition-colors"
                     />
                   </div>
                 </div>
@@ -240,6 +269,14 @@ export function GuestJoinView({
           </>
         )}
       </div>
+      <button
+        type="button"
+        onClick={onBackToLogin}
+        className="mt-5 pl-3 pr-3.5 py-1.5 rounded-lg border border-transparent bg-slate-100 hover:bg-slate-200 dark:bg-sapphire-900 dark:hover:bg-sapphire-800 shadow-xs text-xs font-medium text-sapphire-200 hover:text-sapphire-50 flex items-center gap-1.5 cursor-pointer transition-colors"
+      >
+        <ArrowLeft size={14} />
+        Home
+      </button>
     </div>
   );
 }
