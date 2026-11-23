@@ -9,6 +9,33 @@ export interface User {
   created_at: number;
 }
 
+export interface GuestSession {
+  id: string;
+  displayName: string;
+  roomIds: string[];
+  isGuest: true;
+}
+
+export interface UserPreferences {
+  soundEnabled: boolean;
+  compactMode: boolean;
+}
+
+export interface PublicRoomInfo {
+  id: string;
+  name: string;
+  type: "private_room" | "dm" | "group" | "company_channel";
+  invite_code: string;
+  created_at: number;
+  requireApproval?: boolean;
+}
+
+export interface JoinRequest {
+  id: string;
+  displayName: string;
+  createdAt: number;
+}
+
 export interface FriendUser {
   id: string;
   username: string | null;
@@ -114,6 +141,7 @@ export type WsClientEvent =
       content: string;
       parentId?: string | null;
       forwardedFrom?: string | null;
+      imageDataUrl?: string | null;
     }
   | { type: "ADD_REACTION"; messageId: string; emoji: string }
   | { type: "REMOVE_REACTION"; messageId: string; emoji: string }
@@ -123,6 +151,8 @@ export type WsClientEvent =
   | { type: "LOAD_OLDER"; beforeCreatedAt: number; beforeId: string; limit?: number }
   | { type: "LOAD_UNTIL_MESSAGE"; messageId: string; beforeCreatedAt?: number }
   | { type: "SEARCH_MESSAGES"; query: string; requestId: string }
+  | { type: "UPDATE_DISPLAY_NAME"; displayName: string }
+  | { type: "RESPOND_JOIN_REQUEST"; requestId: string; approved: boolean }
   | { type: "TYPING" };
 
 // RoomDO -> Client WebSocket messages
@@ -133,6 +163,7 @@ export type WsServerEvent =
       hasMore: boolean;
       pinnedMessages: ChatMessage[];
       onlineMembers: OnlineMember[];
+      pendingJoinRequests?: JoinRequest[];
     }
   | {
       type: "OLDER_MESSAGES";
@@ -160,5 +191,8 @@ export type WsServerEvent =
     }
   | { type: "USER_JOINED"; member: OnlineMember }
   | { type: "USER_LEFT"; userId: string }
+  | { type: "USER_RENAMED"; userId: string; displayName: string }
   | { type: "USER_TYPING"; userId: string; displayName: string }
+  | { type: "JOIN_REQUEST"; request: JoinRequest }
+  | { type: "JOIN_REQUEST_RESOLVED"; requestId: string; approved: boolean }
   | { type: "ERROR"; error: string };
