@@ -1,6 +1,7 @@
 import { motion } from "motion/react";
-import { Hash, MagnifyingGlass, SidebarSimple, UserPlus, UsersThree } from "@phosphor-icons/react";
+import { GearSix, SignOut, UserPlus, UsersThree } from "@phosphor-icons/react";
 import { Avatar } from "../ui/Avatar";
+import { RuffLogo } from "../ui/RuffLogo";
 
 interface ChatHeaderProps {
   roomName: string;
@@ -10,11 +11,10 @@ interface ChatHeaderProps {
   status: "connecting" | "connected" | "disconnected";
   onlineCount: number;
   showMembers: boolean;
-  sidebarCollapsed?: boolean;
-  onToggleSidebar?: () => void;
-  onOpenSearch: () => void;
   onOpenInvite: () => void;
   onToggleMembers: () => void;
+  onOpenSettings?: () => void;
+  onLeaveGuestRoom?: () => void;
 }
 
 export function ChatHeader({
@@ -25,28 +25,21 @@ export function ChatHeader({
   status,
   onlineCount,
   showMembers,
-  sidebarCollapsed = false,
-  onToggleSidebar,
-  onOpenSearch,
   onOpenInvite,
   onToggleMembers,
+  onOpenSettings,
+  onLeaveGuestRoom,
 }: ChatHeaderProps) {
   return (
-    <header className="h-14 shrink-0 px-3 sm:px-5 flex items-center justify-between gap-2 bg-sapphire-925/70 backdrop-blur-xl">
-      <div className="flex items-center gap-2.5 min-w-0">
-        {sidebarCollapsed && onToggleSidebar && (
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.9 }}
-            onClick={onToggleSidebar}
-            title="Expand sidebar (Ctrl+\)"
-            aria-label="Expand sidebar"
-            className="p-1.5 -ml-1.5 rounded-lg text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-800/70 transition-colors cursor-pointer shrink-0"
-          >
-            <SidebarSimple size={19} />
-          </motion.button>
-        )}
-        {isDm ? (
+    <header className="h-14 shrink-0 px-3 sm:px-5 grid grid-cols-[1fr_auto_1fr] items-center gap-2 bg-sapphire-925/85 backdrop-blur-xl border-b border-sapphire-800/80">
+      {/* Left: Ruff Logo */}
+      <div className="flex items-center gap-2.5 min-w-0 justify-self-start">
+        <RuffLogo className="h-5 sm:h-5.5 w-auto" />
+      </div>
+
+      {/* Center: Room Name & Invite */}
+      <div className="flex items-center justify-center gap-2 min-w-0 max-w-[46vw] sm:max-w-md justify-self-center">
+        {isDm && (
           <Avatar
             name={roomName}
             src={dmAvatarUrl}
@@ -54,67 +47,37 @@ export function ChatHeader({
             variant="accent"
             rounded="full"
           />
-        ) : (
-          <Hash size={21} weight="duotone" className="text-cobalt-300 shrink-0" />
         )}
-        <div className="min-w-0 flex items-baseline gap-2">
-          <h2 className="font-semibold text-base tracking-[-0.02em] text-sapphire-50 truncate">
-            {roomName}
-          </h2>
-          {isDm && dmUsername && (
-            <span className="text-xs font-mono text-sapphire-300 truncate hidden sm:inline">
-              @{dmUsername}
-            </span>
-          )}
-        </div>
-        <span
-          className={`ml-1.5 h-2 w-2 rounded-full transition-colors shrink-0 ${
-            status === "connected"
-              ? "bg-emerald-400"
-              : status === "connecting"
-              ? "bg-amber-400 animate-pulse"
-              : "bg-rose-500"
-          }`}
-          title={`WebSocket: ${status}`}
-          aria-label={`WebSocket status: ${status}`}
-        />
-      </div>
-
-      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <motion.button
-          type="button"
-          whileTap={{ scale: 0.95 }}
-          onClick={onOpenSearch}
-          title="Search messages (Ctrl+K)"
-          aria-label="Search messages"
-          className="px-2.5 sm:px-3 py-1.5 rounded-lg bg-sapphire-800/70 hover:bg-sapphire-800 text-xs text-sapphire-200 flex items-center gap-2 cursor-pointer transition-colors"
-        >
-          <MagnifyingGlass size={16} className="text-sapphire-300" />
-          <span className="hidden md:inline text-sapphire-200">Search</span>
-          <kbd className="hidden md:inline px-1.5 py-0.5 rounded bg-sapphire-900/90 text-[11px] font-mono text-sapphire-200">
-            Ctrl K
-          </kbd>
-        </motion.button>
-
+        <h2 className="font-semibold text-sm sm:text-base tracking-[-0.02em] text-sapphire-50 truncate">
+          {roomName}
+        </h2>
+        {isDm && dmUsername && (
+          <span className="text-xs font-mono text-sapphire-300 truncate hidden sm:inline">
+            @{dmUsername}
+          </span>
+        )}
         {!isDm && (
           <motion.button
             type="button"
-            whileTap={{ scale: 0.95 }}
+            whileTap={{ scale: 0.92 }}
             onClick={onOpenInvite}
             title="Invite to room"
             aria-label="Invite to room"
-            className="px-2.5 sm:px-3 py-1.5 rounded-lg bg-cobalt-500 hover:bg-cobalt-400 text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer transition-colors"
+            className="h-7 w-7 rounded-lg bg-cobalt-500/12 hover:bg-cobalt-500/22 text-cobalt-600 dark:text-cobalt-300 flex items-center justify-center cursor-pointer transition-colors shrink-0"
           >
             <UserPlus size={16} weight="bold" />
-            <span className="hidden sm:inline">Invite</span>
           </motion.button>
         )}
+      </div>
+
+      {/* Right: Actions */}
+      <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 justify-self-end">
 
         <motion.button
           type="button"
           whileTap={{ scale: 0.94 }}
           onClick={onToggleMembers}
-          className={`px-2.5 py-1.5 rounded-lg text-xs flex items-center gap-1.5 cursor-pointer transition-colors ${
+          className={`h-8 px-2 rounded-lg text-xs flex items-center gap-1.5 cursor-pointer transition-colors ${
             showMembers
               ? "bg-sapphire-800 text-sapphire-50"
               : "text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100"
@@ -126,6 +89,32 @@ export function ChatHeader({
           <UsersThree size={18} weight={showMembers ? "fill" : "duotone"} />
           <span className="tabular-nums font-medium">{onlineCount}</span>
         </motion.button>
+
+        {onOpenSettings && (
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.94 }}
+            onClick={onOpenSettings}
+            title="Settings"
+            aria-label="Open settings"
+            className="h-8 w-8 rounded-lg text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100 flex items-center justify-center cursor-pointer transition-colors"
+          >
+            <GearSix size={18} />
+          </motion.button>
+        )}
+
+        {onLeaveGuestRoom && (
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.94 }}
+            onClick={onLeaveGuestRoom}
+            title="Leave room"
+            aria-label="Leave room"
+            className="h-8 w-8 rounded-lg text-sapphire-300 hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-300 flex items-center justify-center cursor-pointer transition-colors"
+          >
+            <SignOut size={18} />
+          </motion.button>
+        )}
       </div>
     </header>
   );
