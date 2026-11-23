@@ -4,15 +4,18 @@ import { api } from "./lib/api";
 import { getInviteCodeFromLocation, isNotFoundRoute } from "./lib/invite";
 import { usePreferences } from "./lib/preferences";
 import { applyTheme, useTheme } from "./lib/theme";
+import { useToast } from "./hooks/useToast";
 import { MeetHomeView } from "./components/MeetHomeView";
 import { GuestJoinView } from "./components/GuestJoinView";
 import { NotFoundView } from "./components/NotFoundView";
 import { RoomChatView } from "./components/RoomChatView";
 import { FloatingSettings } from "./components/FloatingSettings";
+import { ToastPill } from "./components/ui/Toast";
 
 export default function App() {
   const { theme, setTheme } = useTheme();
   const { preferences, updatePreferences } = usePreferences();
+  const { toast, showToast } = useToast(4000);
 
   const [guestSession, setGuestSession] = useState<GuestSession | null>(null);
   const [checkingSession, setCheckingSession] = useState(true);
@@ -127,10 +130,11 @@ export default function App() {
             isGuest={true}
             preferences={preferences}
             onOpenSettings={() => setSettingsOpen(true)}
-            onLeaveGuestRoom={() => {
+            onLeaveGuestRoom={(reason) => {
               setActiveRoom(null);
               setInviteCode(null);
               window.history.pushState(null, "", "/");
+              if (reason) showToast(reason);
             }}
           />
         </main>
@@ -203,6 +207,9 @@ export default function App() {
         onUpdatePreferences={updatePreferences}
         onSaveName={handleSaveName}
       />
+      <div className="pointer-events-none fixed inset-x-0 top-4 z-50 flex justify-center px-4">
+        <ToastPill message={toast} />
+      </div>
     </>
   );
 }
