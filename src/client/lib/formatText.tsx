@@ -150,102 +150,124 @@ function renderInline(
   return nodes;
 }
 
-/**
- * Renders live inline formatting for the composer backdrop overlay while
- * preserving exact character widths so the transparent textarea caret stays aligned.
- */
-export function renderComposerPreview(
-  text: string,
-  depth = 0,
-  keyPrefix = "cp"
-): ReactNode[] {
-  if (!text) return [];
-  if (depth > 3) return [text];
+function createStyledEl(
+  tag: keyof HTMLElementTagNameMap,
+  className: string
+): HTMLElement {
+  const el = document.createElement(tag);
+  el.className = className;
+  return el;
+}
 
-  const nodes: ReactNode[] = [];
+function appendMarker(parent: Node, marker: string, extraClass = ""): void {
+  const span = createStyledEl(
+    "span",
+    extraClass ? `text-sapphire-400/55 ${extraClass}` : "text-sapphire-400/55"
+  );
+  span.textContent = marker;
+  parent.appendChild(span);
+}
+
+function appendComposerPreviewNodes(
+  parent: Node,
+  text: string,
+  depth = 0
+): void {
+  if (!text) return;
+  if (depth > 3) {
+    parent.appendChild(document.createTextNode(text));
+    return;
+  }
+
   let lastIndex = 0;
   const regex = new RegExp(INLINE_TOKEN_RE.source, "g");
   let match: RegExpExecArray | null;
-  let idx = 0;
 
   while ((match = regex.exec(text)) !== null) {
     if (match.index > lastIndex) {
-      nodes.push(text.slice(lastIndex, match.index));
+      parent.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
     }
 
-    const key = `${keyPrefix}-${depth}-${idx++}`;
     const [full, code, bold, underline, strike, highlight, italic, url] = match;
 
     if (code) {
-      nodes.push(
-        <span
-          key={key}
-          className="rounded-xs bg-sapphire-800/80 text-cobalt-200 ring-1 ring-inset ring-sapphire-700/70"
-        >
-          <span className="text-sapphire-400/55">`</span>
-          {code.slice(1, -1)}
-          <span className="text-sapphire-400/55">`</span>
-        </span>
+      const el = createStyledEl(
+        "span",
+        "rounded-xs bg-sapphire-800/80 text-cobalt-200 ring-1 ring-inset ring-sapphire-700/70"
       );
+      appendMarker(el, "`");
+      el.appendChild(document.createTextNode(code.slice(1, -1)));
+      appendMarker(el, "`");
+      parent.appendChild(el);
     } else if (bold) {
-      nodes.push(
-        <span key={key} className="[text-shadow:0_0_0.65px_currentColor] text-sapphire-50">
-          <span className="text-sapphire-400/55 [text-shadow:none]">**</span>
-          {renderComposerPreview(bold.slice(2, -2), depth + 1, key)}
-          <span className="text-sapphire-400/55 [text-shadow:none]">**</span>
-        </span>
-      );
+      const el = createStyledEl("strong", "font-[750] text-sapphire-50");
+      appendMarker(el, "**", "font-normal");
+      appendComposerPreviewNodes(el, bold.slice(2, -2), depth + 1);
+      appendMarker(el, "**", "font-normal");
+      parent.appendChild(el);
     } else if (underline) {
-      nodes.push(
-        <span key={key} className="underline underline-offset-3 decoration-sapphire-300/80">
-          <span className="text-sapphire-400/55 no-underline">__</span>
-          {renderComposerPreview(underline.slice(2, -2), depth + 1, key)}
-          <span className="text-sapphire-400/55 no-underline">__</span>
-        </span>
+      const el = createStyledEl(
+        "span",
+        "underline underline-offset-3 decoration-sapphire-300/80"
       );
+      appendMarker(el, "__", "no-underline");
+      appendComposerPreviewNodes(el, underline.slice(2, -2), depth + 1);
+      appendMarker(el, "__", "no-underline");
+      parent.appendChild(el);
     } else if (strike) {
-      nodes.push(
-        <span key={key} className="line-through opacity-65">
-          <span className="text-sapphire-400/55">~~</span>
-          {renderComposerPreview(strike.slice(2, -2), depth + 1, key)}
-          <span className="text-sapphire-400/55">~~</span>
-        </span>
-      );
+      const el = createStyledEl("span", "line-through opacity-65");
+      appendMarker(el, "~~");
+      appendComposerPreviewNodes(el, strike.slice(2, -2), depth + 1);
+      appendMarker(el, "~~");
+      parent.appendChild(el);
     } else if (highlight) {
-      nodes.push(
-        <mark
-          key={key}
-          className="rounded-xs bg-amber-400/35 text-sapphire-50"
-        >
-          <span className="text-sapphire-400/55">==</span>
-          {renderComposerPreview(highlight.slice(2, -2), depth + 1, key)}
-          <span className="text-sapphire-400/55">==</span>
-        </mark>
+      const el = createStyledEl(
+        "mark",
+        "rounded-xs bg-amber-400/35 text-sapphire-50"
       );
+      appendMarker(el, "==");
+      appendComposerPreviewNodes(el, highlight.slice(2, -2), depth + 1);
+      appendMarker(el, "==");
+      parent.appendChild(el);
     } else if (italic) {
-      nodes.push(
-        <em key={key} className="italic">
-          <span className="text-sapphire-400/55 not-italic">*</span>
-          {renderComposerPreview(italic.slice(1, -1), depth + 1, key)}
-          <span className="text-sapphire-400/55 not-italic">*</span>
-        </em>
-      );
+      const el = createStyledEl("em", "italic");
+      appendMarker(el, "*", "not-italic");
+      appendComposerPreviewNodes(el, italic.slice(1, -1), depth + 1);
+      appendMarker(el, "*", "not-italic");
+      parent.appendChild(el);
     } else if (url) {
-      nodes.push(
-        <span key={key} className="text-cobalt-300 underline underline-offset-2">
-          {full}
-        </span>
+      const el = createStyledEl(
+        "span",
+        "text-cobalt-300 underline underline-offset-2"
       );
+      el.textContent = full;
+      parent.appendChild(el);
+    } else {
+      parent.appendChild(document.createTextNode(full));
     }
 
     lastIndex = match.index + full.length;
   }
 
   if (lastIndex < text.length) {
-    nodes.push(text.slice(lastIndex));
+    parent.appendChild(document.createTextNode(text.slice(lastIndex)));
   }
+}
 
-  return nodes;
+/**
+ * Renders live inline formatting for the contentEditable composer into a DocumentFragment.
+ * Preserves the exact markdown characters so plain-text extraction stays 1:1.
+ */
+export function renderComposerPreviewToFragment(text: string): DocumentFragment {
+  const fragment = document.createDocumentFragment();
+  if (!text) return fragment;
+  appendComposerPreviewNodes(fragment, text, 0);
+  if (text.endsWith("\n")) {
+    const sentinel = document.createElement("br");
+    sentinel.setAttribute("data-composer-sentinel", "true");
+    fragment.appendChild(sentinel);
+  }
+  return fragment;
 }
 
 function CodeBlock({
