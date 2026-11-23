@@ -5,11 +5,9 @@ import {
   CaretDown,
   CheckCircle,
   Copy,
-  Image,
   PencilSimple,
   PushPin,
   PushPinSlash,
-  ShareFat,
   Trash,
 } from "@phosphor-icons/react";
 import type { ChatMessage } from "../../shared/types";
@@ -43,8 +41,6 @@ interface Props {
   onEdit: () => void;
   onPin: () => void;
   onCopy: () => void;
-  onExportImage: () => void;
-  onForward: () => void;
   onDelete: () => void;
   onSelect: () => void;
 }
@@ -61,8 +57,6 @@ export function MessageContextMenu({
   onEdit,
   onPin,
   onCopy,
-  onExportImage,
-  onForward,
   onDelete,
   onSelect,
 }: Props) {
@@ -291,32 +285,6 @@ export function MessageContextMenu({
           >
             <Copy size={18} className="text-sapphire-200" />
             <span>Copy Text</span>
-          </motion.button>
-
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.97 }}
-            onClick={() => {
-              onExportImage();
-              onClose();
-            }}
-            className="w-full px-3.5 py-2 flex items-center gap-3 hover:bg-sapphire-800/80 transition-colors cursor-pointer text-left"
-          >
-            <Image size={18} className="text-sapphire-200" />
-            <span>Export Image</span>
-          </motion.button>
-
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.97 }}
-            onClick={() => {
-              onForward();
-              onClose();
-            }}
-            className="w-full px-3.5 py-2 flex items-center gap-3 hover:bg-sapphire-800/80 transition-colors cursor-pointer text-left"
-          >
-            <ShareFat size={18} className="text-sapphire-200" />
-            <span>Forward</span>
           </motion.button>
 
           {canDelete && (
