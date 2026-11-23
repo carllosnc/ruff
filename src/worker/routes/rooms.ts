@@ -1,11 +1,46 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
+import { setCookie } from "hono/cookie";
+import { sign } from "hono/jwt";
 import type { AppEnv } from "../env";
-import { requireAuth } from "../middleware/auth";
-import type { Room } from "../../shared/types";
+import { GUEST_COOKIE_NAME, getGuestSession } from "../middleware/auth";
+import type { GuestSession, PublicRoomInfo, Room } from "../../shared/types";
 
 export const roomsRoutes = new Hono<AppEnv>();
 
-roomsRoutes.use("*", requireAuth);
+async function issueGuestSessionCookie(
+  c: Context<AppEnv>,
+  guestId: string,
+  displayName: string,
+  roomIds: string[]
+): Promise<GuestSession> {
+  const exp = Math.floor(Date.now() / 1000) + 60 * 60 * 24;
+  const token = await sign(
+    {
+      sub: guestId,
+      displayName,
+      roomIds,
+      isGuest: true,
+      exp,
+    },
+    c.env.JWT_SECRET,
+    "HS256"
+  );
+
+  const isSecure = new URL(c.req.url).protocol === "https:";
+  setCookie(c, GUEST_COOKIE_NAME, token, {
+    httpOnly: true,
+    secure: isSecure,
+    sameSite: "Lax",
+    path: "/",
+  });
+
+  return {
+    id: guestId,
+    displayName,
+    roomIds,
+    isGuest: true,
+  };
+}
 
 function generateInviteCode(): string {
   const bytes = new Uint8Array(6);
@@ -16,345 +51,252 @@ function generateInviteCode(): string {
     .toUpperCase();
 }
 
-interface RoomRow extends Omit<Room, "dm_peer"> {
-  peer_id: string | null;
-  peer_username: string | null;
-  peer_display_name: string | null;
-  peer_avatar_url: string | null;
-}
-
-function mapRoomRow(row: RoomRow): Room {
-  const isDm = row.type === "dm";
-  const dm_peer =
-    isDm && row.peer_id
-      ? {
-          id: row.peer_id,
-          username: row.peer_username,
-          display_name: row.peer_display_name,
-          avatar_url: row.peer_avatar_url,
-        }
-      : null;
-
-  return {
-    id: row.id,
-    name: isDm
-      ? dm_peer?.display_name ?? dm_peer?.username ?? row.name
-      : row.name,
-    type: row.type,
-    workspace_id: row.workspace_id,
-    owner_id: row.owner_id,
-    invite_code: row.invite_code,
-    created_at: row.created_at,
-    role: row.role,
-    dm_peer,
+interface DoRoomInfoResponse {
+  exists: boolean;
+  room?: {
+    id: string;
+    name: string;
+    invite_code: string;
+    created_at: number;
+    owner_id: string;
+    require_approval?: boolean;
   };
 }
 
-roomsRoutes.get("/", async (c) => {
-  const { userId } = c.get("auth");
-  const { results } = await c.env.DB.prepare(
-    `SELECT r.*, rm.role,
-            u2.id AS peer_id,
-            u2.username AS peer_username,
-            u2.display_name AS peer_display_name,
-            u2.avatar_url AS peer_avatar_url
-     FROM rooms r
-     JOIN room_members rm ON rm.room_id = r.id
-     LEFT JOIN room_members rm2 ON r.type = 'dm' AND rm2.room_id = r.id AND rm2.user_id != ?
-     LEFT JOIN users u2 ON u2.id = rm2.user_id
-     WHERE rm.user_id = ?
-     ORDER BY r.created_at DESC`
-  )
-    .bind(userId, userId)
-    .all<RoomRow>();
-
-  return c.json({ rooms: results.map(mapRoomRow) });
-});
-
-roomsRoutes.post("/dm", async (c) => {
-  const { userId } = c.get("auth");
+// Instant ephemeral room creation (no login, no DB)
+roomsRoutes.post("/instant", async (c) => {
   const body = await c.req
-    .json<{ friendId?: string }>()
-    .catch(() => ({} as { friendId?: string }));
-  const friendId = (body.friendId ?? "").trim();
-
-  if (!friendId || friendId === userId) {
-    return c.json({ error: "Valid friendId is required" }, 400);
-  }
-
-  const [u1, u2] = userId < friendId ? [userId, friendId] : [friendId, userId];
-  const friendship = await c.env.DB.prepare(
-    "SELECT status FROM friendships WHERE user_id = ? AND friend_id = ? AND status = 'accepted'"
-  )
-    .bind(u1, u2)
-    .first<{ status: string }>();
-
-  if (!friendship) {
-    return c.json({ error: "You can only start direct messages with accepted friends" }, 403);
-  }
-
-  const peer = await c.env.DB.prepare(
-    "SELECT id, username, display_name, avatar_url FROM users WHERE id = ?"
-  )
-    .bind(friendId)
-    .first<{
-      id: string;
-      username: string | null;
-      display_name: string | null;
-      avatar_url: string | null;
-    }>();
-
-  if (!peer) {
-    return c.json({ error: "Friend not found" }, 404);
-  }
-
-  const dmKey = `DM:${u1}:${u2}`;
-  const existing = await c.env.DB.prepare(
-    "SELECT * FROM rooms WHERE invite_code = ? AND type = 'dm'"
-  )
-    .bind(dmKey)
-    .first<Room>();
-
-  const now = Date.now();
-
-  if (existing) {
-    await c.env.DB.batch([
-      c.env.DB.prepare(
-        `INSERT INTO room_members (room_id, user_id, role, joined_at)
-         VALUES (?, ?, 'member', ?)
-         ON CONFLICT(room_id, user_id) DO NOTHING`
-      ).bind(existing.id, userId, now),
-      c.env.DB.prepare(
-        `INSERT INTO room_members (room_id, user_id, role, joined_at)
-         VALUES (?, ?, 'member', ?)
-         ON CONFLICT(room_id, user_id) DO NOTHING`
-      ).bind(existing.id, friendId, now),
-    ]);
-
-    return c.json({
-      room: {
-        ...existing,
-        name: peer.display_name ?? peer.username ?? "Direct Message",
-        role: "member" as const,
-        dm_peer: peer,
-      },
-    });
-  }
-
-  const roomId = crypto.randomUUID();
-
-  await c.env.DB.batch([
-    c.env.DB.prepare(
-      `INSERT INTO rooms (id, name, type, workspace_id, owner_id, invite_code, created_at)
-       VALUES (?, 'Direct Message', 'dm', NULL, ?, ?, ?)`
-    ).bind(roomId, userId, dmKey, now),
-    c.env.DB.prepare(
-      `INSERT INTO room_members (room_id, user_id, role, joined_at)
-       VALUES (?, ?, 'member', ?)`
-    ).bind(roomId, userId, now),
-    c.env.DB.prepare(
-      `INSERT INTO room_members (room_id, user_id, role, joined_at)
-       VALUES (?, ?, 'member', ?)`
-    ).bind(roomId, friendId, now),
-  ]);
-
-  const room: Room = {
-    id: roomId,
-    name: peer.display_name ?? peer.username ?? "Direct Message",
-    type: "dm",
-    workspace_id: null,
-    owner_id: userId,
-    invite_code: dmKey,
-    created_at: now,
-    role: "member",
-    dm_peer: peer,
-  };
-
-  return c.json({ room }, 201);
-});
-
-roomsRoutes.post("/", async (c) => {
-  const { userId } = c.get("auth");
-  const body = await c.req.json<{ name?: string }>().catch(() => ({} as { name?: string }));
+    .json<{ name?: string; displayName?: string; requireApproval?: boolean }>()
+    .catch(() => ({} as { name?: string; displayName?: string; requireApproval?: boolean }));
   const name = (body.name ?? "").trim();
+  const displayName = (body.displayName ?? "").trim();
+  const requireApproval = Boolean(body.requireApproval);
 
   if (!name || name.length > 60) {
     return c.json({ error: "Room name must be 1-60 characters" }, 400);
   }
+  if (!displayName || displayName.length > 40) {
+    return c.json({ error: "Your name must be 1-40 characters" }, 400);
+  }
 
-  const roomId = crypto.randomUUID();
+  const existingGuest = await getGuestSession(c);
+  const guestId = existingGuest?.sub ?? `guest_${crypto.randomUUID()}`;
   const inviteCode = generateInviteCode();
-  const now = Date.now();
+  const roomIds = Array.from(
+    new Set([...(existingGuest?.roomIds ?? []), inviteCode])
+  ).slice(-20);
 
-  await c.env.DB.batch([
-    c.env.DB.prepare(
-      `INSERT INTO rooms (id, name, type, workspace_id, owner_id, invite_code, created_at)
-       VALUES (?, ?, 'private_room', NULL, ?, ?, ?)`
-    ).bind(roomId, name, userId, inviteCode, now),
-    c.env.DB.prepare(
-      `INSERT INTO room_members (room_id, user_id, role, joined_at)
-       VALUES (?, ?, 'owner', ?)`
-    ).bind(roomId, userId, now),
-  ]);
+  const id = c.env.ROOM_DO.idFromName(inviteCode);
+  const stub = c.env.ROOM_DO.get(id);
+  const initRes = await stub.fetch("http://do/init", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, inviteCode, ownerId: guestId, requireApproval }),
+  });
+
+  if (!initRes.ok) {
+    return c.json({ error: "Failed to initialize room" }, 500);
+  }
+
+  const { room: meta } = (await initRes.json()) as {
+    room: NonNullable<DoRoomInfoResponse["room"]>;
+  };
+
+  const guest = await issueGuestSessionCookie(c, guestId, displayName, roomIds);
 
   const room: Room = {
-    id: roomId,
-    name,
+    id: meta.id,
+    name: meta.name,
     type: "private_room",
     workspace_id: null,
-    owner_id: userId,
-    invite_code: inviteCode,
-    created_at: now,
+    owner_id: guestId,
+    invite_code: meta.invite_code,
+    created_at: meta.created_at,
     role: "owner",
   };
 
-  return c.json({ room }, 201);
+  return c.json({ room, guest }, 201);
 });
 
-roomsRoutes.get("/:roomId/members", async (c) => {
-  const { userId } = c.get("auth");
-  const roomId = c.req.param("roomId");
-
-  const membership = await c.env.DB.prepare(
-    "SELECT role FROM room_members WHERE room_id = ? AND user_id = ?"
-  )
-    .bind(roomId, userId)
-    .first<{ role: string }>();
-
-  if (!membership) {
-    return c.json({ error: "Forbidden" }, 403);
-  }
-
-  const { results } = await c.env.DB.prepare(
-    `SELECT u.id, u.username, u.display_name, u.avatar_url, rm.role, rm.joined_at
-     FROM room_members rm
-     JOIN users u ON u.id = rm.user_id
-     WHERE rm.room_id = ?
-     ORDER BY rm.joined_at ASC`
-  )
-    .bind(roomId)
-    .all();
-
-  return c.json({ members: results });
-});
-
-roomsRoutes.post("/:roomId/invite", async (c) => {
-  const { userId } = c.get("auth");
-  const roomId = c.req.param("roomId");
-  const body = await c.req.json<{ friendId?: string }>().catch(() => ({} as { friendId?: string }));
-  const friendId = body.friendId;
-
-  if (!friendId) {
-    return c.json({ error: "friendId is required" }, 400);
-  }
-
-  const membership = await c.env.DB.prepare(
-    `SELECT rm.role, r.type
-     FROM room_members rm
-     JOIN rooms r ON r.id = rm.room_id
-     WHERE rm.room_id = ? AND rm.user_id = ?`
-  )
-    .bind(roomId, userId)
-    .first<{ role: string; type: string }>();
-
-  if (!membership) {
-    return c.json({ error: "You are not a member of this room" }, 403);
-  }
-
-  if (membership.type === "dm") {
-    return c.json({ error: "Cannot invite other users to a direct message" }, 400);
-  }
-
-  const [u1, u2] = userId < friendId ? [userId, friendId] : [friendId, userId];
-  const friendship = await c.env.DB.prepare(
-    "SELECT status FROM friendships WHERE user_id = ? AND friend_id = ? AND status = 'accepted'"
-  )
-    .bind(u1, u2)
-    .first<{ status: string }>();
-
-  if (!friendship) {
-    return c.json({ error: "You can only directly invite accepted friends" }, 403);
-  }
-
-  await c.env.DB.prepare(
-    `INSERT INTO room_members (room_id, user_id, role, joined_at)
-     VALUES (?, ?, 'member', ?)
-     ON CONFLICT(room_id, user_id) DO NOTHING`
-  )
-    .bind(roomId, friendId, Date.now())
-    .run();
-
-  return c.json({ ok: true });
-});
-
-roomsRoutes.post("/join/:inviteCode", async (c) => {
-  const { userId } = c.get("auth");
+// Public room metadata lookup by invite code
+roomsRoutes.get("/invite/:inviteCode", async (c) => {
   const inviteCode = c.req.param("inviteCode").trim().toUpperCase();
-
-  const room = await c.env.DB.prepare(
-    "SELECT * FROM rooms WHERE invite_code = ? AND type != 'dm'"
-  )
-    .bind(inviteCode)
-    .first<Room>();
-
-  if (!room) {
-    return c.json({ error: "Invalid invite code" }, 404);
+  if (!inviteCode) {
+    return c.json({ error: "Invite code is required" }, 400);
   }
 
-  await c.env.DB.prepare(
-    `INSERT INTO room_members (room_id, user_id, role, joined_at)
-     VALUES (?, ?, 'member', ?)
-     ON CONFLICT(room_id, user_id) DO NOTHING`
-  )
-    .bind(room.id, userId, Date.now())
-    .run();
+  const id = c.env.ROOM_DO.idFromName(inviteCode);
+  const stub = c.env.ROOM_DO.get(id);
+  const infoRes = await stub.fetch("http://do/info");
+
+  if (!infoRes.ok) {
+    return c.json({ error: "Room not found or has expired" }, 404);
+  }
+
+  const data = (await infoRes.json()) as DoRoomInfoResponse;
+  if (!data.exists || !data.room) {
+    return c.json({ error: "Room not found or has expired" }, 404);
+  }
+
+  const room: PublicRoomInfo = {
+    id: data.room.id,
+    name: data.room.name,
+    type: "private_room",
+    invite_code: data.room.invite_code,
+    created_at: data.room.created_at,
+    requireApproval: Boolean(data.room.require_approval),
+  };
 
   return c.json({ room });
 });
 
-roomsRoutes.post("/:roomId/forward", async (c) => {
-  const { userId } = c.get("auth");
-  const targetRoomId = c.req.param("roomId");
-
+// Guest join without login
+roomsRoutes.post("/join/:inviteCode/guest", async (c) => {
+  const inviteCode = c.req.param("inviteCode").trim().toUpperCase();
   const body = await c.req
-    .json<{ items?: Array<{ content: string; forwardedFrom: string }> }>()
-    .catch(() => ({} as { items?: Array<{ content: string; forwardedFrom: string }> }));
+    .json<{ displayName?: string }>()
+    .catch(() => ({} as { displayName?: string }));
+  const displayName = (body.displayName ?? "").trim();
 
-  const items = Array.isArray(body.items) ? body.items.slice(0, 20) : [];
-  if (items.length === 0) {
-    return c.json({ error: "No messages to forward" }, 400);
+  if (!displayName || displayName.length > 40) {
+    return c.json({ error: "Display name must be 1-40 characters" }, 400);
   }
 
-  const member = await c.env.DB.prepare(
-    `SELECT u.username, u.display_name, u.avatar_url
-     FROM room_members rm
-     JOIN users u ON u.id = rm.user_id
-     WHERE rm.room_id = ? AND rm.user_id = ?`
-  )
-    .bind(targetRoomId, userId)
-    .first<{ username: string | null; display_name: string | null; avatar_url: string | null }>();
-
-  if (!member) {
-    return c.json({ error: "Forbidden: not a member of target room" }, 403);
-  }
-
-  const id = c.env.ROOM_DO.idFromName(targetRoomId);
+  const id = c.env.ROOM_DO.idFromName(inviteCode);
   const stub = c.env.ROOM_DO.get(id);
+  const infoRes = await stub.fetch("http://do/info");
 
-  const res = await stub.fetch("http://do/forward", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      userId,
-      displayName: member.display_name ?? member.username ?? "User",
-      avatarUrl: member.avatar_url ?? null,
-      items,
-    }),
-  });
-
-  if (!res.ok) {
-    return c.json({ error: "Failed to forward messages" }, 500);
+  if (!infoRes.ok) {
+    return c.json({ error: "Room not found or has expired" }, 404);
   }
 
-  return c.json({ ok: true });
+  const data = (await infoRes.json()) as DoRoomInfoResponse;
+  if (!data.exists || !data.room) {
+    return c.json({ error: "Room not found or has expired" }, 404);
+  }
+
+  const existingGuest = await getGuestSession(c);
+  const guestId = existingGuest?.sub ?? `guest_${crypto.randomUUID()}`;
+  const isHost = Boolean(data.room.owner_id && guestId === data.room.owner_id);
+
+  if (data.room.require_approval && !isHost) {
+    const knockRes = await stub.fetch("http://do/knock", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ guestId, displayName }),
+    });
+    if (!knockRes.ok) {
+      return c.json({ error: "Failed to request room access" }, 500);
+    }
+    const knockData = (await knockRes.json()) as { status: "pending" | "approved" };
+    if (knockData.status === "pending") {
+      await issueGuestSessionCookie(
+        c,
+        guestId,
+        displayName,
+        existingGuest?.roomIds ?? []
+      );
+
+      return c.json({
+        status: "pending" as const,
+        guestId,
+        room: {
+          id: data.room.id,
+          name: data.room.name,
+          type: "private_room" as const,
+          invite_code: data.room.invite_code,
+          created_at: data.room.created_at,
+          requireApproval: true,
+        },
+      });
+    }
+  }
+
+  const roomIds = Array.from(
+    new Set([...(existingGuest?.roomIds ?? []), inviteCode])
+  ).slice(-20);
+
+  const guest = await issueGuestSessionCookie(c, guestId, displayName, roomIds);
+
+  const room: Room = {
+    id: data.room.id,
+    name: data.room.name,
+    type: "private_room",
+    workspace_id: null,
+    owner_id: isHost ? guestId : "",
+    invite_code: data.room.invite_code,
+    created_at: data.room.created_at,
+    role: isHost ? "owner" : "member",
+  };
+
+  return c.json({
+    status: "joined" as const,
+    room,
+    guest,
+  });
+});
+
+// Poll approval status for a pending guest knock
+roomsRoutes.get("/join/:inviteCode/status", async (c) => {
+  const inviteCode = c.req.param("inviteCode").trim().toUpperCase();
+  const existingGuest = await getGuestSession(c);
+  const guestId = (existingGuest?.sub ?? c.req.query("guestId") ?? "").trim();
+  if (!guestId) {
+    return c.json({ error: "Guest identity required" }, 400);
+  }
+
+  const id = c.env.ROOM_DO.idFromName(inviteCode);
+  const stub = c.env.ROOM_DO.get(id);
+  const statusRes = await stub.fetch(
+    `http://do/knock-status?guestId=${encodeURIComponent(guestId)}`
+  );
+
+  if (!statusRes.ok) {
+    return c.json({ error: "Room not found or has expired" }, 404);
+  }
+
+  const data = (await statusRes.json()) as {
+    status: "pending" | "approved" | "denied" | "none";
+    displayName?: string | null;
+    room: NonNullable<DoRoomInfoResponse["room"]>;
+  };
+
+  if (data.status !== "approved") {
+    return c.json({ status: data.status });
+  }
+
+  const displayName =
+    (data.displayName ?? existingGuest?.displayName ?? "Guest").trim().slice(0, 40) || "Guest";
+  const roomIds = Array.from(
+    new Set([...(existingGuest?.roomIds ?? []), inviteCode])
+  ).slice(-20);
+
+  const guest = await issueGuestSessionCookie(c, guestId, displayName, roomIds);
+
+  const room: Room = {
+    id: data.room.id,
+    name: data.room.name,
+    type: "private_room",
+    workspace_id: null,
+    owner_id: "",
+    invite_code: data.room.invite_code,
+    created_at: data.room.created_at,
+    role: "member",
+  };
+
+  return c.json({
+    status: "approved" as const,
+    room,
+    guest,
+  });
+});
+
+// Members are tracked live in RoomDO via onlineMembers
+roomsRoutes.get("/:roomId/members", async (c) => {
+  const roomId = c.req.param("roomId").trim().toUpperCase();
+  const guest = await getGuestSession(c);
+  if (!guest || !guest.roomIds.includes(roomId)) {
+    return c.json({ error: "Unauthorized" }, 401);
+  }
+  return c.json({ members: [] });
 });
