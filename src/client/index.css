@@ -8,27 +8,27 @@
   --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo,
     Monaco, Consolas, monospace;
 
-  --color-sapphire-950: #050811;
-  --color-sapphire-925: #070b14;
-  --color-sapphire-900: #0b1222;
-  --color-sapphire-850: #0f1a30;
-  --color-sapphire-800: #131f38;
-  --color-sapphire-750: #162442;
-  --color-sapphire-700: #1e2e4f;
-  --color-sapphire-600: #2a3f66;
-  --color-sapphire-500: #475569;
-  --color-sapphire-400: #64748b;
-  --color-sapphire-300: #94a3b8;
-  --color-sapphire-200: #cbd5e1;
-  --color-sapphire-100: #e2e8f0;
-  --color-sapphire-50: #f8fafc;
+  --color-sapphire-950: #09090b;
+  --color-sapphire-925: #0c0c0f;
+  --color-sapphire-900: #18181b;
+  --color-sapphire-850: #1f1f23;
+  --color-sapphire-800: #27272a;
+  --color-sapphire-750: #2e2e33;
+  --color-sapphire-700: #3f3f46;
+  --color-sapphire-600: #52525b;
+  --color-sapphire-500: #71717a;
+  --color-sapphire-400: #a1a1aa;
+  --color-sapphire-300: #a1a1aa;
+  --color-sapphire-200: #e4e4e7;
+  --color-sapphire-100: #f4f4f5;
+  --color-sapphire-50: #fafafa;
 
-  --color-cobalt-600: #1d4ed8;
-  --color-cobalt-500: #2563eb;
-  --color-cobalt-400: #3b82f6;
-  --color-cobalt-300: #60a5fa;
-  --color-cobalt-200: #93c5fd;
-  --color-cobalt-100: #dbeafe;
+  --color-cobalt-600: #0369a1;
+  --color-cobalt-500: #0284c7;
+  --color-cobalt-400: #0ea5e9;
+  --color-cobalt-300: #38bdf8;
+  --color-cobalt-200: #7dd3fc;
+  --color-cobalt-100: #e0f2fe;
 }
 
 html.theme-switching *,
@@ -46,75 +46,88 @@ html {
   --shadow-composer: 0 12px 32px -10px rgba(5, 8, 17, 0.72), 0 2px 8px -2px rgba(5, 8, 17, 0.45);
 }
 
-/* Nordic Slate Light overrides (when html.light is active) */
+/* Tailwind Zinc Light overrides (when html.light is active) */
 html.light {
   color-scheme: light;
-  --shadow-composer: 0 10px 28px -8px rgba(15, 23, 42, 0.12), 0 2px 6px -1px rgba(15, 23, 42, 0.06);
-  --color-sapphire-950: #f8fafc;
+  --shadow-composer: 0 10px 28px -8px rgba(9, 9, 11, 0.12), 0 2px 6px -1px rgba(9, 9, 11, 0.06);
+  --color-sapphire-950: #fafafa;
   --color-sapphire-925: #ffffff;
   --color-sapphire-900: #ffffff;
   --color-sapphire-850: #ffffff;
-  --color-sapphire-800: #e2e8f0;
-  --color-sapphire-750: #cbd5e1;
-  --color-sapphire-700: #cbd5e1;
-  --color-sapphire-600: #94a3b8;
-  --color-sapphire-500: #64748b;
-  --color-sapphire-400: #64748b;
-  --color-sapphire-300: #475569;
-  --color-sapphire-200: #334155;
-  --color-sapphire-100: #0f172a;
-  --color-sapphire-50: #020617;
+  --color-sapphire-800: #e4e4e7;
+  --color-sapphire-750: #d4d4d8;
+  --color-sapphire-700: #d4d4d8;
+  --color-sapphire-600: #a1a1aa;
+  --color-sapphire-500: #71717a;
+  --color-sapphire-400: #71717a;
+  --color-sapphire-300: #52525b;
+  --color-sapphire-200: #3f3f46;
+  --color-sapphire-100: #18181b;
+  --color-sapphire-50: #09090b;
 
-  --color-cobalt-300: #2563eb;
-  --color-cobalt-200: #1d4ed8;
-  --color-cobalt-100: #1e3a8a;
+  --color-cobalt-600: #0369a1;
+  --color-cobalt-300: #0284c7;
+  --color-cobalt-200: #0369a1;
+  --color-cobalt-100: #0c4a6e;
 }
 
-/* Inverted Composer / Selection Bar: dark navy in Light mode, crisp light in Dark mode */
+/* Inverted Composer / Selection Bar: full black in Light mode, crisp light zinc in Dark mode */
 html.light .ruff-composer-bar {
   color-scheme: dark;
-  --shadow-composer: 0 14px 32px -8px rgba(10, 19, 36, 0.34), 0 4px 12px -2px rgba(10, 19, 36, 0.2);
-  --color-sapphire-950: #0a1324;
-  --color-sapphire-925: #0c172b;
-  --color-sapphire-900: #0e1e38;
-  --color-sapphire-850: #0e1e38;
-  --color-sapphire-800: #1b335c;
-  --color-sapphire-750: #244070;
-  --color-sapphire-700: #284a7e;
-  --color-sapphire-600: #3b629b;
-  --color-sapphire-500: #64748b;
-  --color-sapphire-400: #94a3b8;
-  --color-sapphire-300: #cbd5e1;
-  --color-sapphire-200: #e2e8f0;
-  --color-sapphire-100: #f1f5f9;
-  --color-sapphire-50: #f8fafc;
+  --composer-surface: linear-gradient(180deg, #222227 0%, #09090b 55%, #000000 100%);
+  --shadow-composer:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 2px 6px rgba(255, 255, 255, 0.05),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.85),
+    0 14px 32px -8px rgba(0, 0, 0, 0.45),
+    0 4px 12px -2px rgba(0, 0, 0, 0.3);
+  --color-sapphire-950: #000000;
+  --color-sapphire-925: #000000;
+  --color-sapphire-900: #000000;
+  --color-sapphire-850: #000000;
+  --color-sapphire-800: #18181b;
+  --color-sapphire-750: #27272a;
+  --color-sapphire-700: #27272a;
+  --color-sapphire-600: #52525b;
+  --color-sapphire-500: #71717a;
+  --color-sapphire-400: #a1a1aa;
+  --color-sapphire-300: #d4d4d8;
+  --color-sapphire-200: #e4e4e7;
+  --color-sapphire-100: #f4f4f5;
+  --color-sapphire-50: #fafafa;
 
-  --color-cobalt-300: #60a5fa;
-  --color-cobalt-200: #93c5fd;
-  --color-cobalt-100: #dbeafe;
+  --color-cobalt-300: #38bdf8;
+  --color-cobalt-200: #7dd3fc;
+  --color-cobalt-100: #e0f2fe;
 }
 
 html:not(.light) .ruff-composer-bar {
   color-scheme: light;
-  --shadow-composer: 0 16px 36px -10px rgba(2, 6, 23, 0.65), 0 2px 10px -2px rgba(2, 6, 23, 0.4);
-  --color-sapphire-950: #f1f5f9;
-  --color-sapphire-925: #f8fafc;
+  --composer-surface: linear-gradient(180deg, #ffffff 0%, #f4f4f6 55%, #e6e6eb 100%);
+  --shadow-composer:
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    inset 0 -2px 0 rgba(9, 9, 11, 0.16),
+    0 16px 36px -10px rgba(9, 9, 11, 0.65),
+    0 2px 10px -2px rgba(9, 9, 11, 0.4);
+  --color-sapphire-950: #f4f4f5;
+  --color-sapphire-925: #fafafa;
   --color-sapphire-900: #ffffff;
   --color-sapphire-850: #ffffff;
-  --color-sapphire-800: #e2e8f0;
-  --color-sapphire-750: #cbd5e1;
-  --color-sapphire-700: #cbd5e1;
-  --color-sapphire-600: #94a3b8;
-  --color-sapphire-500: #64748b;
-  --color-sapphire-400: #64748b;
-  --color-sapphire-300: #475569;
-  --color-sapphire-200: #334155;
-  --color-sapphire-100: #0f172a;
-  --color-sapphire-50: #020617;
+  --color-sapphire-800: #e4e4e7;
+  --color-sapphire-750: #d4d4d8;
+  --color-sapphire-700: #d4d4d8;
+  --color-sapphire-600: #a1a1aa;
+  --color-sapphire-500: #71717a;
+  --color-sapphire-400: #71717a;
+  --color-sapphire-300: #52525b;
+  --color-sapphire-200: #3f3f46;
+  --color-sapphire-100: #18181b;
+  --color-sapphire-50: #09090b;
 
-  --color-cobalt-300: #2563eb;
-  --color-cobalt-200: #1d4ed8;
-  --color-cobalt-100: #1e3a8a;
+  --color-cobalt-600: #0369a1;
+  --color-cobalt-300: #0284c7;
+  --color-cobalt-200: #0369a1;
+  --color-cobalt-100: #0c4a6e;
 }
 
 body {
@@ -130,6 +143,11 @@ pre,
 kbd,
 samp {
   font-family: var(--font-mono);
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* Subtle custom dark scrollbar matching Ruff's Midnight Sapphire theme */
