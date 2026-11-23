@@ -18,7 +18,7 @@ export function NotFoundView({
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-sapphire-925 px-4">
-      <div className="w-full max-w-md rounded-2xl border border-sapphire-700/80 bg-slate-50 dark:bg-sapphire-900 p-8 shadow-2xl text-center">
+      <div className="w-full max-w-md rounded-2xl border border-sapphire-700/75 bg-zinc-50 dark:bg-sapphire-900 p-8 text-center">
         <div className="flex items-center justify-between mb-6 text-left">
           <RuffLogo className="h-6 w-auto" />
           <span className="px-2.5 py-0.5 rounded-full bg-rose-500/15 text-[11px] font-mono font-semibold text-rose-700 dark:text-rose-200">
