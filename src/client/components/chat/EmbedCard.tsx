@@ -189,7 +189,7 @@ export function EmbedCard({ embed, onOpenImage }: EmbedCardProps) {
               }
             }}
             title="Click to enlarge"
-            className="block w-fit max-w-full rounded-lg overflow-hidden border border-sapphire-700/60 bg-sapphire-900/50 hover:border-cobalt-400/70 transition-colors cursor-zoom-in"
+            className="block w-fit max-w-full rounded-lg overflow-hidden outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10 hover:outline-cobalt-400/80 transition-[outline-color] cursor-zoom-in"
           >
             <img
               src={embed.image}
@@ -232,7 +232,7 @@ export function EmbedCard({ embed, onOpenImage }: EmbedCardProps) {
         target="_blank"
         rel="noopener noreferrer"
         onClick={(e) => e.stopPropagation()}
-        className="block w-fit max-w-full rounded-lg overflow-hidden border border-sapphire-700/60 bg-sapphire-900/50 hover:border-cobalt-400/60 transition-colors"
+        className="block w-fit max-w-full rounded-lg overflow-hidden outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10 hover:outline-cobalt-400/70 transition-[outline-color]"
       >
         <img
           src={embed.image}
@@ -245,22 +245,17 @@ export function EmbedCard({ embed, onOpenImage }: EmbedCardProps) {
     );
   }
 
-  const accentStyle = embed.themeColor
-    ? { borderLeftColor: embed.themeColor }
-    : undefined;
-
   return (
     <a
       href={embed.url}
       target="_blank"
       rel="noopener noreferrer"
       onClick={(e) => e.stopPropagation()}
-      style={accentStyle}
-      className="group/embed flex items-start justify-between gap-3 max-w-md rounded-lg border border-sapphire-700/65 border-l-3 border-l-cobalt-400 bg-sapphire-850/75 hover:bg-sapphire-850 px-3 py-2.5 transition-colors"
+      className="group/embed flex items-center justify-between gap-3.5 max-w-md rounded-xl bg-white/75 hover:bg-white/95 dark:bg-black/30 dark:hover:bg-black/45 px-3.5 py-3 transition-colors"
     >
       <div className="min-w-0 flex-1">
         {/* Site name + favicon */}
-        <div className="flex items-center gap-1.5 text-xs text-sapphire-300 mb-1">
+        <div className="flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400 mb-1">
           {embed.favicon && !faviconError ? (
             <img
               src={embed.favicon}
@@ -270,27 +265,27 @@ export function EmbedCard({ embed, onOpenImage }: EmbedCardProps) {
               className="w-3.5 h-3.5 rounded-xs shrink-0 object-contain"
             />
           ) : (
-            <Globe size={13} className="shrink-0 text-sapphire-400" />
+            <Globe size={13} className="shrink-0 text-zinc-500 dark:text-zinc-400" />
           )}
           <span className="font-medium truncate">
             {embed.siteName || new URL(embed.url).hostname}
           </span>
           <ArrowSquareOut
             size={12}
-            className="shrink-0 opacity-0 group-hover/embed:opacity-80 transition-opacity text-sapphire-300"
+            className="shrink-0 opacity-0 group-hover/embed:opacity-80 transition-opacity"
           />
         </div>
 
         {/* Title */}
         {embed.title && (
-          <div className="text-sm font-semibold text-cobalt-200 group-hover/embed:underline leading-snug line-clamp-2">
+          <div className="text-sm font-semibold text-zinc-900 dark:text-zinc-50 group-hover/embed:underline leading-snug line-clamp-2">
             {embed.title}
           </div>
         )}
 
         {/* Description */}
         {embed.description && (
-          <p className="text-xs text-sapphire-200/85 leading-relaxed line-clamp-2 mt-1">
+          <p className="text-xs text-zinc-600 dark:text-zinc-300/90 leading-relaxed line-clamp-2 mt-1">
             {embed.description}
           </p>
         )}
@@ -303,7 +298,7 @@ export function EmbedCard({ embed, onOpenImage }: EmbedCardProps) {
           alt=""
           loading="lazy"
           onError={() => setMediaError(true)}
-          className="w-16 h-16 sm:w-20 sm:h-20 rounded-md object-cover shrink-0 bg-sapphire-800 border border-sapphire-700/40"
+          className="w-16 h-16 sm:w-20 sm:h-20 rounded-lg object-cover shrink-0 self-center bg-zinc-200 dark:bg-zinc-900 outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10"
         />
       )}
     </a>
