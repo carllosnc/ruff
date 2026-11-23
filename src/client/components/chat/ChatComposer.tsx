@@ -18,30 +18,42 @@ import {
   Highlighter,
   PaperPlaneRight,
   PencilSimple,
+  Smiley,
+  TextAa,
   TextB,
   TextItalic,
   TextStrikethrough,
   TextUnderline,
+  WarningCircle,
   X,
 } from "@phosphor-icons/react";
 import type { ChatMessage } from "../../../shared/types";
+import {
+  getComposerSelection,
+  readComposerText,
+  setComposerSelection,
+  type TextSelection,
+} from "../../lib/composerDom";
 import {
   applyFormatToSelection,
   FORMAT_ACTIONS,
   type FormatAction,
 } from "../../lib/formatSelection";
-import { renderComposerPreview, stripFormatting } from "../../lib/formatText";
+import { renderComposerPreviewToFragment, stripFormatting } from "../../lib/formatText";
 import { compressClipboardImage } from "../../lib/imagePaste";
 import { fastEase, snappySpring } from "../../lib/motion";
+import { EmojiPickerPopover } from "./EmojiPickerPopover";
 
 interface ChatComposerProps {
   roomId: string;
   roomName: string;
   isDm?: boolean;
   connected: boolean;
+  rateLimitAlert?: boolean;
+  rateLimitSeq?: number;
   replyingTo: ChatMessage | null;
   editingMessage: ChatMessage | null;
-  textareaRef: RefObject<HTMLTextAreaElement | null>;
+  textareaRef: RefObject<HTMLDivElement | null>;
   onSend: (content: string, imageDataUrl?: string | null) => void;
   onSaveEdit: (messageId: string, content: string) => void;
   onTyping: () => void;
@@ -49,7 +61,13 @@ interface ChatComposerProps {
   onCancelEdit: () => void;
 }
 
-const MAX_TEXTAREA_HEIGHT = 144;
+interface HistoryEntry {
+  text: string;
+  start: number;
+  end: number;
+}
+
+const MAX_HISTORY_ENTRIES = 100;
 
 function FormatIcon({ id }: { id: FormatAction["id"] }) {
   switch (id) {
@@ -75,6 +93,8 @@ export function ChatComposer({
   roomName,
   isDm = false,
   connected,
+  rateLimitAlert = false,
+  rateLimitSeq = 0,
   replyingTo,
   editingMessage,
   textareaRef,
@@ -88,60 +108,119 @@ export function ChatComposer({
   const [pendingImage, setPendingImage] = useState<string | null>(null);
   const [pasteError, setPasteError] = useState<string | null>(null);
   const [showToolbar, setShowToolbar] = useState(false);
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [hasSelection, setHasSelection] = useState(false);
+  const [isComposing, setIsComposing] = useState(false);
+  const emojiButtonRef = useRef<HTMLButtonElement | null>(null);
   const wasEditingRef = useRef(false);
-  const backdropRef = useRef<HTMLDivElement>(null);
+  const isComposingRef = useRef(false);
+  const prevRateLimitSeqRef = useRef(rateLimitSeq);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const pendingImageRef = useRef(pendingImage);
+  pendingImageRef.current = pendingImage;
+  const lastSentRef = useRef<{ content: string; image: string | null } | null>(null);
+  const pendingSelectionRef = useRef<TextSelection | null>(null);
+  const historyRef = useRef<HistoryEntry[]>([{ text: "", start: 0, end: 0 }]);
+  const historyIndexRef = useRef(0);
+
+  const resetHistory = useCallback((text: string) => {
+    const pos = text.length;
+    historyRef.current = [{ text, start: pos, end: pos }];
+    historyIndexRef.current = 0;
+  }, []);
+
+  const recordHistory = useCallback((text: string, start: number, end: number) => {
+    const current = historyRef.current[historyIndexRef.current];
+    if (current && current.text === text) return;
+    const next = historyRef.current.slice(0, historyIndexRef.current + 1);
+    next.push({ text, start, end });
+    if (next.length > MAX_HISTORY_ENTRIES) {
+      next.shift();
+    }
+    historyRef.current = next;
+    historyIndexRef.current = next.length - 1;
+  }, []);
 
   useEffect(() => {
     setDraft("");
     setPendingImage(null);
     setPasteError(null);
     setHasSelection(false);
-  }, [roomId]);
+    pendingSelectionRef.current = null;
+    resetHistory("");
+  }, [roomId, resetHistory]);
 
   useEffect(() => {
     if (editingMessage) {
       wasEditingRef.current = true;
-      setDraft(editingMessage.content);
+      const content = editingMessage.content;
+      setDraft(content);
       setHasSelection(false);
+      resetHistory(content);
+      pendingSelectionRef.current = { start: content.length, end: content.length };
       window.setTimeout(() => {
         const el = textareaRef.current;
         if (el) {
           el.focus();
-          el.setSelectionRange(el.value.length, el.value.length);
+          setComposerSelection(el, content.length, content.length);
         }
       }, 0);
     } else if (wasEditingRef.current) {
       wasEditingRef.current = false;
       setDraft("");
       setHasSelection(false);
+      pendingSelectionRef.current = null;
+      resetHistory("");
     }
-  }, [editingMessage, textareaRef]);
+  }, [editingMessage, textareaRef, resetHistory]);
 
   useLayoutEffect(() => {
     const el = textareaRef.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, MAX_TEXTAREA_HEIGHT)}px`;
-    if (backdropRef.current) {
-      backdropRef.current.scrollTop = el.scrollTop;
+    if (!el || isComposingRef.current) return;
+
+    el.replaceChildren(renderComposerPreviewToFragment(draft));
+
+    const pending = pendingSelectionRef.current;
+    if (pending) {
+      pendingSelectionRef.current = null;
+      if (document.activeElement === el) {
+        setComposerSelection(el, pending.start, pending.end);
+      }
     }
   }, [draft, textareaRef]);
 
   const syncSelectionState = useCallback(() => {
     const el = textareaRef.current;
-    if (!el) {
+    if (!el || document.activeElement !== el) {
       setHasSelection(false);
       return;
     }
-    setHasSelection(el.selectionStart !== el.selectionEnd);
+    const sel = getComposerSelection(el);
+    setHasSelection(Boolean(sel && sel.start !== sel.end));
   }, [textareaRef]);
+
+  useEffect(() => {
+    document.addEventListener("selectionchange", syncSelectionState);
+    return () => document.removeEventListener("selectionchange", syncSelectionState);
+  }, [syncSelectionState]);
+
+  const applyTextChange = useCallback(
+    (nextText: string, nextStart: number, nextEnd: number) => {
+      recordHistory(nextText, nextStart, nextEnd);
+      pendingSelectionRef.current = { start: nextStart, end: nextEnd };
+      setDraft(nextText);
+      setHasSelection(nextStart !== nextEnd);
+    },
+    [recordHistory]
+  );
 
   const applyFormat = useCallback(
     (action: FormatAction) => {
       const el = textareaRef.current;
-      const start = el?.selectionStart ?? draft.length;
-      const end = el?.selectionEnd ?? draft.length;
+      const sel = el ? getComposerSelection(el) : null;
+      const start = sel?.start ?? draft.length;
+      const end = sel?.end ?? draft.length;
 
       const { nextValue, nextStart, nextEnd } = applyFormatToSelection(
         draft,
@@ -151,18 +230,60 @@ export function ChatComposer({
         action.suffix
       );
 
-      setDraft(nextValue);
+      applyTextChange(nextValue, nextStart, nextEnd);
 
       window.requestAnimationFrame(() => {
         const target = textareaRef.current;
         if (!target) return;
         target.focus();
-        target.setSelectionRange(nextStart, nextEnd);
+        setComposerSelection(target, nextStart, nextEnd);
         setHasSelection(nextStart !== nextEnd);
       });
     },
-    [draft, textareaRef]
+    [draft, textareaRef, applyTextChange]
   );
+
+  const clearComposer = useCallback(() => {
+    setDraft("");
+    setHasSelection(false);
+    setShowEmojiPicker(false);
+    pendingSelectionRef.current = null;
+    resetHistory("");
+  }, [resetHistory]);
+
+  const insertEmoji = useCallback(
+    (emoji: string) => {
+      const el = textareaRef.current;
+      const sel =
+        el && document.activeElement === el
+          ? getComposerSelection(el)
+          : null;
+      const start = sel?.start ?? draft.length;
+      const end = sel?.end ?? draft.length;
+      const nextText = draft.slice(0, start) + emoji + draft.slice(end);
+      const nextPos = start + emoji.length;
+      applyTextChange(nextText, nextPos, nextPos);
+      el?.focus();
+      onTyping();
+    },
+    [draft, textareaRef, applyTextChange, onTyping]
+  );
+
+  useEffect(() => {
+    if (rateLimitSeq === prevRateLimitSeqRef.current) return;
+    prevRateLimitSeqRef.current = rateLimitSeq;
+    const last = lastSentRef.current;
+    if (!last) return;
+    lastSentRef.current = null;
+    if (draftRef.current.trim() || pendingImageRef.current) return;
+    pendingSelectionRef.current = {
+      start: last.content.length,
+      end: last.content.length,
+    };
+    setDraft(last.content);
+    setPendingImage(last.image);
+    resetHistory(last.content);
+  }, [rateLimitSeq, resetHistory]);
 
   const submitDraft = () => {
     const content = draft.trim();
@@ -175,40 +296,52 @@ export function ChatComposer({
       } else {
         onCancelEdit();
       }
-      setDraft("");
-      setHasSelection(false);
+      clearComposer();
       return;
     }
 
     if (!content && !pendingImage) return;
+    lastSentRef.current = { content, image: pendingImage };
     onSend(content, pendingImage);
-    setDraft("");
+    clearComposer();
     setPendingImage(null);
     setPasteError(null);
-    setHasSelection(false);
   };
 
-  const handlePaste = async (e: ClipboardEvent<HTMLTextAreaElement>) => {
-    if (editingMessage) return;
+  const handlePaste = async (e: ClipboardEvent<HTMLDivElement>) => {
     const items = e.clipboardData?.items;
-    if (!items) return;
-
-    for (const item of Array.from(items)) {
-      if (item.type.startsWith("image/")) {
-        const file = item.getAsFile();
-        if (!file) continue;
-        e.preventDefault();
-        setPasteError(null);
-        try {
-          const dataUrl = await compressClipboardImage(file);
-          setPendingImage(dataUrl);
-        } catch (err) {
-          setPasteError(
-            err instanceof Error ? err.message : "Could not paste image"
-          );
+    if (!editingMessage && items) {
+      for (const item of Array.from(items)) {
+        if (item.type.startsWith("image/")) {
+          const file = item.getAsFile();
+          if (!file) continue;
+          e.preventDefault();
+          setPasteError(null);
+          try {
+            const dataUrl = await compressClipboardImage(file);
+            setPendingImage(dataUrl);
+          } catch (err) {
+            setPasteError(
+              err instanceof Error ? err.message : "Could not paste image"
+            );
+          }
+          return;
         }
-        return;
       }
+    }
+
+    const plainText = e.clipboardData?.getData("text/plain");
+    if (plainText !== undefined) {
+      e.preventDefault();
+      const normalized = plainText.replace(/\r\n?/g, "\n");
+      const el = textareaRef.current;
+      const sel = el ? getComposerSelection(el) : null;
+      const start = sel?.start ?? draft.length;
+      const end = sel?.end ?? draft.length;
+      const nextText = draft.slice(0, start) + normalized + draft.slice(end);
+      const nextCaret = start + normalized.length;
+      applyTextChange(nextText, nextCaret, nextCaret);
+      if (!isEditing) onTyping();
     }
   };
 
@@ -217,9 +350,51 @@ export function ChatComposer({
     submitDraft();
   };
 
-  const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+  const handleInput = () => {
+    const el = textareaRef.current;
+    if (!el || isComposingRef.current) return;
+
+    const sel = getComposerSelection(el);
+    const nextText = readComposerText(el);
+    if (sel) {
+      pendingSelectionRef.current = sel;
+      recordHistory(nextText, sel.start, sel.end);
+    } else {
+      recordHistory(nextText, nextText.length, nextText.length);
+    }
+    setDraft(nextText);
+    setHasSelection(Boolean(sel && sel.start !== sel.end));
+    if (!isEditing) onTyping();
+  };
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if ((e.ctrlKey || e.metaKey) && !e.altKey) {
       const key = e.key.toLowerCase();
+
+      if (key === "z" && !e.shiftKey) {
+        e.preventDefault();
+        if (historyIndexRef.current > 0) {
+          historyIndexRef.current -= 1;
+          const entry = historyRef.current[historyIndexRef.current];
+          pendingSelectionRef.current = { start: entry.start, end: entry.end };
+          setDraft(entry.text);
+          setHasSelection(entry.start !== entry.end);
+        }
+        return;
+      }
+
+      if ((key === "z" && e.shiftKey) || (key === "y" && !e.shiftKey)) {
+        e.preventDefault();
+        if (historyIndexRef.current < historyRef.current.length - 1) {
+          historyIndexRef.current += 1;
+          const entry = historyRef.current[historyIndexRef.current];
+          pendingSelectionRef.current = { start: entry.start, end: entry.end };
+          setDraft(entry.text);
+          setHasSelection(entry.start !== entry.end);
+        }
+        return;
+      }
+
       let matchedId: FormatAction["id"] | null = null;
       if (!e.shiftKey && key === "b") matchedId = "bold";
       else if (!e.shiftKey && key === "i") matchedId = "italic";
@@ -236,15 +411,27 @@ export function ChatComposer({
       }
     }
 
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+    if (e.key === "Enter" && !e.nativeEvent.isComposing) {
       e.preventDefault();
-      submitDraft();
+      if (e.shiftKey) {
+        const el = textareaRef.current;
+        const sel = el ? getComposerSelection(el) : null;
+        const start = sel?.start ?? draft.length;
+        const end = sel?.end ?? draft.length;
+        const nextText = `${draft.slice(0, start)}\n${draft.slice(end)}`;
+        applyTextChange(nextText, start + 1, start + 1);
+        if (!isEditing) onTyping();
+      } else {
+        submitDraft();
+      }
     }
   };
 
   const handleCancelEdit = () => {
     setDraft("");
     setHasSelection(false);
+    pendingSelectionRef.current = null;
+    resetHistory("");
     onCancelEdit();
   };
 
@@ -293,13 +480,22 @@ export function ChatComposer({
         )}
       </AnimatePresence>
 
-      <div
-        className={`pointer-events-auto rounded-2xl border bg-sapphire-850 shadow-[var(--shadow-composer)] transition-colors overflow-hidden ${
-          isEditing
-            ? "border-amber-500/60 focus-within:border-amber-400"
-            : "border-sapphire-700/85 focus-within:border-cobalt-400"
-        }`}
-      >
+      <div className="relative">
+        <AnimatePresence>
+          {showEmojiPicker && (
+            <EmojiPickerPopover
+              anchorRef={emojiButtonRef}
+              onSelect={insertEmoji}
+              onClose={() => setShowEmojiPicker(false)}
+            />
+          )}
+        </AnimatePresence>
+
+        <div
+          className={`pointer-events-auto rounded-[20px] border bg-sapphire-850 [background-image:var(--composer-surface)] shadow-[var(--shadow-composer)] transition-colors overflow-hidden ${
+            isEditing ? "border-sapphire-500/80" : "border-sapphire-700/80"
+          }`}
+        >
         {/* Reply / Edit Context Banner */}
         <AnimatePresence initial={false}>
           {editingMessage ? (
@@ -346,9 +542,9 @@ export function ChatComposer({
             >
               <div className="flex items-center justify-between gap-3 px-3.5 py-2">
                 <div className="flex items-center gap-2 min-w-0">
-                  <ArrowBendUpLeft size={16} className="text-cobalt-300 shrink-0" />
+                  <ArrowBendUpLeft size={16} className="text-sapphire-200 shrink-0" />
                   <div className="min-w-0">
-                    <p className="text-[11px] font-semibold text-cobalt-200 leading-tight">
+                    <p className="text-[11px] font-semibold text-sapphire-100 leading-tight">
                       Replying to {replyingTo.user_name}
                     </p>
                     <p className="text-xs text-sapphire-300 truncate">
@@ -422,7 +618,7 @@ export function ChatComposer({
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
               transition={fastEase}
-              className="overflow-hidden border-b border-sapphire-700/50 bg-sapphire-900/50"
+              className="overflow-hidden border-b border-sapphire-600/45 dark:border-zinc-200 bg-sapphire-900/50"
             >
               <div className="flex flex-wrap items-center gap-1 px-2.5 py-1.5">
                 {FORMAT_ACTIONS.map((action) => (
@@ -434,7 +630,7 @@ export function ChatComposer({
                     onClick={() => applyFormat(action)}
                     title={`${action.label} (${action.shortcut})`}
                     aria-label={action.label}
-                    className="p-1.5 rounded-md text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-800 transition-colors cursor-pointer"
+                    className="p-1.5 rounded-md text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-700/65 transition-colors cursor-pointer"
                   >
                     <FormatIcon id={action.id} />
                   </motion.button>
@@ -444,8 +640,8 @@ export function ChatComposer({
           )}
         </AnimatePresence>
 
-        {/* Single-Row Composer: [Aa] [Textarea] [Send] */}
-        <div className="flex items-end gap-2 px-2.5 py-2">
+        {/* Single-Row Composer: [Aa] [Textarea] [Smiley] [Send] */}
+        <div className="flex items-end gap-1.5 px-2 py-2">
           <motion.button
             type="button"
             whileTap={{ scale: 0.92 }}
@@ -454,75 +650,109 @@ export function ChatComposer({
             title="Toggle text formatting"
             aria-label="Toggle text formatting"
             aria-expanded={showToolbar}
-            className={`h-8.5 px-2.5 rounded-xl text-xs font-semibold tracking-tight transition-colors cursor-pointer shrink-0 flex items-center justify-center ${
+            className={`h-8.5 w-8.5 rounded-xl transition-colors cursor-pointer shrink-0 flex items-center justify-center ${
               showToolbar
-                ? "bg-cobalt-500/20 text-cobalt-200 border border-cobalt-400/40"
-                : "text-sapphire-300 hover:text-sapphire-100 hover:bg-sapphire-800 border border-transparent"
+                ? "bg-sapphire-700/90 text-sapphire-50 ring-1 ring-inset ring-sapphire-600/40"
+                : "text-sapphire-400 hover:text-sapphire-100 hover:bg-sapphire-700/55"
             }`}
           >
-            Aa
+            <TextAa size={18} weight={showToolbar ? "bold" : "regular"} />
           </motion.button>
 
-          <div className="relative flex-1 min-w-0 py-1">
+          <div className="relative flex-1 min-w-0 py-1 px-0.5">
+            {!draft && !isComposing && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0.5 top-1 truncate text-base leading-[1.55] tracking-[-0.006em] text-sapphire-400 select-none"
+              >
+                {isEditing ? "Edit your message..." : "Message..."}
+              </div>
+            )}
             <div
-              ref={backdropRef}
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 top-1 bottom-1 overflow-hidden text-base leading-[1.55] tracking-[-0.006em] text-sapphire-50 whitespace-pre-wrap [overflow-wrap:anywhere]"
-            >
-              {draft ? (
-                <>
-                  {renderComposerPreview(draft)}
-                  {draft.endsWith("\n") ? "\u200B" : null}
-                </>
-              ) : null}
-            </div>
-            <textarea
               ref={textareaRef}
-              rows={1}
-              value={draft}
-              onChange={(e) => {
-                setDraft(e.target.value);
-                if (!isEditing) onTyping();
+              role="textbox"
+              aria-multiline="true"
+              aria-label={
+                isEditing
+                  ? "Edit your message"
+                  : `Message ${isDm ? roomName : `#${roomName}`}`
+              }
+              contentEditable
+              suppressContentEditableWarning
+              spellCheck
+              onInput={handleInput}
+              onCompositionStart={() => {
+                isComposingRef.current = true;
+                setIsComposing(true);
               }}
-              onScroll={(e) => {
-                if (backdropRef.current) {
-                  backdropRef.current.scrollTop = e.currentTarget.scrollTop;
-                }
+              onCompositionEnd={() => {
+                isComposingRef.current = false;
+                setIsComposing(false);
+                handleInput();
               }}
-              onSelect={syncSelectionState}
               onKeyUp={syncSelectionState}
               onMouseUp={syncSelectionState}
               onBlur={() => setHasSelection(false)}
               onPaste={handlePaste}
               onKeyDown={handleKeyDown}
-              placeholder={
-                isEditing
-                  ? "Edit your message..."
-                  : `Message ${isDm ? roomName : `#${roomName}`}...`
-              }
-              className="relative z-10 w-full block resize-none bg-transparent text-base leading-[1.55] tracking-[-0.006em] text-transparent caret-sapphire-50 selection:bg-cobalt-500/30 placeholder-sapphire-400 focus:outline-none max-h-36 scrollbar-none"
+              className="relative z-10 w-full min-h-[1.55em] max-h-36 overflow-y-auto scrollbar-none text-base leading-[1.55] tracking-[-0.006em] text-sapphire-50 caret-sapphire-50 selection:bg-sapphire-500/30 whitespace-pre-wrap [overflow-wrap:anywhere] focus:outline-none"
             />
           </div>
 
+          <div className="shrink-0">
+            <motion.button
+              ref={emojiButtonRef}
+              type="button"
+              whileTap={{ scale: 0.92 }}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => setShowEmojiPicker((v) => !v)}
+              title="Insert emoji"
+              aria-label="Insert emoji"
+              aria-expanded={showEmojiPicker}
+              className={`h-8.5 w-8.5 rounded-xl transition-colors cursor-pointer flex items-center justify-center ${
+                showEmojiPicker
+                  ? "bg-sapphire-700/90 text-sapphire-50 ring-1 ring-inset ring-sapphire-600/40"
+                  : "text-sapphire-400 hover:text-sapphire-100 hover:bg-sapphire-700/55"
+              }`}
+            >
+              <Smiley size={18} weight={showEmojiPicker ? "bold" : "regular"} />
+            </motion.button>
+          </div>
+
+          <AnimatePresence initial={false}>
+            {rateLimitAlert && (
+              <motion.span
+                key="rate-limit-alert"
+                role="alert"
+                aria-label="Sending messages too fast. Please wait a moment."
+                title="Sending too fast — wait a moment"
+                initial={{ opacity: 0, scale: 0.7, width: 0 }}
+                animate={{ opacity: 1, scale: 1, width: 20 }}
+                exit={{ opacity: 0, scale: 0.7, width: 0 }}
+                transition={fastEase}
+                className="h-8.5 shrink-0 flex items-center justify-center text-orange-500"
+              >
+                <WarningCircle size={19} weight="fill" />
+              </motion.span>
+            )}
+          </AnimatePresence>
+
           <motion.button
             type="submit"
-            whileHover={canSubmit ? { scale: 1.05 } : undefined}
+            whileHover={canSubmit ? { scale: 1.04 } : undefined}
             whileTap={canSubmit ? { scale: 0.92 } : undefined}
             disabled={!canSubmit}
             aria-label={isEditing ? "Save edit" : "Send message"}
-            className={`h-8.5 w-8.5 rounded-xl flex items-center justify-center disabled:opacity-40 cursor-pointer transition-colors shrink-0 ${
-              isEditing
-                ? "bg-amber-500 hover:bg-amber-400 text-sapphire-950"
-                : "bg-cobalt-500 hover:bg-cobalt-400 text-white"
-            }`}
+            className="h-8.5 w-8.5 rounded-xl flex items-center justify-center bg-sapphire-50 hover:bg-sapphire-200 text-sapphire-900 disabled:bg-sapphire-800 disabled:text-sapphire-500 disabled:cursor-default cursor-pointer transition-colors shrink-0"
           >
             {isEditing ? (
               <Check size={17} weight="bold" />
             ) : (
-              <PaperPlaneRight size={17} weight="fill" />
+              <PaperPlaneRight size={16} weight="fill" className="translate-x-[0.5px]" />
             )}
           </motion.button>
         </div>
+      </div>
       </div>
     </motion.form>
   );
