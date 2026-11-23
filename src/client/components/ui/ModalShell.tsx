@@ -32,7 +32,7 @@ export function ModalShell({
       exit={{ opacity: 0 }}
       transition={fastEase}
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-sapphire-950/80 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 dark:bg-white/12 backdrop-blur-sm p-4"
     >
       <motion.div
         role="dialog"
@@ -40,7 +40,7 @@ export function ModalShell({
         aria-label={ariaLabel}
         initial={{ opacity: 0, scale: 0.94, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 8 }}
+        exit={{ opacity: 0, scale: 0.94, y: 10, transition: fastEase }}
         transition={snappySpring}
         onClick={(e) => e.stopPropagation()}
         className={`w-full ${maxWidthClass} max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl border border-sapphire-700/70 bg-sapphire-850 shadow-2xl ${className}`}
