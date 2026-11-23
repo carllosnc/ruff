@@ -122,6 +122,10 @@ export class RoomDO extends DurableObject<Env> {
           status TEXT NOT NULL,
           created_at INTEGER NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS kicked_users (
+          user_id TEXT PRIMARY KEY,
+          kicked_at INTEGER NOT NULL
+        );
       `);
 
       // Safe column migration for existing DO SQLite instances
@@ -213,6 +217,13 @@ export class RoomDO extends DurableObject<Env> {
         });
       }
 
+      if (guestId !== meta.owner_id && this.isUserKicked(guestId)) {
+        return new Response(JSON.stringify({ error: "You were removed from this room" }), {
+          status: 403,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+
       if (!meta.require_approval || guestId === meta.owner_id) {
         return new Response(JSON.stringify({ status: "approved", room: meta }), {
           headers: { "Content-Type": "application/json" },
@@ -274,6 +285,12 @@ export class RoomDO extends DurableObject<Env> {
       if (!guestId) {
         return new Response(JSON.stringify({ error: "guestId required" }), {
           status: 400,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+
+      if (guestId !== meta.owner_id && this.isUserKicked(guestId)) {
+        return new Response(JSON.stringify({ status: "denied", room: meta }), {
           headers: { "Content-Type": "application/json" },
         });
       }
@@ -380,6 +397,21 @@ export class RoomDO extends DurableObject<Env> {
       return new Response("Missing user identity", { status: 400 });
     }
 
+    const meta = await this.ctx.storage.get<RoomMeta>("room_meta");
+    if (meta && userId !== meta.owner_id && this.isUserKicked(userId)) {
+      const pair = new WebSocketPair();
+      const [client, server] = Object.values(pair);
+      server.accept();
+      server.send(
+        JSON.stringify({
+          type: "KICKED",
+          reason: "You were removed from this room",
+        } satisfies WsServerEvent)
+      );
+      server.close(4003, "Removed by host");
+      return new Response(null, { status: 101, webSocket: client });
+    }
+
     const activeSockets = this.countActiveSocketsForUser(userId);
     if (activeSockets >= MAX_SOCKETS_PER_USER) {
       return new Response("Too many active connections in this room", { status: 429 });
@@ -403,7 +435,6 @@ export class RoomDO extends DurableObject<Env> {
     server.serializeAttachment(attachment);
 
     // Send initial history (last 50 messages) + pinned messages + deduplicated online members
-    const meta = await this.ctx.storage.get<RoomMeta>("room_meta");
     const pendingJoinRequests =
       meta && meta.owner_id === userId
         ? this.sql
@@ -430,6 +461,7 @@ export class RoomDO extends DurableObject<Env> {
       hasMore: initialHistory.hasMore,
       pinnedMessages: this.getPinnedMessages(),
       onlineMembers: this.getOnlineMembers(),
+      ownerId: meta?.owner_id ?? "",
       ...(pendingJoinRequests ? { pendingJoinRequests } : {}),
     };
     server.send(JSON.stringify(initPayload));
@@ -474,6 +506,7 @@ export class RoomDO extends DurableObject<Env> {
         if (!this.consumeRateLimit(attachment.userId, "message")) {
           this.sendToSocket(ws, {
             type: "ERROR",
+            code: "RATE_LIMIT",
             error: "You are sending messages too fast. Please wait a moment.",
           });
           return;
@@ -879,6 +912,58 @@ export class RoomDO extends DurableObject<Env> {
         break;
       }
 
+      case "REMOVE_MEMBER": {
+        const meta = await this.ctx.storage.get<RoomMeta>("room_meta");
+        if (!meta || attachment.userId !== meta.owner_id) {
+          return;
+        }
+        const targetUserId =
+          typeof event.userId === "string" ? event.userId.trim() : "";
+        if (!targetUserId || targetUserId === meta.owner_id) {
+          return;
+        }
+
+        this.sql.exec(
+          `INSERT INTO kicked_users (user_id, kicked_at)
+           VALUES (?, ?)
+           ON CONFLICT(user_id) DO UPDATE SET kicked_at = excluded.kicked_at`,
+          targetUserId,
+          Date.now()
+        );
+        this.sql.exec(
+          `UPDATE join_requests SET status = 'denied' WHERE guest_id = ?`,
+          targetUserId
+        );
+
+        let targetDisplayName = "";
+        for (const sock of this.ctx.getWebSockets()) {
+          const att = sock.deserializeAttachment() as SocketAttachment | null;
+          if (att?.userId === targetUserId) {
+            if (!targetDisplayName && att.displayName) {
+              targetDisplayName = att.displayName;
+            }
+            this.sendToSocket(sock, {
+              type: "KICKED",
+              reason: "You were removed from this room by the host",
+            });
+            try {
+              sock.close(4003, "Removed by host");
+            } catch {
+              // Socket may already be closed
+            }
+          }
+        }
+
+        this.clearUserRateLimitState(targetUserId);
+        this.broadcast({
+          type: "USER_LEFT",
+          userId: targetUserId,
+          removed: true,
+          ...(targetDisplayName ? { displayName: targetDisplayName } : {}),
+        });
+        break;
+      }
+
       case "TYPING": {
         const now = Date.now();
         const last = this.typingLastSentAt.get(attachment.userId) ?? 0;
@@ -928,8 +1013,18 @@ export class RoomDO extends DurableObject<Env> {
 
   async alarm(): Promise<void> {
     if (this.ctx.getWebSockets().length > 0) return;
-    this.sql.exec("DELETE FROM reactions; DELETE FROM messages;");
+    this.sql.exec("DELETE FROM reactions; DELETE FROM messages; DELETE FROM join_requests; DELETE FROM kicked_users;");
     await this.ctx.storage.delete("room_meta");
+  }
+
+  private isUserKicked(userId: string): boolean {
+    const row = this.sql
+      .exec<{ [key: string]: SqlStorageValue; user_id: string }>(
+        "SELECT user_id FROM kicked_users WHERE user_id = ?",
+        userId
+      )
+      .toArray()[0];
+    return Boolean(row);
   }
 
   private consumeRateLimit(userId: string, kind: RateLimitKind): boolean {
