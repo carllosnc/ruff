@@ -47,33 +47,72 @@ export function usePreferences() {
   return { preferences, updatePreferences };
 }
 
+let sharedAudioCtx: AudioContext | null = null;
+let audioUnlockRegistered = false;
+
+function getAudioContext(): AudioContext | null {
+  if (typeof window === "undefined") return null;
+  if (sharedAudioCtx && sharedAudioCtx.state !== "closed") {
+    return sharedAudioCtx;
+  }
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext })
+      .webkitAudioContext;
+  if (!AudioCtx) return null;
+  sharedAudioCtx = new AudioCtx();
+  return sharedAudioCtx;
+}
+
+if (typeof window !== "undefined" && !audioUnlockRegistered) {
+  audioUnlockRegistered = true;
+  const unlockAudio = () => {
+    const ctx = getAudioContext();
+    if (ctx && ctx.state !== "running") {
+      ctx.resume().catch(() => {});
+    }
+  };
+  window.addEventListener("pointerdown", unlockAudio, { passive: true });
+  window.addEventListener("keydown", unlockAudio, { passive: true });
+}
+
+function scheduleChime(ctx: AudioContext) {
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(660, now);
+  osc.frequency.exponentialRampToValueAtTime(880, now + 0.09);
+
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.exponentialRampToValueAtTime(0.06, now + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + 0.17);
+}
+
 export function playMessageChime() {
   if (typeof window === "undefined") return;
   try {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext })
-        .webkitAudioContext;
-    if (!AudioCtx) return;
+    const ctx = getAudioContext();
+    if (!ctx) return;
 
-    const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(660, ctx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.09);
+    if (ctx.state !== "running") {
+      ctx
+        .resume()
+        .then(() => {
+          if (ctx.state === "running") {
+            scheduleChime(ctx);
+          }
+        })
+        .catch(() => {});
+      return;
+    }
 
-    gain.gain.setValueAtTime(0.001, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.06, ctx.currentTime + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.16);
-
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.17);
-    osc.onended = () => {
-      ctx.close().catch(() => {});
-    };
+    scheduleChime(ctx);
   } catch {
     // ignore audio errors (e.g. autoplay policy)
   }
