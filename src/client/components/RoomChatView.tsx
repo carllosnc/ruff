@@ -1,5 +1,4 @@
 import {
-  Fragment,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -21,6 +20,7 @@ import { useToast } from "../hooks/useToast";
 import { api } from "../lib/api";
 import { copyToClipboard } from "../lib/clipboard";
 import { formatDateSeparator, getDateKey } from "../lib/dates";
+import { setUnreadFavicon } from "../lib/favicon";
 import { gentleSpring, popSpring, snappySpring } from "../lib/motion";
 import { playMessageChime } from "../lib/preferences";
 import { InviteMembersModal } from "./Modals";
@@ -31,6 +31,7 @@ import { JoinRequestToasts } from "./chat/JoinRequestToasts";
 import { PinnedMessageBanner } from "./chat/PinnedMessageBanner";
 import { DateSeparator } from "./chat/DateSeparator";
 import { MessageItem } from "./chat/MessageItem";
+import { SystemMessage } from "./chat/SystemMessage";
 import { TypingIndicator } from "./chat/TypingIndicator";
 import { SelectionActionBar } from "./chat/SelectionActionBar";
 import { ChatComposer } from "./chat/ChatComposer";
@@ -45,7 +46,7 @@ interface Props {
   isGuest?: boolean;
   preferences?: UserPreferences;
   onOpenSettings?: () => void;
-  onLeaveGuestRoom?: () => void;
+  onLeaveGuestRoom?: (reason?: string) => void;
 }
 
 const NEAR_BOTTOM_PX = 100;
@@ -61,6 +62,56 @@ export function RoomChatView({
   onLeaveGuestRoom,
 }: Props) {
   const { toast, showToast } = useToast();
+  const [rateLimitAlert, setRateLimitAlert] = useState(false);
+  const [rateLimitSeq, setRateLimitSeq] = useState(0);
+  const rateLimitTimerRef = useRef<number | undefined>(undefined);
+  const kickedLeaveTimerRef = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    setRateLimitAlert(false);
+    setRateLimitSeq(0);
+    return () => {
+      if (rateLimitTimerRef.current !== undefined) {
+        window.clearTimeout(rateLimitTimerRef.current);
+      }
+      if (kickedLeaveTimerRef.current !== undefined) {
+        window.clearTimeout(kickedLeaveTimerRef.current);
+      }
+    };
+  }, [room.id]);
+
+  const handleSocketError = useCallback(
+    (message: string, code?: "RATE_LIMIT") => {
+      if (code === "RATE_LIMIT") {
+        setRateLimitAlert(true);
+        setRateLimitSeq((n) => n + 1);
+        if (rateLimitTimerRef.current !== undefined) {
+          window.clearTimeout(rateLimitTimerRef.current);
+        }
+        rateLimitTimerRef.current = window.setTimeout(() => {
+          setRateLimitAlert(false);
+          rateLimitTimerRef.current = undefined;
+        }, 2000);
+        return;
+      }
+      showToast(message);
+    },
+    [showToast]
+  );
+
+  const handleSocketKicked = useCallback(
+    (reason?: string) => {
+      const msg = reason || "You were removed from this room by the host";
+      showToast(msg);
+      if (onLeaveGuestRoom && kickedLeaveTimerRef.current === undefined) {
+        kickedLeaveTimerRef.current = window.setTimeout(() => {
+          kickedLeaveTimerRef.current = undefined;
+          onLeaveGuestRoom(msg);
+        }, 1800);
+      }
+    },
+    [showToast, onLeaveGuestRoom]
+  );
 
   const isDm = room.type === "dm";
   const roomLabel = isDm ? room.name : `#${room.name}`;
@@ -73,6 +124,7 @@ export function RoomChatView({
     pendingJumpId,
     pinnedMessages,
     onlineMembers,
+    ownerId,
     pendingJoinRequests,
     typingUsers,
     status,
@@ -84,10 +136,11 @@ export function RoomChatView({
     sendTyping,
     updateDisplayName,
     respondJoinRequest,
+    removeMember,
     loadOlderMessages,
     loadUntilMessage,
     clearPendingJump,
-  } = useRoomSocket(room.id, currentUser.id, showToast);
+  } = useRoomSocket(room.id, currentUser.id, handleSocketError, handleSocketKicked);
 
   const [showMembers, setShowMembers] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
@@ -141,10 +194,11 @@ export function RoomChatView({
   // Smart scroll state
   const [showScrollDown, setShowScrollDown] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [tabUnreadCount, setTabUnreadCount] = useState(0);
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const textareaRef = useRef<HTMLDivElement>(null);
   const messageRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const prevMsgCountRef = useRef(0);
   const prevFirstMsgIdRef = useRef<string | null>(null);
@@ -152,6 +206,7 @@ export function RoomChatView({
   const prependAnchorRef = useRef<{ scrollHeight: number; scrollTop: number } | null>(null);
   const isNearBottomRef = useRef(true);
   const initialEntranceDoneRef = useRef(false);
+  const hasChimeBaselineRef = useRef(false);
 
   const prevDisplayNameRef = useRef(currentUser.display_name);
   useEffect(() => {
@@ -206,12 +261,14 @@ export function RoomChatView({
     setPinnedIndex(0);
     setShowScrollDown(false);
     setUnreadCount(0);
+    setTabUnreadCount(0);
     isNearBottomRef.current = true;
     prevMsgCountRef.current = 0;
     prevFirstMsgIdRef.current = null;
     prevLastMsgIdRef.current = null;
     prependAnchorRef.current = null;
     initialEntranceDoneRef.current = false;
+    hasChimeBaselineRef.current = false;
   }, [room.id]);
 
   useEffect(() => {
@@ -266,25 +323,67 @@ export function RoomChatView({
         setUnreadCount(0);
       } else if (latest?.user_id === currentUser.id || isNearBottomRef.current) {
         scrollToBottom("smooth");
-      } else {
+      } else if (latest?.kind !== "system") {
         setUnreadCount((c) => c + addedCount);
         setShowScrollDown(true);
       }
 
+      const shouldChime = hasChimeBaselineRef.current;
+
       if (
-        prevCount > 0 &&
-        preferences?.soundEnabled &&
+        shouldChime &&
         latest &&
+        latest.kind !== "system" &&
         latest.user_id !== currentUser.id
       ) {
-        playMessageChime();
+        if (isNearBottomRef.current && (document.hidden || !document.hasFocus())) {
+          setTabUnreadCount((c) => c + addedCount);
+        }
+        if (preferences?.soundEnabled !== false) {
+          playMessageChime();
+        }
       }
+    }
+
+    if (initialized && !hasChimeBaselineRef.current) {
+      hasChimeBaselineRef.current = true;
     }
 
     prevMsgCountRef.current = nextCount;
     prevFirstMsgIdRef.current = firstId;
     prevLastMsgIdRef.current = lastId;
-  }, [messages, currentUser.id, scrollToBottom, preferences?.soundEnabled]);
+  }, [messages, initialized, currentUser.id, scrollToBottom, preferences?.soundEnabled]);
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        setTabUnreadCount(0);
+      }
+    };
+    const onFocus = () => setTabUnreadCount(0);
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, []);
+
+  const totalUnreadCount = unreadCount + tabUnreadCount;
+
+  useEffect(() => {
+    setUnreadFavicon(totalUnreadCount);
+    document.title =
+      totalUnreadCount > 0
+        ? `(${totalUnreadCount}) ${room.name} · Ruff`
+        : `${room.name} · Ruff`;
+  }, [totalUnreadCount, room.name]);
+
+  useEffect(() => {
+    return () => {
+      setUnreadFavicon(0);
+    };
+  }, []);
 
   // Keep pinnedIndex in bounds
   useEffect(() => {
@@ -398,10 +497,13 @@ export function RoomChatView({
 
   const handleSend = useCallback(
     (content: string, imageDataUrl?: string | null) => {
+      if (preferences?.soundEnabled !== false) {
+        playMessageChime();
+      }
       sendMessage(content, replyingTo?.id ?? null, null, imageDataUrl);
       setReplyingTo(null);
     },
-    [sendMessage, replyingTo]
+    [sendMessage, replyingTo, preferences?.soundEnabled]
   );
 
   const handleSaveEdit = useCallback(
@@ -422,6 +524,9 @@ export function RoomChatView({
     [roomMembers]
   );
 
+  const effectiveOwnerId = ownerId || room.owner_id;
+  const isHost = Boolean(effectiveOwnerId && currentUser.id === effectiveOwnerId);
+
   const mergedMembers = useMemo<RoomMemberItem[]>(() => {
     const extraGuests: RoomMemberItem[] = [];
     for (const om of onlineMembers) {
@@ -431,16 +536,17 @@ export function RoomChatView({
           username: om.username,
           display_name: om.displayName,
           avatar_url: null,
-          role: "guest",
+          role: om.userId === effectiveOwnerId ? "host" : "guest",
         });
       }
     }
     return [...roomMembers, ...extraGuests];
-  }, [roomMembers, onlineMembers, memberIdsSet]);
+  }, [roomMembers, onlineMembers, memberIdsSet, effectiveOwnerId]);
 
   const currentUserRole =
     roomMembers.find((m) => m.id === currentUser.id)?.role ?? room.role ?? "member";
-  const isPrivileged = currentUserRole === "owner" || currentUserRole === "admin";
+  const isPrivileged =
+    isHost || currentUserRole === "owner" || currentUserRole === "admin";
 
   const canDeleteMessage = useCallback(
     (msg: ChatMessage) => msg.user_id === currentUser.id || isPrivileged,
@@ -559,7 +665,7 @@ export function RoomChatView({
                           className={`${corners} px-3.5 py-2.5 max-w-[75%] ${
                             item.own
                               ? "bg-gradient-to-r from-[#bfdbfe]/65 via-[#99f6e4]/65 to-[#a7f3d0]/65 dark:from-[#183d7a]/70 dark:via-[#145075]/70 dark:to-[#106665]/70"
-                              : "bg-[#e2e8f0]/80 dark:bg-[#111c32]/90"
+                              : "bg-zinc-200/85 dark:bg-zinc-800/90"
                           }`}
                         >
                           {item.first && (
@@ -627,8 +733,8 @@ export function RoomChatView({
                       </span>
                     )}
                   </div>
-                  <AnimatePresence>
-                    {messages.map((msg, idx) => {
+                  <AnimatePresence initial={false}>
+                    {messages.flatMap((msg, idx) => {
                       const prev = messages[idx - 1];
                       const next = messages[idx + 1];
 
@@ -642,11 +748,15 @@ export function RoomChatView({
                       const currMs = new Date(msg.created_at).getTime();
                       const groupedWithPrev =
                         Boolean(prev) &&
+                        prev.kind !== "system" &&
+                        msg.kind !== "system" &&
                         !showDateSeparator &&
                         prev.user_id === msg.user_id &&
                         currMs - new Date(prev.created_at).getTime() <= GROUP_WINDOW_MS;
                       const groupedWithNext =
                         Boolean(next) &&
+                        next.kind !== "system" &&
+                        msg.kind !== "system" &&
                         !nextHasDateSeparator &&
                         next.user_id === msg.user_id &&
                         new Date(next.created_at).getTime() - currMs <= GROUP_WINDOW_MS;
@@ -660,14 +770,28 @@ export function RoomChatView({
                           ? (idx - tailStart) * 0.022
                           : 0;
 
-                      return (
-                        <Fragment key={msg.id}>
-                          {showDateSeparator && (
-                            <DateSeparator
-                              label={formatDateSeparator(msg.created_at)}
-                            />
-                          )}
+                      const items = [];
+                      if (showDateSeparator) {
+                        items.push(
+                          <DateSeparator
+                            key={`date-${currDateKey}`}
+                            label={formatDateSeparator(msg.created_at)}
+                          />
+                        );
+                      }
+                      if (msg.kind === "system") {
+                        items.push(
+                          <SystemMessage
+                            key={msg.id}
+                            content={msg.content}
+                            createdAt={msg.created_at}
+                            variant={msg.systemVariant}
+                          />
+                        );
+                      } else {
+                        items.push(
                           <MessageItem
+                            key={msg.id}
                             message={msg}
                             currentUserId={currentUser.id}
                             isFirstMessage={idx === 0 || showDateSeparator}
@@ -685,8 +809,9 @@ export function RoomChatView({
                             onToggleReaction={toggleReaction}
                             onOpenImage={handleOpenImage}
                           />
-                        </Fragment>
-                      );
+                        );
+                      }
+                      return items;
                     })}
                   </AnimatePresence>
                 </motion.div>
@@ -765,6 +890,8 @@ export function RoomChatView({
                 roomName={room.name}
                 isDm={isDm}
                 connected={status === "connected"}
+                rateLimitAlert={rateLimitAlert}
+                rateLimitSeq={rateLimitSeq}
                 replyingTo={replyingTo}
                 editingMessage={editingMessage}
                 textareaRef={textareaRef}
@@ -783,6 +910,13 @@ export function RoomChatView({
           open={showMembers}
           members={mergedMembers}
           onlineUserIds={onlineSet}
+          currentUserId={currentUser.id}
+          isHost={isHost}
+          onRemoveMember={(member) => {
+            const name = member.display_name ?? member.username ?? "Member";
+            removeMember(member.id);
+            showToast(`Removed ${name} from the room`);
+          }}
           onClose={() => setShowMembers(false)}
         />
       </div>
