@@ -75,11 +75,7 @@ export function MeetHomeView({
   return (
     <div className="min-h-screen flex flex-col bg-sapphire-925 text-sapphire-100">
       {/* Minimal Top Bar */}
-      <header className="h-16 px-5 sm:px-8 flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <RuffLogo className="h-6 w-auto" />
-        </div>
-
+      <header className="h-16 px-5 sm:px-8 flex items-center justify-end">
         <button
           type="button"
           onClick={onOpenSettings}
@@ -102,15 +98,13 @@ export function MeetHomeView({
       </header>
 
       {/* Center Create / Join Card */}
-      <main className="flex-1 flex items-center justify-center px-4 pb-12">
-        <div className="w-full max-w-md rounded-2xl border border-sapphire-700/80 bg-slate-50 dark:bg-sapphire-900 p-7 sm:p-8 shadow-2xl">
+      <main className="flex-1 flex flex-col items-center justify-center px-4 pb-12">
+        <RuffLogo className="h-9 w-auto mb-6" />
+        <div className="w-full max-w-md rounded-2xl border border-sapphire-700/75 bg-zinc-50 dark:bg-sapphire-900 p-7 sm:p-8">
           <div className="mb-6">
             <h1 className="text-2xl font-bold tracking-tight text-sapphire-50">
               Create a room
             </h1>
-            <p className="mt-1 text-sm text-sapphire-200">
-              Start a room and invite anyone with a link — no login required.
-            </p>
           </div>
 
           <form onSubmit={handleCreate} className="space-y-4">
@@ -131,7 +125,7 @@ export function MeetHomeView({
                   value={roomName}
                   onChange={(e) => setRoomName(e.target.value)}
                   placeholder="e.g. Daily Sync"
-                  className="w-full rounded-xl border border-sapphire-700 bg-white dark:bg-sapphire-950 pl-10 pr-3.5 py-2.5 text-sm text-sapphire-50 placeholder-sapphire-300 shadow-xs focus:border-cobalt-400 focus:ring-2 focus:ring-cobalt-500/20 focus:outline-none transition-colors"
+                  className="w-full rounded-xl border border-transparent bg-zinc-200/75 dark:bg-sapphire-950 pl-10 pr-3.5 py-2.5 text-sm text-sapphire-50 placeholder-sapphire-300 focus:border-cobalt-400 focus:ring-2 focus:ring-cobalt-500/20 focus:outline-none transition-colors"
                 />
               </div>
             </div>
@@ -153,7 +147,7 @@ export function MeetHomeView({
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
                     placeholder="How others will see you"
-                    className="w-full rounded-xl border border-sapphire-700 bg-white dark:bg-sapphire-950 pl-10 pr-3.5 py-2.5 text-sm text-sapphire-50 placeholder-sapphire-300 shadow-xs focus:border-cobalt-400 focus:ring-2 focus:ring-cobalt-500/20 focus:outline-none transition-colors"
+                    className="w-full rounded-xl border border-transparent bg-zinc-200/75 dark:bg-sapphire-950 pl-10 pr-3.5 py-2.5 text-sm text-sapphire-50 placeholder-sapphire-300 focus:border-cobalt-400 focus:ring-2 focus:ring-cobalt-500/20 focus:outline-none transition-colors"
                   />
                 </div>
               </div>
@@ -231,13 +225,13 @@ export function MeetHomeView({
                 value={inviteInput}
                 onChange={(e) => setInviteInput(e.target.value)}
                 placeholder="Enter code or invite link"
-                className="w-full rounded-xl border border-sapphire-700 bg-white dark:bg-sapphire-950 pl-10 pr-3 py-2.5 text-sm text-sapphire-50 placeholder-sapphire-300 shadow-xs focus:border-cobalt-400 focus:ring-2 focus:ring-cobalt-500/20 focus:outline-none transition-colors"
+                className="w-full rounded-xl border border-transparent bg-zinc-200/75 dark:bg-sapphire-950 pl-10 pr-3 py-2.5 text-sm text-sapphire-50 placeholder-sapphire-300 focus:border-cobalt-400 focus:ring-2 focus:ring-cobalt-500/20 focus:outline-none transition-colors"
               />
             </div>
             <button
               type="submit"
               disabled={!inviteInput.trim()}
-              className="px-4 py-2.5 rounded-xl border border-sapphire-700/80 bg-slate-200 hover:bg-slate-300 dark:bg-sapphire-800 dark:hover:bg-sapphire-750 text-sm font-semibold text-sapphire-50 disabled:bg-slate-200/70 disabled:text-slate-500 dark:disabled:bg-sapphire-850 dark:disabled:text-sapphire-400 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="pl-4 pr-3.5 py-2.5 rounded-xl border border-sapphire-700/80 bg-slate-200 hover:bg-slate-300 dark:bg-sapphire-800 dark:hover:bg-sapphire-750 text-sm font-semibold text-sapphire-50 disabled:bg-slate-200/70 disabled:text-slate-500 dark:disabled:bg-sapphire-850 dark:disabled:text-sapphire-400 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               Join
               <ArrowRight size={15} weight="bold" />
