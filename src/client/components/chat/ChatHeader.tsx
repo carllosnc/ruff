@@ -63,7 +63,7 @@ export function ChatHeader({
             onClick={onOpenInvite}
             title="Invite to room"
             aria-label="Invite to room"
-            className="h-7 w-7 rounded-lg bg-cobalt-500/12 hover:bg-cobalt-500/22 text-cobalt-600 dark:text-cobalt-300 flex items-center justify-center cursor-pointer transition-colors shrink-0"
+            className="h-7 w-7 rounded-lg bg-cobalt-500/15 hover:bg-cobalt-500/25 text-sky-600 dark:text-cobalt-300 flex items-center justify-center cursor-pointer transition-colors shrink-0"
           >
             <UserPlus size={16} weight="bold" />
           </motion.button>
