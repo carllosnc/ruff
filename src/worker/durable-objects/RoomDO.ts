@@ -26,9 +26,21 @@ interface TokenBucketState {
 }
 
 const MAX_SOCKETS_PER_USER = 5;
-const MAX_WS_PAYLOAD_CHARS = 16_384;
+const MAX_WS_PAYLOAD_CHARS = 512_000;
+const MAX_IMAGE_DATA_URL_CHARS = 450_000;
+const IMAGE_DATA_URL_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
 const TYPING_COOLDOWN_MS = 2_000;
 const MAX_FORWARDED_FROM_LEN = 80;
+const EPHEMERAL_GRACE_MS = 30 * 60 * 1000; // 30 minutes after everyone leaves
+
+interface RoomMeta {
+  id: string;
+  name: string;
+  invite_code: string;
+  created_at: number;
+  owner_id: string;
+  require_approval?: boolean;
+}
 
 const RATE_LIMITS = {
   message: { capacity: 5, refillPerSec: 1 },
@@ -104,6 +116,12 @@ export class RoomDO extends DurableObject<Env> {
           emoji TEXT NOT NULL,
           PRIMARY KEY (message_id, user_id, emoji)
         );
+        CREATE TABLE IF NOT EXISTS join_requests (
+          guest_id TEXT PRIMARY KEY,
+          display_name TEXT NOT NULL,
+          status TEXT NOT NULL,
+          created_at INTEGER NOT NULL
+        );
       `);
 
       // Safe column migration for existing DO SQLite instances
@@ -128,6 +146,164 @@ export class RoomDO extends DurableObject<Env> {
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
+
+    // Initialize ephemeral room metadata
+    if (request.method === "POST" && url.pathname === "/init") {
+      const payload = (await request.json().catch(() => null)) as {
+        name?: string;
+        inviteCode?: string;
+        ownerId?: string;
+        requireApproval?: boolean;
+      } | null;
+
+      if (!payload?.name || !payload?.inviteCode) {
+        return new Response("Invalid room init payload", { status: 400 });
+      }
+
+      const meta: RoomMeta = {
+        id: payload.inviteCode,
+        name: payload.name,
+        invite_code: payload.inviteCode,
+        created_at: Date.now(),
+        owner_id: payload.ownerId ?? "",
+        require_approval: Boolean(payload.requireApproval),
+      };
+      await this.ctx.storage.put("room_meta", meta);
+      await this.ctx.storage.setAlarm(Date.now() + EPHEMERAL_GRACE_MS);
+
+      return new Response(JSON.stringify({ room: meta }), {
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
+    // Fetch ephemeral room metadata
+    if (request.method === "GET" && url.pathname === "/info") {
+      const meta = await this.ctx.storage.get<RoomMeta>("room_meta");
+      if (!meta) {
+        return new Response(JSON.stringify({ exists: false }), {
+          status: 404,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({ exists: true, room: meta }), {
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
+    // Guest knock (ask to join when require_approval is enabled)
+    if (request.method === "POST" && url.pathname === "/knock") {
+      const meta = await this.ctx.storage.get<RoomMeta>("room_meta");
+      if (!meta) {
+        return new Response(JSON.stringify({ error: "Room not found" }), {
+          status: 404,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+
+      const payload = (await request.json().catch(() => null)) as {
+        guestId?: string;
+        displayName?: string;
+      } | null;
+      const guestId = (payload?.guestId ?? "").trim();
+      const displayName = (payload?.displayName ?? "").trim().slice(0, 40);
+      if (!guestId || !displayName) {
+        return new Response(JSON.stringify({ error: "Invalid knock payload" }), {
+          status: 400,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+
+      if (!meta.require_approval || guestId === meta.owner_id) {
+        return new Response(JSON.stringify({ status: "approved", room: meta }), {
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+
+      const existing = this.sql
+        .exec<{ [key: string]: SqlStorageValue; status: string }>(
+          "SELECT status FROM join_requests WHERE guest_id = ?",
+          guestId
+        )
+        .toArray()[0];
+
+      if (existing?.status === "approved") {
+        return new Response(JSON.stringify({ status: "approved", room: meta }), {
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+
+      const now = Date.now();
+      this.sql.exec(
+        `INSERT INTO join_requests (guest_id, display_name, status, created_at)
+         VALUES (?, ?, 'pending', ?)
+         ON CONFLICT(guest_id) DO UPDATE SET
+           display_name = excluded.display_name,
+           status = 'pending',
+           created_at = excluded.created_at`,
+        guestId,
+        displayName,
+        now
+      );
+
+      for (const sock of this.ctx.getWebSockets()) {
+        const att = sock.deserializeAttachment() as SocketAttachment | null;
+        if (att && att.userId === meta.owner_id) {
+          this.sendToSocket(sock, {
+            type: "JOIN_REQUEST",
+            request: { id: guestId, displayName, createdAt: now },
+          });
+        }
+      }
+
+      return new Response(JSON.stringify({ status: "pending", room: meta }), {
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
+    // Check knock approval status
+    if (request.method === "GET" && url.pathname === "/knock-status") {
+      const meta = await this.ctx.storage.get<RoomMeta>("room_meta");
+      if (!meta) {
+        return new Response(JSON.stringify({ error: "Room not found" }), {
+          status: 404,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+
+      const guestId = (url.searchParams.get("guestId") ?? "").trim();
+      if (!guestId) {
+        return new Response(JSON.stringify({ error: "guestId required" }), {
+          status: 400,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+
+      if (!meta.require_approval || guestId === meta.owner_id) {
+        return new Response(JSON.stringify({ status: "approved", room: meta }), {
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+
+      const row = this.sql
+        .exec<{
+          [key: string]: SqlStorageValue;
+          status: string;
+          display_name: string;
+        }>(
+          "SELECT status, display_name FROM join_requests WHERE guest_id = ?",
+          guestId
+        )
+        .toArray()[0];
+
+      return new Response(
+        JSON.stringify({
+          status: row?.status ?? "none",
+          displayName: row?.display_name ?? null,
+          room: meta,
+        }),
+        { headers: { "Content-Type": "application/json" } }
+      );
+    }
 
     // Internal HTTP endpoint for forwarding messages into this room
     if (request.method === "POST" && url.pathname === "/forward") {
@@ -215,6 +391,7 @@ export class RoomDO extends DurableObject<Env> {
     const [client, server] = Object.values(pair);
 
     this.ctx.acceptWebSocket(server);
+    await this.ctx.storage.deleteAlarm();
     const attachment: SocketAttachment = {
       userId,
       username,
@@ -226,6 +403,26 @@ export class RoomDO extends DurableObject<Env> {
     server.serializeAttachment(attachment);
 
     // Send initial history (last 50 messages) + pinned messages + deduplicated online members
+    const meta = await this.ctx.storage.get<RoomMeta>("room_meta");
+    const pendingJoinRequests =
+      meta && meta.owner_id === userId
+        ? this.sql
+            .exec<{
+              [key: string]: SqlStorageValue;
+              guest_id: string;
+              display_name: string;
+              created_at: number;
+            }>(
+              "SELECT guest_id, display_name, created_at FROM join_requests WHERE status = 'pending' ORDER BY created_at ASC"
+            )
+            .toArray()
+            .map((r) => ({
+              id: r.guest_id,
+              displayName: r.display_name,
+              createdAt: r.created_at,
+            }))
+        : undefined;
+
     const initialHistory = this.getRecentMessages(50);
     const initPayload: WsServerEvent = {
       type: "INIT",
@@ -233,6 +430,7 @@ export class RoomDO extends DurableObject<Env> {
       hasMore: initialHistory.hasMore,
       pinnedMessages: this.getPinnedMessages(),
       onlineMembers: this.getOnlineMembers(),
+      ...(pendingJoinRequests ? { pendingJoinRequests } : {}),
     };
     server.send(JSON.stringify(initPayload));
 
@@ -282,13 +480,38 @@ export class RoomDO extends DurableObject<Env> {
         }
 
         const content = (event.content ?? "").trim();
-        if (!content || content.length > 4000) {
+        const rawImage =
+          typeof event.imageDataUrl === "string" ? event.imageDataUrl.trim() : "";
+
+        let imageEmbed: MessageEmbed | null = null;
+        if (rawImage) {
+          if (
+            rawImage.length > MAX_IMAGE_DATA_URL_CHARS ||
+            !IMAGE_DATA_URL_RE.test(rawImage)
+          ) {
+            this.sendToSocket(ws, {
+              type: "ERROR",
+              error: "Image is invalid or too large",
+            });
+            return;
+          }
+          imageEmbed = {
+            type: "image",
+            url: rawImage,
+            image: rawImage,
+          };
+        }
+
+        if ((!content && !imageEmbed) || content.length > 4000) {
           this.sendToSocket(ws, {
             type: "ERROR",
             error: "Message must be between 1 and 4000 characters",
           });
           return;
         }
+
+        const initialEmbeds: MessageEmbed[] = imageEmbed ? [imageEmbed] : [];
+        const embedsJson = initialEmbeds.length > 0 ? JSON.stringify(initialEmbeds) : null;
 
         const id = crypto.randomUUID();
         const now = Date.now();
@@ -321,8 +544,8 @@ export class RoomDO extends DurableObject<Env> {
         }
 
         this.sql.exec(
-          `INSERT INTO messages (id, user_id, user_name, user_avatar, content, parent_id, pinned_at, forwarded_from, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?)`,
+          `INSERT INTO messages (id, user_id, user_name, user_avatar, content, parent_id, pinned_at, forwarded_from, created_at, embeds_json)
+           VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)`,
           id,
           attachment.userId,
           attachment.displayName,
@@ -330,7 +553,8 @@ export class RoomDO extends DurableObject<Env> {
           content,
           parentId,
           forwardedFrom,
-          now
+          now,
+          embedsJson
         );
 
         const message: ChatMessage = {
@@ -346,11 +570,13 @@ export class RoomDO extends DurableObject<Env> {
           created_at: now,
           updated_at: null,
           reactions: [],
-          embeds: [],
+          embeds: initialEmbeds,
         };
 
         this.broadcast({ type: "NEW_MESSAGE", message });
-        this.scheduleUnfurl(id, content);
+        if (content && !imageEmbed) {
+          this.scheduleUnfurl(id, content);
+        }
         break;
       }
 
@@ -595,6 +821,64 @@ export class RoomDO extends DurableObject<Env> {
         break;
       }
 
+      case "UPDATE_DISPLAY_NAME": {
+        if (!this.consumeRateLimit(attachment.userId, "general")) return;
+        const nextName =
+          typeof event.displayName === "string" ? event.displayName.trim().slice(0, 40) : "";
+        if (!nextName) return;
+
+        for (const sock of this.ctx.getWebSockets()) {
+          const att = sock.deserializeAttachment() as SocketAttachment | null;
+          if (att && att.userId === attachment.userId) {
+            att.displayName = nextName;
+            sock.serializeAttachment(att);
+          }
+        }
+        attachment.displayName = nextName;
+
+        this.sql.exec(
+          `UPDATE messages SET user_name = ? WHERE user_id = ?`,
+          nextName,
+          attachment.userId
+        );
+
+        this.broadcast({
+          type: "USER_RENAMED",
+          userId: attachment.userId,
+          displayName: nextName,
+        });
+        break;
+      }
+
+      case "RESPOND_JOIN_REQUEST": {
+        const meta = await this.ctx.storage.get<RoomMeta>("room_meta");
+        if (!meta || attachment.userId !== meta.owner_id) {
+          return;
+        }
+        const requestId =
+          typeof event.requestId === "string" ? event.requestId.trim() : "";
+        if (!requestId) return;
+
+        const nextStatus = event.approved ? "approved" : "denied";
+        this.sql.exec(
+          `UPDATE join_requests SET status = ? WHERE guest_id = ?`,
+          nextStatus,
+          requestId
+        );
+
+        for (const sock of this.ctx.getWebSockets()) {
+          const att = sock.deserializeAttachment() as SocketAttachment | null;
+          if (att && att.userId === meta.owner_id) {
+            this.sendToSocket(sock, {
+              type: "JOIN_REQUEST_RESOLVED",
+              requestId,
+              approved: Boolean(event.approved),
+            });
+          }
+        }
+        break;
+      }
+
       case "TYPING": {
         const now = Date.now();
         const last = this.typingLastSentAt.get(attachment.userId) ?? 0;
@@ -634,6 +918,18 @@ export class RoomDO extends DurableObject<Env> {
       this.clearUserRateLimitState(attachment.userId);
       this.broadcast({ type: "USER_LEFT", userId: attachment.userId });
     }
+
+    // Schedule ephemeral room wipe if no active sockets remain
+    const remaining = this.ctx.getWebSockets().filter((s) => s !== ws);
+    if (remaining.length === 0) {
+      void this.ctx.storage.setAlarm(Date.now() + EPHEMERAL_GRACE_MS);
+    }
+  }
+
+  async alarm(): Promise<void> {
+    if (this.ctx.getWebSockets().length > 0) return;
+    this.sql.exec("DELETE FROM reactions; DELETE FROM messages;");
+    await this.ctx.storage.delete("room_meta");
   }
 
   private consumeRateLimit(userId: string, kind: RateLimitKind): boolean {
