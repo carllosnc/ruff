@@ -149,7 +149,7 @@ export function ImageCarouselModal({
               onClick={(e) => e.stopPropagation()}
               className="px-4 py-3 flex justify-center"
             >
-              <div className="flex items-center gap-2 max-w-full overflow-x-auto scrollbar-none px-2 py-1.5 rounded-2xl bg-black/50 border border-white/10">
+              <div className="flex items-center gap-2 max-w-full overflow-x-auto scrollbar-none p-1.5 rounded-[14px] bg-black/50 border border-white/10">
                 {images.map((item, idx) => {
                   const active = idx === activeIndex;
                   return (
