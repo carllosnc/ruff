@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   ChatMessage,
+  JoinRequest,
   OnlineMember,
   WsClientEvent,
   WsServerEvent,
@@ -31,6 +32,7 @@ export function useRoomSocket(
   const [pendingJumpId, setPendingJumpId] = useState<string | null>(null);
   const [pinnedMessages, setPinnedMessages] = useState<ChatMessage[]>([]);
   const [onlineMembers, setOnlineMembers] = useState<OnlineMember[]>([]);
+  const [pendingJoinRequests, setPendingJoinRequests] = useState<JoinRequest[]>([]);
   const [typingUsers, setTypingUsers] = useState<TypingUser[]>([]);
   const [status, setStatus] = useState<"connecting" | "connected" | "disconnected">("disconnected");
   const [searchState, setSearchState] = useState<RoomSearchState>({
@@ -104,6 +106,7 @@ export function useRoomSocket(
             setLoadingOlder(false);
             setPinnedMessages(event.pinnedMessages ?? []);
             setOnlineMembers(event.onlineMembers);
+            setPendingJoinRequests(event.pendingJoinRequests ?? []);
             break;
           case "OLDER_MESSAGES":
             setMessages((prev) => {
@@ -224,6 +227,32 @@ export function useRoomSocket(
               prev.filter((m) => m.userId !== event.userId)
             );
             break;
+          case "JOIN_REQUEST":
+            setPendingJoinRequests((prev) =>
+              prev.some((r) => r.id === event.request.id)
+                ? prev.map((r) => (r.id === event.request.id ? event.request : r))
+                : [...prev, event.request]
+            );
+            break;
+          case "JOIN_REQUEST_RESOLVED":
+            setPendingJoinRequests((prev) =>
+              prev.filter((r) => r.id !== event.requestId)
+            );
+            break;
+          case "USER_RENAMED":
+            setOnlineMembers((prev) =>
+              prev.map((m) =>
+                m.userId === event.userId ? { ...m, displayName: event.displayName } : m
+              )
+            );
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.user_id === event.userId
+                  ? { ...m, user_name: event.displayName }
+                  : m
+              )
+            );
+            break;
           case "USER_TYPING":
             if (event.userId === currentUserId) return;
             setTypingUsers((prev) => {
@@ -279,8 +308,19 @@ export function useRoomSocket(
   }, []);
 
   const sendMessage = useCallback(
-    (content: string, parentId?: string | null, forwardedFrom?: string | null) => {
-      sendEvent({ type: "SEND_MESSAGE", content, parentId, forwardedFrom });
+    (
+      content: string,
+      parentId?: string | null,
+      forwardedFrom?: string | null,
+      imageDataUrl?: string | null
+    ) => {
+      sendEvent({
+        type: "SEND_MESSAGE",
+        content,
+        parentId,
+        forwardedFrom,
+        imageDataUrl,
+      });
     },
     [sendEvent]
   );
@@ -324,6 +364,21 @@ export function useRoomSocket(
     lastTypingSentRef.current = now;
     sendEvent({ type: "TYPING" });
   }, [sendEvent]);
+
+  const updateDisplayName = useCallback(
+    (displayName: string) => {
+      sendEvent({ type: "UPDATE_DISPLAY_NAME", displayName });
+    },
+    [sendEvent]
+  );
+
+  const respondJoinRequest = useCallback(
+    (requestId: string, approved: boolean) => {
+      setPendingJoinRequests((prev) => prev.filter((r) => r.id !== requestId));
+      sendEvent({ type: "RESPOND_JOIN_REQUEST", requestId, approved });
+    },
+    [sendEvent]
+  );
 
   const loadOlderMessages = useCallback(
     (limit = 40) => {
@@ -381,6 +436,7 @@ export function useRoomSocket(
     pendingJumpId,
     pinnedMessages,
     onlineMembers,
+    pendingJoinRequests,
     typingUsers,
     status,
     searchState,
@@ -390,6 +446,8 @@ export function useRoomSocket(
     deleteMessages,
     pinMessage,
     sendTyping,
+    updateDisplayName,
+    respondJoinRequest,
     loadOlderMessages,
     loadUntilMessage,
     searchMessages,
