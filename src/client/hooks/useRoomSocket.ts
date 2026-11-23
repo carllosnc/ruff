@@ -23,7 +23,8 @@ export interface RoomSearchState {
 export function useRoomSocket(
   roomId: string | null,
   currentUserId: string,
-  onError?: (message: string) => void
+  onError?: (message: string, code?: "RATE_LIMIT") => void,
+  onKicked?: (reason?: string) => void
 ) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [initialized, setInitialized] = useState(false);
@@ -32,6 +33,7 @@ export function useRoomSocket(
   const [pendingJumpId, setPendingJumpId] = useState<string | null>(null);
   const [pinnedMessages, setPinnedMessages] = useState<ChatMessage[]>([]);
   const [onlineMembers, setOnlineMembers] = useState<OnlineMember[]>([]);
+  const [ownerId, setOwnerId] = useState<string>("");
   const [pendingJoinRequests, setPendingJoinRequests] = useState<JoinRequest[]>([]);
   const [typingUsers, setTypingUsers] = useState<TypingUser[]>([]);
   const [status, setStatus] = useState<"connecting" | "connected" | "disconnected">("disconnected");
@@ -47,13 +49,18 @@ export function useRoomSocket(
   const activeSearchReqRef = useRef<string>("");
   const messagesRef = useRef<ChatMessage[]>([]);
   messagesRef.current = messages;
+  const onlineMembersRef = useRef<OnlineMember[]>([]);
+  onlineMembersRef.current = onlineMembers;
   const onErrorRef = useRef(onError);
   onErrorRef.current = onError;
+  const onKickedRef = useRef(onKicked);
+  onKickedRef.current = onKicked;
 
   useEffect(() => {
     if (!roomId) return;
 
     let cancelled = false;
+    let kicked = false;
     let reconnectTimer: number | undefined;
     let pingTimer: number | undefined;
     let retryDelay = 1000;
@@ -65,6 +72,7 @@ export function useRoomSocket(
     setPendingJumpId(null);
     setPinnedMessages([]);
     setOnlineMembers([]);
+    setOwnerId("");
     setTypingUsers([]);
     setSearchState({ query: "", results: [], total: 0, loading: false });
     activeSearchReqRef.current = "";
@@ -106,6 +114,7 @@ export function useRoomSocket(
             setLoadingOlder(false);
             setPinnedMessages(event.pinnedMessages ?? []);
             setOnlineMembers(event.onlineMembers);
+            setOwnerId(event.ownerId ?? "");
             setPendingJoinRequests(event.pendingJoinRequests ?? []);
             break;
           case "OLDER_MESSAGES":
@@ -215,18 +224,109 @@ export function useRoomSocket(
             );
             setPinnedMessages(event.pinnedMessages ?? []);
             break;
-          case "USER_JOINED":
+          case "USER_JOINED": {
             setOnlineMembers((prev) =>
               prev.some((m) => m.userId === event.member.userId)
                 ? prev
                 : [...prev, event.member]
             );
+            const joinedName =
+              event.member.displayName || event.member.username || "Someone";
+            const now = Date.now();
+            const prefix = `system-join-${event.member.userId}-`;
+            setMessages((prev) => {
+              const lastMsg = prev[prev.length - 1];
+              const triggeredRecently = prev.some(
+                (m) =>
+                  m.kind === "system" &&
+                  m.id.startsWith(prefix) &&
+                  now - m.created_at < 60_000
+              );
+              if (
+                triggeredRecently ||
+                (lastMsg?.kind === "system" && lastMsg.id.startsWith(prefix))
+              ) {
+                return prev;
+              }
+              return [
+                ...prev,
+                {
+                  id: `${prefix}${now}-${Math.random().toString(36).slice(2, 7)}`,
+                  kind: "system",
+                  systemVariant: "join",
+                  user_id: "system",
+                  user_name: joinedName,
+                  user_avatar: null,
+                  content: `${joinedName} joined the room`,
+                  parent_id: null,
+                  pinned_at: null,
+                  forwarded_from: null,
+                  created_at: now,
+                  updated_at: null,
+                  reactions: [],
+                },
+              ];
+            });
             break;
-          case "USER_LEFT":
+          }
+          case "USER_LEFT": {
+            const leaving = onlineMembersRef.current.find(
+              (m) => m.userId === event.userId
+            );
             setOnlineMembers((prev) =>
               prev.filter((m) => m.userId !== event.userId)
             );
+            if (!leaving && !event.removed) break;
+            const leftName =
+              leaving?.displayName ||
+              leaving?.username ||
+              event.displayName ||
+              "Someone";
+            const now = Date.now();
+            const prefix = event.removed
+              ? `system-removed-${event.userId}-`
+              : `system-leave-${event.userId}-`;
+            setMessages((prev) => {
+              const lastMsg = prev[prev.length - 1];
+              const triggeredRecently =
+                !event.removed &&
+                prev.some(
+                  (m) =>
+                    m.kind === "system" &&
+                    m.id.startsWith(prefix) &&
+                    now - m.created_at < 60_000
+                );
+              if (
+                triggeredRecently ||
+                (!event.removed &&
+                  lastMsg?.kind === "system" &&
+                  lastMsg.id.startsWith(prefix))
+              ) {
+                return prev;
+              }
+              return [
+                ...prev,
+                {
+                  id: `${prefix}${now}-${Math.random().toString(36).slice(2, 7)}`,
+                  kind: "system",
+                  systemVariant: event.removed ? "removed" : "leave",
+                  user_id: "system",
+                  user_name: leftName,
+                  user_avatar: null,
+                  content: event.removed
+                    ? `${leftName} was removed from the room`
+                    : `${leftName} left the room`,
+                  parent_id: null,
+                  pinned_at: null,
+                  forwarded_from: null,
+                  created_at: now,
+                  updated_at: null,
+                  reactions: [],
+                },
+              ];
+            });
             break;
+          }
           case "JOIN_REQUEST":
             setPendingJoinRequests((prev) =>
               prev.some((r) => r.id === event.request.id)
@@ -267,15 +367,29 @@ export function useRoomSocket(
               ];
             });
             break;
+          case "KICKED":
+            kicked = true;
+            cancelled = true;
+            if (pingTimer) clearInterval(pingTimer);
+            if (reconnectTimer) clearTimeout(reconnectTimer);
+            setStatus("disconnected");
+            onKickedRef.current?.(event.reason);
+            break;
           case "ERROR":
-            onErrorRef.current?.(event.error);
+            onErrorRef.current?.(event.error, event.code);
             break;
         }
       };
 
-      ws.onclose = () => {
+      ws.onclose = (ev) => {
         if (pingTimer) clearInterval(pingTimer);
-        if (cancelled) return;
+        if (cancelled || kicked) return;
+        if (ev.code === 4003) {
+          kicked = true;
+          setStatus("disconnected");
+          onKickedRef.current?.(ev.reason || "You were removed from this room");
+          return;
+        }
         setStatus("disconnected");
         reconnectTimer = window.setTimeout(() => {
           retryDelay = Math.min(retryDelay * 2, 15_000);
@@ -380,6 +494,13 @@ export function useRoomSocket(
     [sendEvent]
   );
 
+  const removeMember = useCallback(
+    (userId: string) => {
+      sendEvent({ type: "REMOVE_MEMBER", userId });
+    },
+    [sendEvent]
+  );
+
   const loadOlderMessages = useCallback(
     (limit = 40) => {
       const oldest = messagesRef.current[0];
@@ -436,6 +557,7 @@ export function useRoomSocket(
     pendingJumpId,
     pinnedMessages,
     onlineMembers,
+    ownerId,
     pendingJoinRequests,
     typingUsers,
     status,
@@ -448,6 +570,7 @@ export function useRoomSocket(
     sendTyping,
     updateDisplayName,
     respondJoinRequest,
+    removeMember,
     loadOlderMessages,
     loadUntilMessage,
     searchMessages,
