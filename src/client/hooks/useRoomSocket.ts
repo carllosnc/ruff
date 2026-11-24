@@ -426,7 +426,9 @@ export function useRoomSocket(
       content: string,
       parentId?: string | null,
       forwardedFrom?: string | null,
-      imageDataUrl?: string | null
+      imageDataUrl?: string | null,
+      audioDataUrl?: string | null,
+      audioDuration?: number | null
     ) => {
       sendEvent({
         type: "SEND_MESSAGE",
@@ -434,6 +436,8 @@ export function useRoomSocket(
         parentId,
         forwardedFrom,
         imageDataUrl,
+        audioDataUrl,
+        audioDuration,
       });
     },
     [sendEvent]
