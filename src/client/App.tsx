@@ -134,7 +134,7 @@ export default function App() {
               setActiveRoom(null);
               setInviteCode(null);
               window.history.pushState(null, "", "/");
-              if (reason) showToast(reason);
+              if (typeof reason === "string" && reason) showToast(reason);
             }}
           />
         </main>
