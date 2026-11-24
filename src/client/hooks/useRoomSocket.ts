@@ -3,6 +3,7 @@ import type {
   ChatMessage,
   JoinRequest,
   OnlineMember,
+  RtcChannel,
   RtcSignalPayload,
   ScreenShareState,
   WsClientEvent,
@@ -59,7 +60,7 @@ export function useRoomSocket(
   const onKickedRef = useRef(onKicked);
   onKickedRef.current = onKicked;
   const rtcSignalListenersRef = useRef<
-    Set<(fromUserId: string, signal: RtcSignalPayload) => void>
+    Set<(fromUserId: string, signal: RtcSignalPayload, channel: RtcChannel) => void>
   >(new Set());
 
   useEffect(() => {
@@ -384,11 +385,13 @@ export function useRoomSocket(
               onErrorRef.current?.("Screen share was stopped by the host.");
             }
             break;
-          case "RTC_SIGNAL":
+          case "RTC_SIGNAL": {
+            const channel: RtcChannel = event.channel === "call" ? "call" : "screen";
             for (const listener of rtcSignalListenersRef.current) {
-              listener(event.fromUserId, event.signal);
+              listener(event.fromUserId, event.signal, channel);
             }
             break;
+          }
           case "KICKED":
             kicked = true;
             cancelled = true;
@@ -536,14 +539,14 @@ export function useRoomSocket(
   }, [sendEvent]);
 
   const sendRtcSignal = useCallback(
-    (targetUserId: string, signal: RtcSignalPayload) => {
-      sendEvent({ type: "RTC_SIGNAL", targetUserId, signal });
+    (targetUserId: string, signal: RtcSignalPayload, channel: RtcChannel = "screen") => {
+      sendEvent({ type: "RTC_SIGNAL", targetUserId, signal, channel });
     },
     [sendEvent]
   );
 
   const subscribeRtcSignal = useCallback(
-    (listener: (fromUserId: string, signal: RtcSignalPayload) => void) => {
+    (listener: (fromUserId: string, signal: RtcSignalPayload, channel: RtcChannel) => void) => {
       rtcSignalListenersRef.current.add(listener);
       return () => {
         rtcSignalListenersRef.current.delete(listener);

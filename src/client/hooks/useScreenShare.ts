@@ -1,15 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   OnlineMember,
+  RtcChannel,
   RtcIceCandidate,
   RtcSignalPayload,
   ScreenShareState,
 } from "../../shared/types";
-
-const ICE_SERVERS: RTCIceServer[] = [
-  { urls: "stun:stun.l.google.com:19302" },
-  { urls: "stun:stun1.l.google.com:19302" },
-];
+import { ICE_SERVERS } from "../lib/webrtc";
 
 interface UseScreenShareOptions {
   currentUserId: string;
@@ -18,9 +15,13 @@ interface UseScreenShareOptions {
   connected: boolean;
   startScreenShare: () => void;
   stopScreenShare: () => void;
-  sendRtcSignal: (targetUserId: string, signal: RtcSignalPayload) => void;
+  sendRtcSignal: (
+    targetUserId: string,
+    signal: RtcSignalPayload,
+    channel?: RtcChannel
+  ) => void;
   subscribeRtcSignal: (
-    listener: (fromUserId: string, signal: RtcSignalPayload) => void
+    listener: (fromUserId: string, signal: RtcSignalPayload, channel: RtcChannel) => void
   ) => () => void;
   onError?: (message: string) => void;
 }
@@ -114,15 +115,19 @@ export function useScreenShare({
 
       pc.onicecandidate = (ev) => {
         if (!ev.candidate) return;
-        sendRtcSignal(peerId, {
-          kind: "ice",
-          candidate: {
-            candidate: ev.candidate.candidate,
-            sdpMid: ev.candidate.sdpMid,
-            sdpMLineIndex: ev.candidate.sdpMLineIndex,
-            usernameFragment: ev.candidate.usernameFragment,
+        sendRtcSignal(
+          peerId,
+          {
+            kind: "ice",
+            candidate: {
+              candidate: ev.candidate.candidate,
+              sdpMid: ev.candidate.sdpMid,
+              sdpMLineIndex: ev.candidate.sdpMLineIndex,
+              usernameFragment: ev.candidate.usernameFragment,
+            },
           },
-        });
+          "screen"
+        );
       };
 
       if (!isPresenterSide) {
@@ -149,7 +154,7 @@ export function useScreenShare({
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
         if (offer.sdp) {
-          sendRtcSignal(viewerId, { kind: "offer", sdp: offer.sdp });
+          sendRtcSignal(viewerId, { kind: "offer", sdp: offer.sdp }, "screen");
         }
       } catch {
         closePeer(viewerId);
@@ -237,7 +242,8 @@ export function useScreenShare({
 
   // Handle incoming WebRTC signaling messages
   useEffect(() => {
-    return subscribeRtcSignal(async (fromUserId, signal) => {
+    return subscribeRtcSignal(async (fromUserId, signal, channel) => {
+      if (channel !== "screen") return;
       if (signal.kind === "offer") {
         const currentShare = screenShareRef.current;
         if (!currentShare || currentShare.presenterId !== fromUserId) {
@@ -250,7 +256,7 @@ export function useScreenShare({
           const answer = await pc.createAnswer();
           await pc.setLocalDescription(answer);
           if (answer.sdp) {
-            sendRtcSignal(fromUserId, { kind: "answer", sdp: answer.sdp });
+            sendRtcSignal(fromUserId, { kind: "answer", sdp: answer.sdp }, "screen");
           }
         } catch {
           closePeer(fromUserId);

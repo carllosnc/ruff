@@ -1052,6 +1052,7 @@ export class RoomDO extends DurableObject<Env> {
         if (!targetUserId || targetUserId === attachment.userId || !event.signal) {
           return;
         }
+        const channel = event.channel === "call" ? "call" : "screen";
         for (const sock of this.ctx.getWebSockets()) {
           const att = sock.deserializeAttachment() as SocketAttachment | null;
           if (att?.userId === targetUserId) {
@@ -1059,6 +1060,7 @@ export class RoomDO extends DurableObject<Env> {
               type: "RTC_SIGNAL",
               fromUserId: attachment.userId,
               signal: event.signal,
+              channel,
             });
           }
         }

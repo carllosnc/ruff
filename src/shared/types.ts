@@ -19,6 +19,8 @@ export interface GuestSession {
 export interface UserPreferences {
   soundEnabled: boolean;
   compactMode: boolean;
+  preferredAudioDeviceId?: string | null;
+  preferredVideoDeviceId?: string | null;
 }
 
 export interface PublicRoomInfo {
@@ -150,6 +152,8 @@ export interface RtcIceCandidate {
   usernameFragment?: string | null;
 }
 
+export type RtcChannel = "screen" | "call";
+
 export type RtcSignalPayload =
   | { kind: "offer"; sdp: string }
   | { kind: "answer"; sdp: string }
@@ -179,7 +183,7 @@ export type WsClientEvent =
   | { type: "REMOVE_MEMBER"; userId: string }
   | { type: "SCREEN_SHARE_START" }
   | { type: "SCREEN_SHARE_STOP" }
-  | { type: "RTC_SIGNAL"; targetUserId: string; signal: RtcSignalPayload }
+  | { type: "RTC_SIGNAL"; targetUserId: string; signal: RtcSignalPayload; channel?: RtcChannel }
   | { type: "TYPING" };
 
 // RoomDO -> Client WebSocket messages
@@ -227,5 +231,5 @@ export type WsServerEvent =
   | { type: "JOIN_REQUEST_RESOLVED"; requestId: string; approved: boolean }
   | { type: "SCREEN_SHARE_STARTED"; screenShare: ScreenShareState }
   | { type: "SCREEN_SHARE_STOPPED"; presenterId: string; stoppedByHost?: boolean }
-  | { type: "RTC_SIGNAL"; fromUserId: string; signal: RtcSignalPayload }
+  | { type: "RTC_SIGNAL"; fromUserId: string; signal: RtcSignalPayload; channel?: RtcChannel }
   | { type: "ERROR"; error: string; code?: "RATE_LIMIT" };
