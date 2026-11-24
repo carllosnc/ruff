@@ -6,6 +6,7 @@ import type {
   OnlineMember,
   ReactionGroup,
   ReplyPreview,
+  ScreenShareState,
   WsClientEvent,
   WsServerEvent,
 } from "../../shared/types";
@@ -458,6 +459,7 @@ export class RoomDO extends DurableObject<Env> {
         : undefined;
 
     const initialHistory = this.getRecentMessages(50);
+    const activeScreenShare = await this.ctx.storage.get<ScreenShareState>("screen_share");
     const initPayload: WsServerEvent = {
       type: "INIT",
       messages: initialHistory.messages,
@@ -466,6 +468,7 @@ export class RoomDO extends DurableObject<Env> {
       onlineMembers: this.getOnlineMembers(),
       ownerId: meta?.owner_id ?? "",
       ...(pendingJoinRequests ? { pendingJoinRequests } : {}),
+      screenShare: activeScreenShare ?? null,
     };
     server.send(JSON.stringify(initPayload));
 
@@ -989,12 +992,76 @@ export class RoomDO extends DurableObject<Env> {
         }
 
         this.clearUserRateLimitState(targetUserId);
+        const activeShare = await this.ctx.storage.get<ScreenShareState>("screen_share");
+        if (activeShare && activeShare.presenterId === targetUserId) {
+          await this.ctx.storage.delete("screen_share");
+          this.broadcast({
+            type: "SCREEN_SHARE_STOPPED",
+            presenterId: targetUserId,
+            stoppedByHost: true,
+          });
+        }
         this.broadcast({
           type: "USER_LEFT",
           userId: targetUserId,
           removed: true,
           ...(targetDisplayName ? { displayName: targetDisplayName } : {}),
         });
+        break;
+      }
+
+      case "SCREEN_SHARE_START": {
+        const existing = await this.ctx.storage.get<ScreenShareState>("screen_share");
+        if (existing && existing.presenterId !== attachment.userId) {
+          this.sendToSocket(ws, {
+            type: "ERROR",
+            error: `${existing.presenterName} is already sharing their screen.`,
+          });
+          return;
+        }
+        const screenShare: ScreenShareState = {
+          presenterId: attachment.userId,
+          presenterName: attachment.displayName,
+          startedAt: Date.now(),
+        };
+        await this.ctx.storage.put("screen_share", screenShare);
+        this.broadcast({ type: "SCREEN_SHARE_STARTED", screenShare });
+        break;
+      }
+
+      case "SCREEN_SHARE_STOP": {
+        const existing = await this.ctx.storage.get<ScreenShareState>("screen_share");
+        if (!existing) return;
+        const meta = await this.ctx.storage.get<RoomMeta>("room_meta");
+        const isHost = Boolean(meta && meta.owner_id === attachment.userId);
+        if (existing.presenterId !== attachment.userId && !isHost) {
+          return;
+        }
+        await this.ctx.storage.delete("screen_share");
+        this.broadcast({
+          type: "SCREEN_SHARE_STOPPED",
+          presenterId: existing.presenterId,
+          stoppedByHost: isHost && existing.presenterId !== attachment.userId,
+        });
+        break;
+      }
+
+      case "RTC_SIGNAL": {
+        const targetUserId =
+          typeof event.targetUserId === "string" ? event.targetUserId.trim() : "";
+        if (!targetUserId || targetUserId === attachment.userId || !event.signal) {
+          return;
+        }
+        for (const sock of this.ctx.getWebSockets()) {
+          const att = sock.deserializeAttachment() as SocketAttachment | null;
+          if (att?.userId === targetUserId) {
+            this.sendToSocket(sock, {
+              type: "RTC_SIGNAL",
+              fromUserId: attachment.userId,
+              signal: event.signal,
+            });
+          }
+        }
         break;
       }
 
@@ -1018,14 +1085,14 @@ export class RoomDO extends DurableObject<Env> {
   }
 
   async webSocketClose(ws: WebSocket, code: number, reason: string): Promise<void> {
-    this.handleDisconnect(ws, code, reason);
+    await this.handleDisconnect(ws, code, reason);
   }
 
   async webSocketError(ws: WebSocket): Promise<void> {
-    this.handleDisconnect(ws, 1011, "WebSocket error");
+    await this.handleDisconnect(ws, 1011, "WebSocket error");
   }
 
-  private handleDisconnect(ws: WebSocket, code: number, reason: string): void {
+  private async handleDisconnect(ws: WebSocket, code: number, reason: string): Promise<void> {
     const attachment = ws.deserializeAttachment() as SocketAttachment | null;
     try {
       ws.close(code, reason);
@@ -1035,6 +1102,14 @@ export class RoomDO extends DurableObject<Env> {
 
     if (attachment && !this.hasActiveSocketForUser(attachment.userId, ws)) {
       this.clearUserRateLimitState(attachment.userId);
+      const activeShare = await this.ctx.storage.get<ScreenShareState>("screen_share");
+      if (activeShare && activeShare.presenterId === attachment.userId) {
+        await this.ctx.storage.delete("screen_share");
+        this.broadcast({
+          type: "SCREEN_SHARE_STOPPED",
+          presenterId: attachment.userId,
+        });
+      }
       this.broadcast({ type: "USER_LEFT", userId: attachment.userId });
     }
 
@@ -1049,6 +1124,7 @@ export class RoomDO extends DurableObject<Env> {
     if (this.ctx.getWebSockets().length > 0) return;
     this.sql.exec("DELETE FROM reactions; DELETE FROM messages; DELETE FROM join_requests; DELETE FROM kicked_users;");
     await this.ctx.storage.delete("room_meta");
+    await this.ctx.storage.delete("screen_share");
   }
 
   private isUserKicked(userId: string): boolean {
