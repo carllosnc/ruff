@@ -496,11 +496,23 @@ export function RoomChatView({
   }, []);
 
   const handleSend = useCallback(
-    (content: string, imageDataUrl?: string | null) => {
+    (
+      content: string,
+      imageDataUrl?: string | null,
+      audioDataUrl?: string | null,
+      audioDuration?: number | null
+    ) => {
       if (preferences?.soundEnabled !== false) {
         playMessageChime();
       }
-      sendMessage(content, replyingTo?.id ?? null, null, imageDataUrl);
+      sendMessage(
+        content,
+        replyingTo?.id ?? null,
+        null,
+        imageDataUrl,
+        audioDataUrl,
+        audioDuration
+      );
       setReplyingTo(null);
     },
     [sendMessage, replyingTo, preferences?.soundEnabled]
@@ -622,7 +634,7 @@ export function RoomChatView({
             <div
               ref={scrollContainerRef}
               onScroll={handleFeedScroll}
-              className={`flex-1 overflow-y-auto overflow-x-hidden px-3 sm:px-5 pb-30 sm:[scrollbar-gutter:stable_both-edges] ${
+              className={`flex-1 overflow-y-auto overflow-x-hidden px-3 sm:px-5 pb-38 sm:[scrollbar-gutter:stable_both-edges] ${
                 pinnedMessages.length > 0 ? "pt-32" : "pt-18"
               }`}
             >
