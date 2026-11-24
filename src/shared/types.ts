@@ -104,6 +104,7 @@ export interface MessageEmbed {
   image?: string | null;
   favicon?: string | null;
   themeColor?: string | null;
+  duration?: number | null;
 }
 
 export interface ReplyPreview {
@@ -144,6 +145,8 @@ export type WsClientEvent =
       parentId?: string | null;
       forwardedFrom?: string | null;
       imageDataUrl?: string | null;
+      audioDataUrl?: string | null;
+      audioDuration?: number | null;
     }
   | { type: "ADD_REACTION"; messageId: string; emoji: string }
   | { type: "REMOVE_REACTION"; messageId: string; emoji: string }
