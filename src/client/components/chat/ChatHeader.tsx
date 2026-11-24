@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { GearSix, SignOut, UserPlus, UsersThree } from "@phosphor-icons/react";
+import { GearSix, Screencast, SignOut, UserPlus, UsersThree } from "@phosphor-icons/react";
 import { Avatar } from "../ui/Avatar";
 import { RuffLogo } from "../ui/RuffLogo";
 
@@ -11,6 +11,10 @@ interface ChatHeaderProps {
   status: "connecting" | "connected" | "disconnected";
   onlineCount: number;
   showMembers: boolean;
+  canShareScreen?: boolean;
+  isPresentingScreen?: boolean;
+  otherPresenterName?: string | null;
+  onToggleScreenShare?: () => void;
   onOpenInvite: () => void;
   onToggleMembers: () => void;
   onOpenSettings?: () => void;
@@ -25,6 +29,10 @@ export function ChatHeader({
   status,
   onlineCount,
   showMembers,
+  canShareScreen = false,
+  isPresentingScreen = false,
+  otherPresenterName = null,
+  onToggleScreenShare,
   onOpenInvite,
   onToggleMembers,
   onOpenSettings,
@@ -72,6 +80,29 @@ export function ChatHeader({
 
       {/* Right: Actions */}
       <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 justify-self-end">
+        {canShareScreen && onToggleScreenShare && (
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.94 }}
+            onClick={onToggleScreenShare}
+            disabled={status !== "connected" || (Boolean(otherPresenterName) && !isPresentingScreen)}
+            title={
+              isPresentingScreen
+                ? "Stop sharing screen"
+                : otherPresenterName
+                ? `${otherPresenterName} is sharing`
+                : "Share screen"
+            }
+            aria-label={isPresentingScreen ? "Stop sharing screen" : "Share screen"}
+            className={`h-8 w-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-default ${
+              isPresentingScreen
+                ? "bg-rose-500/15 text-rose-500 dark:text-rose-400 hover:bg-rose-500/25"
+                : "text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100"
+            }`}
+          >
+            <Screencast size={18} weight={isPresentingScreen ? "fill" : "bold"} />
+          </motion.button>
+        )}
 
         <motion.button
           type="button"
