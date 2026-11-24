@@ -14,35 +14,35 @@ Este documento organiza o estado atual e as próximas entregas planejadas para o
 
 ---
 
-## Milestone 1 — Mensagens de Áudio (Voice Notes)
+## Milestone 1 — Mensagens de Áudio (Voice Notes) ✅
 
-Permitir gravar e enviar recados de voz diretamente no fluxo do chat.
+Gravação e envio de recados de voz efêmeros diretamente no fluxo do chat.
 
-- [ ] **Gravação no Composer (`ChatComposer.tsx`):** Botão de microfone com captura via `MediaRecorder`, indicador de duração ao vivo, opção de cancelar ou revisar antes de enviar.
-- [ ] **Player inline (`MessageItem.tsx`):** Renderizar mensagens de áudio com play/pause, barra de progresso/waveform simples, duração total e velocidade de reprodução (`1x`, `1.5x`, `2x`).
-- [ ] **Transporte e Storage (`RoomDO` / R2):** Definir limite de duração/tamanho, estender `ChatMessage` (`src/shared/types.ts`) para anexos de áudio e avaliar envio inline vs. bucket R2 (`ruff-assets`) para arquivos maiores.
+- [x] **Gravação no Composer (`ChatComposer.tsx` + `audioRecord.ts`):** Botão de microfone com captura via `MediaRecorder`, indicador de duração ao vivo, opção de descartar ou pré-visualizar antes de enviar.
+- [x] **Player inline (`EmbedCard.tsx`):** Renderização de `VoiceNotePlayer` com waveform real decodificada via Web Audio API, animação de preenchimento em 60fps, botão 3D Play/Pause, duração e velocidade (`1x`, `1.5x`, `2x`).
+- [x] **Transporte efêmero (`RoomDO.ts` / `types.ts`):** Envio via WebSocket dentro do payload de `SEND_MESSAGE` (`data:audio/...` até 450 KB / 90s) persistido apenas na tabela efêmera `messages.embeds_json` do `RoomDO` e apagado automaticamente quando a sala fecha.
 
 ---
 
-## Milestone 2 — Chamadas de Áudio em Tempo Real (WebRTC)
+## Milestone 2 — Compartilhamento de Tela Avulso (Screen Share)
 
-Adicionar chamadas de voz dentro da sala aproveitando o WebSocket já existente no `RoomDO` para sinalização.
+Permitir que participantes compartilhem uma tela, janela ou aba **sem precisar iniciar uma chamada de áudio**.
 
-- [ ] **Sinalização no `RoomDO.ts` e `types.ts`:** Adicionar eventos WebSocket para entrar/sair da chamada (`CALL_JOIN`, `CALL_LEAVE`), estado de microfone (`CALL_MUTE`) e repasse de sinalização WebRTC (`RTC_OFFER`, `RTC_ANSWER`, `RTC_ICE_CANDIDATE`).
-- [ ] **Cliente WebRTC (`useVoiceCall`):** Gerenciar `getUserMedia({ audio: true })`, conexões `RTCPeerConnection` (topologia P2P Mesh para salas pequenas) e reprodução dos streams remotos.
+- [ ] **Captura de tela (`getDisplayMedia`):** Captura de vídeo da tela/janela/aba (e áudio da aba/sistema quando disponível), totalmente independente do microfone, com tratamento de encerramento nativo pelo navegador (`track.onended`).
+- [ ] **Sinalização WebRTC (`RoomDO.ts` / `types.ts`):** Eventos `SCREEN_SHARE_START`, `SCREEN_SHARE_STOP` e repasse ponto-a-ponto (`RTC_OFFER`, `RTC_ANSWER`, `RTC_ICE_CANDIDATE`) para que outros membros assistam em modo somente leitura (espectador).
+- [ ] **Controles e Palco na Sala (`ChatHeader.tsx` / `RoomChatView.tsx`):** Botão de compartilhar/parar tela no header e palco recolhível/em tela cheia acima ou ao lado do chat.
+- [ ] **Permissões do Host:** Permitir ao host encerrar o compartilhamento ativo na sala quando necessário.
+
+---
+
+## Milestone 3 — Chamadas de Áudio em Tempo Real (WebRTC)
+
+Adicionar chamadas de voz dentro da sala aproveitando a mesma infraestrutura de sinalização WebRTC no `RoomDO`.
+
+- [ ] **Sinalização no `RoomDO.ts` e `types.ts`:** Adicionar eventos WebSocket para entrar/sair da chamada (`CALL_JOIN`, `CALL_LEAVE`) e estado de microfone (`CALL_MUTE`).
+- [ ] **Cliente WebRTC (`useVoiceCall`):** Gerenciar `getUserMedia({ audio: true })`, conexões `RTCPeerConnection` (topologia P2P Mesh para salas pequenas) e reprodução dos streams remotos, com suporte a coexistir com o compartilhamento de tela.
 - [ ] **Controles na UI (`ChatHeader.tsx` / `RoomChatView.tsx` / `MembersPanel.tsx`):** Botão para entrar/sair da chamada, toggle de mudo, lista de participantes na call e indicador visual de quem está falando.
 - [ ] **NAT Traversal e Escala:** Configurar servidores STUN públicos, suporte opcional a TURN (ex.: Cloudflare Calls / TURN) para redes restritas e avaliar SFU caso haja demanda para salas maiores.
-
----
-
-## Milestone 3 — Compartilhamento de Tela (Screen Share)
-
-Permitir que participantes compartilhem uma tela, janela ou aba durante uma chamada na sala.
-
-- [ ] **Captura de tela (`getDisplayMedia`):** Integrar o stream de vídeo (e áudio da aba/sistema quando suportado pelo navegador) à sessão WebRTC existente, com tratamento de encerramento nativo pelo navegador.
-- [ ] **Sinalização e Estado (`RoomDO` / `types.ts`):** Notificar a sala quando um participante inicia ou encerra o compartilhamento de tela.
-- [ ] **Visualização na Sala (`RoomChatView.tsx`):** Exibir palco/painel recolhível ou destacado para a tela compartilhada com opção de tela cheia, mantendo o chat acessível ao lado ou abaixo.
-- [ ] **Permissões do Host:** Permitir ao host encerrar o compartilhamento de outro participante ou restringir quem pode compartilhar quando necessário.
 
 ---
 
