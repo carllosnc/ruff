@@ -16,12 +16,13 @@ import {
 } from "@phosphor-icons/react";
 import type { ChatMessage, FriendUser, Room, User, UserPreferences } from "../../shared/types";
 import { useRoomSocket } from "../hooks/useRoomSocket";
+import { useScreenShare } from "../hooks/useScreenShare";
 import { useToast } from "../hooks/useToast";
 import { api } from "../lib/api";
 import { copyToClipboard } from "../lib/clipboard";
 import { formatDateSeparator, getDateKey } from "../lib/dates";
 import { setUnreadFavicon } from "../lib/favicon";
-import { gentleSpring, popSpring, snappySpring } from "../lib/motion";
+import { fastEase, gentleSpring, popSpring, snappySpring } from "../lib/motion";
 import { playMessageChime } from "../lib/preferences";
 import { InviteMembersModal } from "./Modals";
 import { MessageContextMenu } from "./MessageContextMenu";
@@ -37,6 +38,7 @@ import { SelectionActionBar } from "./chat/SelectionActionBar";
 import { ChatComposer } from "./chat/ChatComposer";
 import { MembersPanel, type RoomMemberItem } from "./chat/MembersPanel";
 import { ImageCarouselModal, type ChatImageItem } from "./chat/ImageCarouselModal";
+import { ScreenShareStage } from "./chat/ScreenShareStage";
 
 interface Props {
   room: Room;
@@ -127,6 +129,7 @@ export function RoomChatView({
     ownerId,
     pendingJoinRequests,
     typingUsers,
+    screenShare,
     status,
     sendMessage,
     editMessage,
@@ -137,10 +140,33 @@ export function RoomChatView({
     updateDisplayName,
     respondJoinRequest,
     removeMember,
+    startScreenShare,
+    stopScreenShare,
+    sendRtcSignal,
+    subscribeRtcSignal,
     loadOlderMessages,
     loadUntilMessage,
     clearPendingJump,
   } = useRoomSocket(room.id, currentUser.id, handleSocketError, handleSocketKicked);
+
+  const {
+    canShareScreen,
+    isPresenting,
+    activeStream: screenShareStream,
+    startSharing,
+    stopSharing,
+    forceStopSharing,
+  } = useScreenShare({
+    currentUserId: currentUser.id,
+    onlineMembers,
+    screenShare,
+    connected: status === "connected",
+    startScreenShare,
+    stopScreenShare,
+    sendRtcSignal,
+    subscribeRtcSignal,
+    onError: showToast,
+  });
 
   const [showMembers, setShowMembers] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
@@ -600,10 +626,24 @@ export function RoomChatView({
           status={status}
           onlineCount={onlineMembers.length}
           showMembers={showMembers}
+          canShareScreen={canShareScreen}
+          isPresentingScreen={isPresenting}
+          otherPresenterName={
+            screenShare && screenShare.presenterId !== currentUser.id
+              ? screenShare.presenterName
+              : null
+          }
+          onToggleScreenShare={() => {
+            if (isPresenting) {
+              stopSharing();
+            } else {
+              void startSharing();
+            }
+          }}
           onOpenInvite={() => setShowInviteModal(true)}
           onToggleMembers={() => setShowMembers((v) => !v)}
           onOpenSettings={onOpenSettings}
-          onLeaveGuestRoom={onLeaveGuestRoom}
+          onLeaveGuestRoom={onLeaveGuestRoom ? () => onLeaveGuestRoom() : undefined}
         />
 
         <PinnedMessageBanner
@@ -629,8 +669,109 @@ export function RoomChatView({
 
       <div className="relative flex-1 flex min-h-0">
         <div className="relative flex-1 flex flex-col min-w-0">
+          <AnimatePresence>
+            {screenShare && (
+              <ScreenShareStage
+                key={screenShare.presenterId}
+                screenShare={screenShare}
+                stream={screenShareStream}
+                isPresenting={isPresenting}
+                isHost={currentUser.id === effectiveOwnerId}
+                hasPinnedBanner={pinnedMessages.length > 0}
+                onStop={() => {
+                  if (isPresenting) {
+                    stopSharing();
+                  } else {
+                    forceStopSharing();
+                  }
+                }}
+              />
+            )}
+          </AnimatePresence>
+
           {/* Scrollable Message Feed */}
           <div className="relative flex-1 min-h-0 flex flex-col">
+            <AnimatePresence>
+              {!initialized && (
+                <motion.div
+                  key={`skeleton-${room.id}`}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6, transition: fastEase }}
+                  transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                  className={`pointer-events-none absolute inset-0 z-10 overflow-hidden px-3 sm:px-5 pb-38 sm:[scrollbar-gutter:stable_both-edges] ${
+                    pinnedMessages.length > 0 ? "pt-32" : "pt-18"
+                  }`}
+                >
+                  <div className="flex flex-col w-full max-w-[38rem] mx-auto py-2">
+                    {[
+                      { own: false, first: true, last: false, width: "w-56", hasSecondLine: false },
+                      { own: false, first: false, last: true, width: "w-44", hasSecondLine: false },
+                      { own: true, first: true, last: false, width: "w-64", hasSecondLine: true },
+                      { own: true, first: false, last: true, width: "w-40", hasSecondLine: false },
+                      { own: false, first: true, last: true, width: "w-60", hasSecondLine: true },
+                    ].map((item, i) => {
+                      const corners =
+                        item.first && item.last
+                          ? "rounded-2xl"
+                          : item.own
+                          ? item.first
+                            ? "rounded-2xl rounded-br-md"
+                            : "rounded-2xl rounded-tr-md"
+                          : item.first
+                          ? "rounded-2xl rounded-bl-md"
+                          : "rounded-2xl rounded-tl-md";
+
+                      return (
+                        <motion.div
+                          key={i}
+                          initial={{ opacity: 0, y: 8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ ...gentleSpring, delay: i * 0.04 }}
+                          className={`flex w-full ${
+                            i === 0 ? "" : item.first ? "mt-3" : "mt-0.5"
+                          }`}
+                        >
+                          <div
+                            className={`flex w-full items-start gap-2 animate-pulse ${
+                              item.own ? "flex-row-reverse justify-start" : "flex-row justify-start"
+                            }`}
+                          >
+                            <div className="w-8 shrink-0 flex items-start justify-center pt-0.5">
+                              {item.first && (
+                                <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-sapphire-800/85" />
+                              )}
+                            </div>
+                            <div
+                              className={`${corners} px-3.5 py-2.5 max-w-[75%] ${
+                                item.own
+                                  ? "bg-gradient-to-r from-[#bfdbfe]/65 via-[#99f6e4]/65 to-[#a7f3d0]/65 dark:from-[#183d7a]/70 dark:via-[#145075]/70 dark:to-[#106665]/70"
+                                  : "bg-zinc-200/85 dark:bg-zinc-800/90"
+                              }`}
+                            >
+                              {item.first && (
+                                <div
+                                  className={`h-2.5 w-20 rounded-full bg-slate-400/30 dark:bg-white/15 mb-1.5 ${
+                                    item.own ? "ml-auto" : ""
+                                  }`}
+                                />
+                              )}
+                              <div className={`space-y-1.5 ${item.width} max-w-full`}>
+                                <div className="h-2.5 w-full rounded-full bg-slate-400/25 dark:bg-white/12" />
+                                {item.hasSecondLine && (
+                                  <div className="h-2.5 w-2/3 rounded-full bg-slate-400/20 dark:bg-white/10" />
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </motion.div>
+                      );
+                    })}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
             <div
               ref={scrollContainerRef}
               onScroll={handleFeedScroll}
@@ -638,71 +779,12 @@ export function RoomChatView({
                 pinnedMessages.length > 0 ? "pt-32" : "pt-18"
               }`}
             >
-              {!initialized ? (
-                <div className="flex flex-col w-full max-w-[38rem] mx-auto py-2">
-                  {[
-                    { own: false, first: true, last: false, width: "w-56", hasSecondLine: false },
-                    { own: false, first: false, last: true, width: "w-44", hasSecondLine: false },
-                    { own: true, first: true, last: false, width: "w-64", hasSecondLine: true },
-                    { own: true, first: false, last: true, width: "w-40", hasSecondLine: false },
-                    { own: false, first: true, last: true, width: "w-60", hasSecondLine: true },
-                  ].map((item, i) => {
-                    const corners =
-                      item.first && item.last
-                        ? "rounded-2xl"
-                        : item.own
-                        ? item.first
-                          ? "rounded-2xl rounded-br-md"
-                          : "rounded-2xl rounded-tr-md"
-                        : item.first
-                        ? "rounded-2xl rounded-bl-md"
-                        : "rounded-2xl rounded-tl-md";
-
-                    return (
-                      <motion.div
-                        key={i}
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ ...gentleSpring, delay: i * 0.04 }}
-                        className={`flex w-full items-start gap-2 animate-pulse ${
-                          item.own ? "flex-row-reverse justify-start" : "flex-row justify-start"
-                        } ${i === 0 ? "" : item.first ? "mt-3" : "mt-0.5"}`}
-                      >
-                        <div className="w-8 shrink-0 flex items-start justify-center pt-0.5">
-                          {item.first && (
-                            <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-sapphire-800/85" />
-                          )}
-                        </div>
-                        <div
-                          className={`${corners} px-3.5 py-2.5 max-w-[75%] ${
-                            item.own
-                              ? "bg-gradient-to-r from-[#bfdbfe]/65 via-[#99f6e4]/65 to-[#a7f3d0]/65 dark:from-[#183d7a]/70 dark:via-[#145075]/70 dark:to-[#106665]/70"
-                              : "bg-zinc-200/85 dark:bg-zinc-800/90"
-                          }`}
-                        >
-                          {item.first && (
-                            <div
-                              className={`h-2.5 w-20 rounded-full bg-slate-400/30 dark:bg-white/15 mb-1.5 ${
-                                item.own ? "ml-auto" : ""
-                              }`}
-                            />
-                          )}
-                          <div className={`space-y-1.5 ${item.width} max-w-full`}>
-                            <div className="h-2.5 w-full rounded-full bg-slate-400/25 dark:bg-white/12" />
-                            {item.hasSecondLine && (
-                              <div className="h-2.5 w-2/3 rounded-full bg-slate-400/20 dark:bg-white/10" />
-                            )}
-                          </div>
-                        </div>
-                      </motion.div>
-                    );
-                  })}
-                </div>
-              ) : messages.length === 0 ? (
+              {!initialized ? null : messages.length === 0 ? (
                 <motion.div
+                  key={`empty-${room.id}`}
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={gentleSpring}
+                  transition={{ ...gentleSpring, delay: 0.04 }}
                   className="h-full flex flex-col items-center justify-center text-center text-sapphire-400"
                 >
                   {isDm ? (
@@ -720,7 +802,7 @@ export function RoomChatView({
                   key={room.id}
                   initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={gentleSpring}
+                  transition={{ ...gentleSpring, delay: 0.04 }}
                   className="flex flex-col w-full max-w-[38rem] mx-auto"
                 >
                   {/* History Pagination Header */}
