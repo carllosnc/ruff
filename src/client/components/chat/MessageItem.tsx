@@ -279,9 +279,11 @@ export const MessageItem = memo(function MessageItem({
               }`}
             >
               <span
-                className={`text-[0.9375rem] font-semibold tracking-[-0.01em] leading-none ${getAuthorColorClass(
-                  message.user_id
-                )}`}
+                className={`text-[0.9375rem] font-semibold tracking-[-0.01em] leading-none ${
+                  isOwn
+                    ? "text-teal-900 dark:text-teal-200"
+                    : getAuthorColorClass(message.user_id)
+                }`}
               >
                 {message.user_name}
               </span>
