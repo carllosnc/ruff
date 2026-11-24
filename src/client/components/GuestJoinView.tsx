@@ -239,7 +239,7 @@ export function GuestJoinView({
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
                       placeholder="Enter your name (optional)"
-                      className="w-full rounded-xl border border-transparent bg-zinc-200/75 dark:bg-sapphire-950 pl-10 pr-3.5 py-3 text-sm text-sapphire-50 placeholder-sapphire-300 focus:border-cobalt-400 focus:ring-2 focus:ring-cobalt-500/20 focus:outline-none transition-colors"
+                      className="w-full rounded-xl border border-zinc-300/80 dark:border-sapphire-700/75 bg-zinc-200/75 dark:bg-sapphire-950 pl-10 pr-3.5 py-3 text-sm text-sapphire-50 placeholder-sapphire-300 focus:border-cobalt-400 focus:ring-2 focus:ring-cobalt-500/20 focus:outline-none transition-colors"
                     />
                   </div>
                 </div>
