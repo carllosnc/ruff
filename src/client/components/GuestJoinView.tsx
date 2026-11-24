@@ -3,6 +3,7 @@ import { motion } from "motion/react";
 import { ArrowLeft, UserCircle } from "@phosphor-icons/react";
 import type { GuestSession, PublicRoomInfo, Room } from "../../shared/types";
 import { api } from "../lib/api";
+import { generateFakeName } from "../lib/fakeName";
 import { NotFoundView } from "./NotFoundView";
 import { RuffLogo } from "./ui/RuffLogo";
 
@@ -83,12 +84,11 @@ export function GuestJoinView({
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    const trimmed = displayName.trim();
-    if (!trimmed) return;
+    const resolvedName = displayName.trim() || generateFakeName();
     setJoinError(null);
     setJoining(true);
     try {
-      const res = await api.joinRoomAsGuest(inviteCode, trimmed);
+      const res = await api.joinRoomAsGuest(inviteCode, resolvedName);
       if (res.status === "joined") {
         onJoined(res.room, res.guest);
       } else {
@@ -234,12 +234,11 @@ export function GuestJoinView({
                     />
                     <input
                       type="text"
-                      required
                       autoFocus
                       maxLength={40}
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
-                      placeholder="Enter your display name"
+                      placeholder="Enter your name (optional)"
                       className="w-full rounded-xl border border-transparent bg-zinc-200/75 dark:bg-sapphire-950 pl-10 pr-3.5 py-3 text-sm text-sapphire-50 placeholder-sapphire-300 focus:border-cobalt-400 focus:ring-2 focus:ring-cobalt-500/20 focus:outline-none transition-colors"
                     />
                   </div>
@@ -253,7 +252,7 @@ export function GuestJoinView({
 
                 <button
                   type="submit"
-                  disabled={joining || !displayName.trim()}
+                  disabled={joining}
                   className="w-full rounded-xl bg-cobalt-500 px-4 py-3 text-sm font-semibold text-white hover:bg-cobalt-400 disabled:bg-slate-300 disabled:text-slate-600 dark:disabled:bg-sapphire-800 dark:disabled:text-sapphire-300 disabled:cursor-not-allowed transition cursor-pointer"
                 >
                   {joining
@@ -272,10 +271,10 @@ export function GuestJoinView({
       <button
         type="button"
         onClick={onBackToLogin}
-        className="mt-5 pl-3 pr-3.5 py-1.5 rounded-lg border border-transparent bg-slate-100 hover:bg-slate-200 dark:bg-sapphire-900 dark:hover:bg-sapphire-800 shadow-xs text-xs font-medium text-sapphire-200 hover:text-sapphire-50 flex items-center gap-1.5 cursor-pointer transition-colors"
+        className="mt-5 inline-flex items-center gap-1.5 text-xs font-medium text-cobalt-600 hover:text-cobalt-500 dark:text-cobalt-400 dark:hover:text-cobalt-300 hover:underline underline-offset-4 cursor-pointer transition-colors"
       >
         <ArrowLeft size={14} />
-        Home
+        Back to home
       </button>
     </div>
   );
