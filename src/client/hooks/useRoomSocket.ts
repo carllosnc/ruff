@@ -3,6 +3,8 @@ import type {
   ChatMessage,
   JoinRequest,
   OnlineMember,
+  RtcSignalPayload,
+  ScreenShareState,
   WsClientEvent,
   WsServerEvent,
 } from "../../shared/types";
@@ -36,6 +38,7 @@ export function useRoomSocket(
   const [ownerId, setOwnerId] = useState<string>("");
   const [pendingJoinRequests, setPendingJoinRequests] = useState<JoinRequest[]>([]);
   const [typingUsers, setTypingUsers] = useState<TypingUser[]>([]);
+  const [screenShare, setScreenShare] = useState<ScreenShareState | null>(null);
   const [status, setStatus] = useState<"connecting" | "connected" | "disconnected">("disconnected");
   const [searchState, setSearchState] = useState<RoomSearchState>({
     query: "",
@@ -55,6 +58,9 @@ export function useRoomSocket(
   onErrorRef.current = onError;
   const onKickedRef = useRef(onKicked);
   onKickedRef.current = onKicked;
+  const rtcSignalListenersRef = useRef<
+    Set<(fromUserId: string, signal: RtcSignalPayload) => void>
+  >(new Set());
 
   useEffect(() => {
     if (!roomId) return;
@@ -74,6 +80,7 @@ export function useRoomSocket(
     setOnlineMembers([]);
     setOwnerId("");
     setTypingUsers([]);
+    setScreenShare(null);
     setSearchState({ query: "", results: [], total: 0, loading: false });
     activeSearchReqRef.current = "";
 
@@ -116,6 +123,7 @@ export function useRoomSocket(
             setOnlineMembers(event.onlineMembers);
             setOwnerId(event.ownerId ?? "");
             setPendingJoinRequests(event.pendingJoinRequests ?? []);
+            setScreenShare(event.screenShare ?? null);
             break;
           case "OLDER_MESSAGES":
             setMessages((prev) => {
@@ -367,6 +375,20 @@ export function useRoomSocket(
               ];
             });
             break;
+          case "SCREEN_SHARE_STARTED":
+            setScreenShare(event.screenShare);
+            break;
+          case "SCREEN_SHARE_STOPPED":
+            setScreenShare(null);
+            if (event.stoppedByHost && event.presenterId === currentUserId) {
+              onErrorRef.current?.("Screen share was stopped by the host.");
+            }
+            break;
+          case "RTC_SIGNAL":
+            for (const listener of rtcSignalListenersRef.current) {
+              listener(event.fromUserId, event.signal);
+            }
+            break;
           case "KICKED":
             kicked = true;
             cancelled = true;
@@ -505,6 +527,31 @@ export function useRoomSocket(
     [sendEvent]
   );
 
+  const startScreenShare = useCallback(() => {
+    sendEvent({ type: "SCREEN_SHARE_START" });
+  }, [sendEvent]);
+
+  const stopScreenShare = useCallback(() => {
+    sendEvent({ type: "SCREEN_SHARE_STOP" });
+  }, [sendEvent]);
+
+  const sendRtcSignal = useCallback(
+    (targetUserId: string, signal: RtcSignalPayload) => {
+      sendEvent({ type: "RTC_SIGNAL", targetUserId, signal });
+    },
+    [sendEvent]
+  );
+
+  const subscribeRtcSignal = useCallback(
+    (listener: (fromUserId: string, signal: RtcSignalPayload) => void) => {
+      rtcSignalListenersRef.current.add(listener);
+      return () => {
+        rtcSignalListenersRef.current.delete(listener);
+      };
+    },
+    []
+  );
+
   const loadOlderMessages = useCallback(
     (limit = 40) => {
       const oldest = messagesRef.current[0];
@@ -564,6 +611,7 @@ export function useRoomSocket(
     ownerId,
     pendingJoinRequests,
     typingUsers,
+    screenShare,
     status,
     searchState,
     sendMessage,
@@ -575,6 +623,10 @@ export function useRoomSocket(
     updateDisplayName,
     respondJoinRequest,
     removeMember,
+    startScreenShare,
+    stopScreenShare,
+    sendRtcSignal,
+    subscribeRtcSignal,
     loadOlderMessages,
     loadUntilMessage,
     searchMessages,
