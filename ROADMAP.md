@@ -1,79 +1,57 @@
-# Roadmap — Ruff v1
+# Roadmap — Ruff
 
-Este documento organiza as entregas planejadas para fechar a **v1** do Ruff com foco na experiência de chat em tempo real, confiabilidade e polimento de UX, aproveitando a arquitetura atual (React 19 + Cloudflare Workers + D1 + Durable Objects + R2).
+Este documento organiza o estado atual e as próximas entregas planejadas para o **Ruff** — salas efêmeras e instantâneas sem necessidade de login — construídas com **React 19 + Cloudflare Workers + Hono + Durable Objects (`RoomDO` + SQLite)**.
 
 ---
 
 ## Estado Atual (Base já construída)
 
-- **Tempo real (`RoomDO` + SQLite):** WebSocket por sala com `INIT`, `NEW_MESSAGE`, `EDIT_MESSAGE`, `MESSAGES_DELETED` (em lote), `MESSAGE_PINNED`, `REACTION_UPDATED`, `USER_TYPING`, `USER_JOINED`/`USER_LEFT`, paginação (`LOAD_OLDER` / `LOAD_UNTIL_MESSAGE`), busca (`SEARCH_MESSAGES`) e forward.
-- **Composer e Mensagens:** Formatação rica com preview inline (`bold`, `italic`, `underline`, `strike`, `highlight`, `code`, `codeblock`), replies (`parent_id`), edição, pin, forward, seleção múltipla, menu de contexto e exportação de mensagem como imagem.
-- **Mídia e Links:** Unfurling de URLs no worker (`unfurl.ts`) com `EmbedCard` para múltiplos provedores.
-- **Navegação e Social:** Autenticação, onboarding, amizades (`FriendsView`), DMs, salas privadas e sidebar colapsável (`Ctrl+\`).
+- **Salas efêmeras sem login (`MeetHomeView`, `GuestJoinView`, `NotFoundView`):** Criação e entrada instantânea por código ou link de convite, com modo de aprovação pelo host (`PendingJoinRequests` / `JoinRequestToasts`), remoção de membros (`REMOVE_MEMBER` / `KICKED`) e destruição automática da sala quando vazia.
+- **Tempo real (`RoomDO` + SQLite):** WebSocket por sala com `INIT`, `NEW_MESSAGE`, `MESSAGE_EDITED`, `MESSAGES_DELETED` (em lote), `MESSAGE_PINNED`, `REACTION_UPDATED`, `USER_TYPING`, `USER_JOINED`/`USER_LEFT`, `USER_RENAMED`, paginação (`LOAD_OLDER` / `LOAD_UNTIL_MESSAGE`), mensagens de sistema (`SystemMessage`) e rate limiting por conexão.
+- **Composer e Mensagens (`ChatComposer`, `MessageItem`):** Editor `contenteditable` com preview inline de formatação (`bold`, `italic`, `underline`, `strike`, `highlight`, `code`, `codeblock`), histórico de desfazer/refazer, emoji picker (`EmojiPickerPopover`), replies (`parent_id`), edição, pin, seleção múltipla e menu de contexto.
+- **Imagens e Links:** Paste (`Ctrl+V`) de imagens com compressão (`imagePaste`), carrossel/lightbox (`ImageCarouselModal`) e unfurling assíncrono de URLs (`unfurl.ts` + `EmbedCard`).
+- **Preferências e Feedback:** Temas claro/escuro (paleta Zinc + Sky), configurações flutuantes (`FloatingSettings`), alteração de nome ao vivo, chime sonoro de mensagens (`preferences.ts`) e badge dinâmico de não-lidas no favicon (`favicon.ts`).
 
 ---
 
-## Milestone 1 — Core Chat v1 (Essenciais)
+## Milestone 1 — Mensagens de Áudio (Voice Notes)
 
-Funcionalidades esperadas no uso diário de qualquer chat moderno.
+Permitir gravar e enviar recados de voz diretamente no fluxo do chat.
 
-### 1.1 Anexos e Upload de Mídia (R2)
-- [ ] Habilitar binding `BUCKET` (`ruff-assets`) no `wrangler.jsonc` e tipar em `src/worker/env.ts`.
-- [ ] Criar rotas de upload/serviço de mídia com validação de tipo, tamanho máximo e controle de acesso por sala.
-- [ ] Suportar **paste (`Ctrl+V`)** de imagens, **drag-and-drop** e seletor de arquivo no `ChatComposer.tsx`.
-- [ ] Exibir preview de anexos pendentes no composer e **lightbox** para visualização de imagens no feed.
-- [ ] Estender `ChatMessage` (`src/shared/types.ts`) e tabela `messages` no `RoomDO` para persistir metadados de anexos.
-
-### 1.2 Estado de Leitura e Não-Lidas
-- [ ] Persistir marcador de leitura (`last_read_at` / `last_read_message_id`) por usuário e sala (D1 ou `RoomDO`).
-- [ ] Exibir badge/contador de mensagens não lidas na `Sidebar.tsx` (com destaque para DMs e menções).
-- [ ] Renderizar divisor visual de **"Novas mensagens"** dentro do `RoomChatView.tsx` ao abrir uma sala com pendências.
-- [ ] Sincronizar estado de leitura ao chegar ao fim do scroll (`isNearBottomRef`).
-
-### 1.3 Menções (`@username`)
-- [ ] Adicionar popover de autocomplete ao digitar `@` no `ChatComposer.tsx`, usando membros da sala.
-- [ ] Renderizar menções com destaque visual no `formatText.tsx` (diferenciando menção ao usuário atual).
-- [ ] Flaggear menções na entrega de mensagens para priorizar notificações.
-
-### 1.4 Notificações (In-App e Browser)
-- [ ] Atualizar título da aba com contador de não-lidas (`(N) Ruff`) quando a janela estiver em segundo plano.
-- [ ] Integrar Notification API do navegador (opt-in nas preferências) para DMs e `@menções`.
-- [ ] Adicionar feedback sonoro sutil (com opção de silenciar).
+- [ ] **Gravação no Composer (`ChatComposer.tsx`):** Botão de microfone com captura via `MediaRecorder`, indicador de duração ao vivo, opção de cancelar ou revisar antes de enviar.
+- [ ] **Player inline (`MessageItem.tsx`):** Renderizar mensagens de áudio com play/pause, barra de progresso/waveform simples, duração total e velocidade de reprodução (`1x`, `1.5x`, `2x`).
+- [ ] **Transporte e Storage (`RoomDO` / R2):** Definir limite de duração/tamanho, estender `ChatMessage` (`src/shared/types.ts`) para anexos de áudio e avaliar envio inline vs. bucket R2 (`ruff-assets`) para arquivos maiores.
 
 ---
 
-## Milestone 2 — Polimento de UX no Chat (Quick Wins)
+## Milestone 2 — Chamadas de Áudio em Tempo Real (WebRTC)
 
-Melhorias de fluidez e ergonomia na interação diária.
+Adicionar chamadas de voz dentro da sala aproveitando o WebSocket já existente no `RoomDO` para sinalização.
 
-- [ ] **Rascunhos por sala:** Persistir o texto digitado no `ChatComposer.tsx` por `roomId` (`localStorage`/memória) em vez de limpar ao trocar de sala.
-- [ ] **Envio Otimista + Retry:** Mostrar mensagem imediatamente com estado `sending` / `failed` e botão de reenvio caso o WebSocket oscile.
-- [ ] **Reação rápida & Emoji Picker:**
-  - [ ] Barra rápida de reações no hover da mensagem (`MessageItem.tsx`).
-  - [ ] Seletor de emojis e autocomplete por `:shortcode:` no `ChatComposer.tsx`.
-- [ ] **Atalhos de teclado:**
-  - [ ] `Seta para cima` no composer vazio para editar a própria última mensagem.
-  - [ ] `Esc` para cancelar reply, edição ou modo de seleção (`selectMode`).
-  - [ ] `Ctrl/Cmd + K` (Quick Switcher) para navegar rapidamente entre salas e DMs.
+- [ ] **Sinalização no `RoomDO.ts` e `types.ts`:** Adicionar eventos WebSocket para entrar/sair da chamada (`CALL_JOIN`, `CALL_LEAVE`), estado de microfone (`CALL_MUTE`) e repasse de sinalização WebRTC (`RTC_OFFER`, `RTC_ANSWER`, `RTC_ICE_CANDIDATE`).
+- [ ] **Cliente WebRTC (`useVoiceCall`):** Gerenciar `getUserMedia({ audio: true })`, conexões `RTCPeerConnection` (topologia P2P Mesh para salas pequenas) e reprodução dos streams remotos.
+- [ ] **Controles na UI (`ChatHeader.tsx` / `RoomChatView.tsx` / `MembersPanel.tsx`):** Botão para entrar/sair da chamada, toggle de mudo, lista de participantes na call e indicador visual de quem está falando.
+- [ ] **NAT Traversal e Escala:** Configurar servidores STUN públicos, suporte opcional a TURN (ex.: Cloudflare Calls / TURN) para redes restritas e avaliar SFU caso haja demanda para salas maiores.
 
 ---
 
-## Milestone 3 — Hardening, Performance e Escala
+## Milestone 3 — Compartilhamento de Tela (Screen Share)
 
-Garantir estabilidade e responsividade com salas longas e uso contínuo.
+Permitir que participantes compartilhem uma tela, janela ou aba durante uma chamada na sala.
 
-- [ ] **Virtualização do feed:** Adotar windowing/virtualização na lista de mensagens do `RoomChatView.tsx` para manter 60fps em históricos grandes com `EmbedCard`s.
-- [ ] **Rate Limiting no `RoomDO`:** Limitar rajadas de `SEND_MESSAGE` e `TYPING` por conexão WebSocket e reforçar validação de payloads.
-- [ ] **Presença Global:** Expor status online/ausente cross-room para alimentar `Sidebar.tsx` e `FriendsView.tsx` além do escopo individual de cada `RoomDO`.
-- [ ] **Observabilidade básica:** Logs estruturados de erros de WebSocket/DO e métricas simples de reconexão no cliente (`useRoomSocket.ts`).
+- [ ] **Captura de tela (`getDisplayMedia`):** Integrar o stream de vídeo (e áudio da aba/sistema quando suportado pelo navegador) à sessão WebRTC existente, com tratamento de encerramento nativo pelo navegador.
+- [ ] **Sinalização e Estado (`RoomDO` / `types.ts`):** Notificar a sala quando um participante inicia ou encerra o compartilhamento de tela.
+- [ ] **Visualização na Sala (`RoomChatView.tsx`):** Exibir palco/painel recolhível ou destacado para a tela compartilhada com opção de tela cheia, mantendo o chat acessível ao lado ou abaixo.
+- [ ] **Permissões do Host:** Permitir ao host encerrar o compartilhamento de outro participante ou restringir quem pode compartilhar quando necessário.
 
 ---
 
-## Fora do Escopo da v1 (Backlog v1.1 / v2)
+## Milestone 4 — Polimento, UX e Hardening
 
-Itens já previstos na arquitetura ou desejáveis no futuro, mas que não devem travar o lançamento da v1:
+Melhorias contínuas de ergonomia, confiabilidade e desempenho em sessões longas.
 
-- **Workspaces e `company_channel`:** Estrutura já preparada no `schema.sql` (`workspace_id`, `rooms.type`).
-- **Threads em painel lateral:** Coberto na v1 pelo fluxo de replies (`parent_id` + `ReplyPreview`).
-- **Mensagens de voz e chamadas (WebRTC):** Requer pipeline dedicado de áudio/mídia e sinalização.
-- **Bots / Webhooks de sala:** Integrações externas por canal.
+- [ ] **Menções (`@nome`):** Autocomplete no `ChatComposer.tsx` usando os membros online na sala e destaque visual em `formatText.tsx`.
+- [ ] **Notificações do navegador:** Suporte opt-in via Notification API quando a aba estiver em segundo plano.
+- [ ] **Envio Otimista + Retry:** Exibir estado `sending` / `failed` com opção de reenvio caso o WebSocket oscile.
+- [ ] **Virtualização do feed:** Windowing na lista de mensagens do `RoomChatView.tsx` para manter fluidez em históricos extensos com imagens e `EmbedCard`s.
+- [ ] **Observabilidade:** Logs estruturados de erros de WebSocket/WebRTC no cliente e no `RoomDO`.
