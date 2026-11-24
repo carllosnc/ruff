@@ -16,18 +16,30 @@ import {
   Code,
   CodeBlock,
   Highlighter,
+  Microphone,
   PaperPlaneRight,
+  Pause,
   PencilSimple,
+  Play,
   Smiley,
+  Stop,
   TextAa,
   TextB,
   TextItalic,
   TextStrikethrough,
   TextUnderline,
+  Trash,
   WarningCircle,
   X,
 } from "@phosphor-icons/react";
 import type { ChatMessage } from "../../../shared/types";
+import {
+  blobToDataUrl,
+  formatAudioDuration,
+  MAX_AUDIO_DATA_URL_CHARS,
+  MAX_AUDIO_RECORDING_SECONDS,
+  pickAudioMimeType,
+} from "../../lib/audioRecord";
 import {
   getComposerSelection,
   readComposerText,
@@ -54,7 +66,12 @@ interface ChatComposerProps {
   replyingTo: ChatMessage | null;
   editingMessage: ChatMessage | null;
   textareaRef: RefObject<HTMLDivElement | null>;
-  onSend: (content: string, imageDataUrl?: string | null) => void;
+  onSend: (
+    content: string,
+    imageDataUrl?: string | null,
+    audioDataUrl?: string | null,
+    audioDuration?: number | null
+  ) => void;
   onSaveEdit: (messageId: string, content: string) => void;
   onTyping: () => void;
   onCancelReply: () => void;
@@ -106,6 +123,13 @@ export function ChatComposer({
 }: ChatComposerProps) {
   const [draft, setDraft] = useState("");
   const [pendingImage, setPendingImage] = useState<string | null>(null);
+  const [pendingAudio, setPendingAudio] = useState<{
+    dataUrl: string;
+    durationSec: number;
+  } | null>(null);
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordingSec, setRecordingSec] = useState(0);
+  const [isPreviewPlaying, setIsPreviewPlaying] = useState(false);
   const [pasteError, setPasteError] = useState<string | null>(null);
   const [showToolbar, setShowToolbar] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
@@ -119,7 +143,20 @@ export function ChatComposer({
   draftRef.current = draft;
   const pendingImageRef = useRef(pendingImage);
   pendingImageRef.current = pendingImage;
-  const lastSentRef = useRef<{ content: string; image: string | null } | null>(null);
+  const pendingAudioRef = useRef(pendingAudio);
+  pendingAudioRef.current = pendingAudio;
+  const lastSentRef = useRef<{
+    content: string;
+    image: string | null;
+    audio: { dataUrl: string; durationSec: number } | null;
+  } | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const recordingTimerRef = useRef<number | null>(null);
+  const recordingStartRef = useRef<number>(0);
+  const discardRecordingRef = useRef(false);
+  const previewAudioRef = useRef<HTMLAudioElement | null>(null);
   const pendingSelectionRef = useRef<TextSelection | null>(null);
   const historyRef = useRef<HistoryEntry[]>([{ text: "", start: 0, end: 0 }]);
   const historyIndexRef = useRef(0);
@@ -275,19 +312,183 @@ export function ChatComposer({
     const last = lastSentRef.current;
     if (!last) return;
     lastSentRef.current = null;
-    if (draftRef.current.trim() || pendingImageRef.current) return;
+    if (draftRef.current.trim() || pendingImageRef.current || pendingAudioRef.current) return;
     pendingSelectionRef.current = {
       start: last.content.length,
       end: last.content.length,
     };
     setDraft(last.content);
     setPendingImage(last.image);
+    setPendingAudio(last.audio);
     resetHistory(last.content);
   }, [rateLimitSeq, resetHistory]);
 
+  const cleanupRecordingResources = useCallback(() => {
+    if (recordingTimerRef.current !== null) {
+      window.clearInterval(recordingTimerRef.current);
+      recordingTimerRef.current = null;
+    }
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((track) => track.stop());
+      mediaStreamRef.current = null;
+    }
+  }, []);
+
+  const stopRecording = useCallback((discard = false) => {
+    discardRecordingRef.current = discard;
+    const recorder = mediaRecorderRef.current;
+    if (recorder && recorder.state !== "inactive") {
+      try {
+        recorder.stop();
+      } catch {
+        cleanupRecordingResources();
+        setIsRecording(false);
+      }
+    } else {
+      cleanupRecordingResources();
+      setIsRecording(false);
+    }
+  }, [cleanupRecordingResources]);
+
+  const discardPendingAudio = useCallback(() => {
+    if (previewAudioRef.current) {
+      previewAudioRef.current.pause();
+      previewAudioRef.current.currentTime = 0;
+    }
+    setIsPreviewPlaying(false);
+    setPendingAudio(null);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      discardRecordingRef.current = true;
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+        try {
+          mediaRecorderRef.current.stop();
+        } catch {
+          // Ignore stop errors on unmount
+        }
+      }
+      cleanupRecordingResources();
+      if (previewAudioRef.current) {
+        previewAudioRef.current.pause();
+      }
+    };
+  }, [cleanupRecordingResources]);
+
+  useEffect(() => {
+    stopRecording(true);
+    discardPendingAudio();
+  }, [roomId, stopRecording, discardPendingAudio]);
+
+  const startRecording = useCallback(async () => {
+    if (isRecording || editingMessage) return;
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder === "undefined"
+    ) {
+      setPasteError("Voice recording is not supported in this browser.");
+      return;
+    }
+
+    setPasteError(null);
+    discardPendingAudio();
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+      const mimeType = pickAudioMimeType();
+      const options: MediaRecorderOptions = mimeType
+        ? { mimeType, audioBitsPerSecond: 24_000 }
+        : { audioBitsPerSecond: 24_000 };
+
+      let recorder: MediaRecorder;
+      try {
+        recorder = new MediaRecorder(stream, options);
+      } catch {
+        recorder = new MediaRecorder(stream);
+      }
+
+      mediaRecorderRef.current = recorder;
+      audioChunksRef.current = [];
+      discardRecordingRef.current = false;
+      recordingStartRef.current = Date.now();
+      setRecordingSec(0);
+      setIsRecording(true);
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          audioChunksRef.current.push(ev.data);
+        }
+      };
+
+      recorder.onstop = async () => {
+        const elapsedSec = Math.max(
+          1,
+          Math.round((Date.now() - recordingStartRef.current) / 1000)
+        );
+        const chunks = audioChunksRef.current;
+        audioChunksRef.current = [];
+        const recorderMime = recorder.mimeType || mimeType || "audio/webm";
+        cleanupRecordingResources();
+        mediaRecorderRef.current = null;
+        setIsRecording(false);
+        setRecordingSec(0);
+
+        if (discardRecordingRef.current || chunks.length === 0) {
+          return;
+        }
+
+        try {
+          const blob = new Blob(chunks, { type: recorderMime });
+          const dataUrl = await blobToDataUrl(blob);
+          if (dataUrl.length > MAX_AUDIO_DATA_URL_CHARS) {
+            setPasteError("Voice note is too large to send. Try a shorter recording.");
+            return;
+          }
+          setPendingAudio({ dataUrl, durationSec: elapsedSec });
+        } catch (err) {
+          setPasteError(
+            err instanceof Error ? err.message : "Could not process voice note"
+          );
+        }
+      };
+
+      recorder.start(250);
+      recordingTimerRef.current = window.setInterval(() => {
+        const secs = Math.floor((Date.now() - recordingStartRef.current) / 1000);
+        setRecordingSec(secs);
+        if (secs >= MAX_AUDIO_RECORDING_SECONDS) {
+          stopRecording(false);
+        }
+      }, 250);
+    } catch {
+      cleanupRecordingResources();
+      setIsRecording(false);
+      setPasteError("Microphone permission denied or unavailable.");
+    }
+  }, [
+    isRecording,
+    editingMessage,
+    discardPendingAudio,
+    cleanupRecordingResources,
+    stopRecording,
+  ]);
+
+  const togglePreviewPlay = useCallback(() => {
+    const audio = previewAudioRef.current;
+    if (!audio) return;
+    if (audio.paused) {
+      audio.play().catch(() => {});
+    } else {
+      audio.pause();
+    }
+  }, []);
+
   const submitDraft = () => {
     const content = draft.trim();
-    if (!connected) return;
+    if (!connected || isRecording) return;
 
     if (editingMessage) {
       if (!content) return;
@@ -300,11 +501,17 @@ export function ChatComposer({
       return;
     }
 
-    if (!content && !pendingImage) return;
-    lastSentRef.current = { content, image: pendingImage };
-    onSend(content, pendingImage);
+    if (!content && !pendingImage && !pendingAudio) return;
+    lastSentRef.current = { content, image: pendingImage, audio: pendingAudio };
+    onSend(
+      content,
+      pendingImage,
+      pendingAudio?.dataUrl ?? null,
+      pendingAudio?.durationSec ?? null
+    );
     clearComposer();
     setPendingImage(null);
+    discardPendingAudio();
     setPasteError(null);
   };
 
@@ -437,7 +644,10 @@ export function ChatComposer({
 
   const isEditing = Boolean(editingMessage);
   const canSubmit =
-    (isEditing ? Boolean(draft.trim()) : Boolean(draft.trim()) || Boolean(pendingImage)) &&
+    !isRecording &&
+    (isEditing
+      ? Boolean(draft.trim())
+      : Boolean(draft.trim()) || Boolean(pendingImage) || Boolean(pendingAudio)) &&
     connected;
   const showFloatingSelectionBar = hasSelection && !showToolbar;
 
@@ -567,16 +777,62 @@ export function ChatComposer({
           ) : null}
         </AnimatePresence>
 
-        {/* Clipboard Image Preview Banner */}
+        {/* Recording / Clipboard Image / Voice Note Preview Banner */}
         <AnimatePresence initial={false}>
-          {(pendingImage || pasteError) && !isEditing && (
+          {isRecording && !isEditing && (
+            <motion.div
+              key="recording-banner"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={fastEase}
+              className="overflow-hidden border-b border-sapphire-600/75 bg-sapphire-950/85"
+            >
+              <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="h-2.5 w-2.5 rounded-full bg-rose-500 animate-pulse shrink-0" />
+                  <span className="text-xs font-medium text-sapphire-100">
+                    Recording voice note
+                  </span>
+                  <span className="text-xs font-mono tabular-nums text-sapphire-300">
+                    {formatAudioDuration(recordingSec)} /{" "}
+                    {formatAudioDuration(MAX_AUDIO_RECORDING_SECONDS)}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.92 }}
+                    onClick={() => stopRecording(true)}
+                    title="Discard recording"
+                    aria-label="Discard recording"
+                    className="h-7 w-7 rounded-lg text-sapphire-400 hover:text-rose-400 hover:bg-rose-500/15 flex items-center justify-center transition cursor-pointer"
+                  >
+                    <Trash size={15} weight="bold" />
+                  </motion.button>
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.92 }}
+                    onClick={() => stopRecording(false)}
+                    title="Stop recording"
+                    aria-label="Stop recording"
+                    className="h-7 px-2.5 rounded-lg bg-rose-500 hover:bg-rose-400 text-xs font-semibold text-white flex items-center gap-1.5 transition cursor-pointer"
+                  >
+                    <Stop size={13} weight="fill" />
+                    Stop
+                  </motion.button>
+                </div>
+              </div>
+            </motion.div>
+          )}
+          {!isRecording && (pendingImage || pendingAudio || pasteError) && !isEditing && (
             <motion.div
               key="image-preview-banner"
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
               transition={fastEase}
-              className="overflow-hidden border-b border-sapphire-700/50 bg-sapphire-950/80"
+              className="overflow-hidden border-b border-sapphire-600/75 bg-sapphire-950/80"
             >
               <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
                 {pendingImage ? (
@@ -590,6 +846,39 @@ export function ChatComposer({
                       Image ready to send
                     </span>
                   </div>
+                ) : pendingAudio ? (
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <audio
+                      ref={previewAudioRef}
+                      src={pendingAudio.dataUrl}
+                      preload="metadata"
+                      onPlay={() => setIsPreviewPlaying(true)}
+                      onPause={() => setIsPreviewPlaying(false)}
+                      onEnded={() => setIsPreviewPlaying(false)}
+                      className="hidden"
+                    />
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.9 }}
+                      onClick={togglePreviewPlay}
+                      aria-label={isPreviewPlaying ? "Pause voice note" : "Play voice note"}
+                      className="h-8 w-8 rounded-full bg-cobalt-500 hover:bg-cobalt-400 text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                    >
+                      {isPreviewPlaying ? (
+                        <Pause size={14} weight="fill" />
+                      ) : (
+                        <Play size={14} weight="fill" className="translate-x-[0.5px]" />
+                      )}
+                    </motion.button>
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium text-sapphire-100 truncate">
+                        Voice note ready
+                      </p>
+                      <p className="text-[11px] font-mono tabular-nums text-sapphire-400">
+                        {formatAudioDuration(pendingAudio.durationSec)}
+                      </p>
+                    </div>
+                  </div>
                 ) : (
                   <span className="text-xs text-rose-400">{pasteError}</span>
                 )}
@@ -597,9 +886,10 @@ export function ChatComposer({
                   type="button"
                   onClick={() => {
                     setPendingImage(null);
+                    discardPendingAudio();
                     setPasteError(null);
                   }}
-                  aria-label="Remove image"
+                  aria-label="Remove attachment"
                   className="p-1 rounded-md text-sapphire-400 hover:text-sapphire-100 hover:bg-sapphire-800 transition cursor-pointer shrink-0"
                 >
                   <X size={16} weight="bold" />
@@ -656,7 +946,7 @@ export function ChatComposer({
                 : "text-sapphire-400 hover:text-sapphire-100 hover:bg-sapphire-700/55"
             }`}
           >
-            <TextAa size={18} weight={showToolbar ? "bold" : "regular"} />
+            <TextAa size={19} weight="bold" />
           </motion.button>
 
           <div className="relative flex-1 min-w-0 py-1 px-0.5">
@@ -699,7 +989,25 @@ export function ChatComposer({
             />
           </div>
 
-          <div className="shrink-0">
+          <div className="shrink-0 flex items-center gap-1">
+            {!isEditing && (
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.92 }}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => (isRecording ? stopRecording(false) : startRecording())}
+                disabled={!connected}
+                title={isRecording ? "Stop recording" : "Record voice note"}
+                aria-label={isRecording ? "Stop recording" : "Record voice note"}
+                className={`h-8.5 w-8.5 rounded-xl transition-colors cursor-pointer flex items-center justify-center disabled:opacity-45 disabled:cursor-default ${
+                  isRecording
+                    ? "bg-rose-500/20 text-rose-400 ring-1 ring-inset ring-rose-500/40"
+                    : "text-sapphire-400 hover:text-sapphire-100 hover:bg-sapphire-700/55"
+                }`}
+              >
+                <Microphone size={19} weight={isRecording ? "fill" : "bold"} />
+              </motion.button>
+            )}
             <motion.button
               ref={emojiButtonRef}
               type="button"
@@ -715,7 +1023,7 @@ export function ChatComposer({
                   : "text-sapphire-400 hover:text-sapphire-100 hover:bg-sapphire-700/55"
               }`}
             >
-              <Smiley size={18} weight={showEmojiPicker ? "bold" : "regular"} />
+              <Smiley size={19} weight={showEmojiPicker ? "fill" : "bold"} />
             </motion.button>
           </div>
 
