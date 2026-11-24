@@ -24,6 +24,7 @@ import { formatDateSeparator, getDateKey } from "../lib/dates";
 import { setUnreadFavicon } from "../lib/favicon";
 import { fastEase, gentleSpring, popSpring, snappySpring } from "../lib/motion";
 import { playMessageChime } from "../lib/preferences";
+import type { ThemeMode } from "../lib/theme";
 import { InviteMembersModal } from "./Modals";
 import { MessageContextMenu } from "./MessageContextMenu";
 import { ToastPill } from "./ui/Toast";
@@ -47,6 +48,8 @@ interface Props {
   friends: FriendUser[];
   isGuest?: boolean;
   preferences?: UserPreferences;
+  theme?: ThemeMode;
+  onToggleTheme?: () => void;
   onOpenSettings?: () => void;
   onLeaveGuestRoom?: (reason?: string) => void;
 }
@@ -60,6 +63,8 @@ export function RoomChatView({
   friends,
   isGuest = false,
   preferences,
+  theme,
+  onToggleTheme,
   onOpenSettings,
   onLeaveGuestRoom,
 }: Props) {
@@ -642,6 +647,8 @@ export function RoomChatView({
           }}
           onOpenInvite={() => setShowInviteModal(true)}
           onToggleMembers={() => setShowMembers((v) => !v)}
+          theme={theme}
+          onToggleTheme={onToggleTheme}
           onOpenSettings={onOpenSettings}
           onLeaveGuestRoom={onLeaveGuestRoom ? () => onLeaveGuestRoom() : undefined}
         />

@@ -4,20 +4,25 @@ import {
   GearSix,
   Hash,
   LinkSimple,
+  Moon,
   Plus,
   ShieldCheck,
+  Sun,
   UserCircle,
 } from "@phosphor-icons/react";
 import type { GuestSession, Room, User } from "../../shared/types";
 import { api } from "../lib/api";
 import { generateFakeName } from "../lib/fakeName";
 import { extractInviteCode } from "../lib/invite";
+import type { ThemeMode } from "../lib/theme";
 import { Avatar } from "./ui/Avatar";
 import { RuffLogo } from "./ui/RuffLogo";
 
 interface MeetHomeViewProps {
   user: User | null;
   guestSession: GuestSession | null;
+  theme?: ThemeMode;
+  onToggleTheme?: () => void;
   onOpenSettings: () => void;
   onRoomCreated: (room: Room, guest?: GuestSession) => void;
   onJoinWithCode: (inviteCode: string) => void;
@@ -26,6 +31,8 @@ interface MeetHomeViewProps {
 export function MeetHomeView({
   user,
   guestSession,
+  theme = "dark",
+  onToggleTheme,
   onOpenSettings,
   onRoomCreated,
   onJoinWithCode,
@@ -75,7 +82,18 @@ export function MeetHomeView({
   return (
     <div className="min-h-screen flex flex-col bg-sapphire-925 text-sapphire-100">
       {/* Minimal Top Bar */}
-      <header className="h-16 px-5 sm:px-8 flex items-center justify-end">
+      <header className="h-16 px-5 sm:px-8 flex items-center justify-end gap-2">
+        {onToggleTheme && (
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            className="h-8.5 w-8.5 rounded-xl border border-sapphire-700/80 bg-slate-100 hover:bg-slate-200 dark:bg-sapphire-850 dark:hover:bg-sapphire-800 text-sapphire-100 shadow-xs flex items-center justify-center transition-colors cursor-pointer"
+          >
+            {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+          </button>
+        )}
         <button
           type="button"
           onClick={onOpenSettings}
@@ -125,7 +143,7 @@ export function MeetHomeView({
                   value={roomName}
                   onChange={(e) => setRoomName(e.target.value)}
                   placeholder="e.g. Daily Sync"
-                  className="w-full rounded-xl border border-transparent bg-zinc-200/75 dark:bg-sapphire-950 pl-10 pr-3.5 py-2.5 text-sm text-sapphire-50 placeholder-sapphire-300 focus:border-cobalt-400 focus:ring-2 focus:ring-cobalt-500/20 focus:outline-none transition-colors"
+                  className="w-full rounded-xl border border-zinc-300/80 dark:border-sapphire-700/75 bg-zinc-200/75 dark:bg-sapphire-950 pl-10 pr-3.5 py-2.5 text-sm text-sapphire-50 placeholder-sapphire-300 focus:border-cobalt-400 focus:ring-2 focus:ring-cobalt-500/20 focus:outline-none transition-colors"
                 />
               </div>
             </div>
@@ -146,7 +164,7 @@ export function MeetHomeView({
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
                     placeholder="How others will see you (optional)"
-                    className="w-full rounded-xl border border-transparent bg-zinc-200/75 dark:bg-sapphire-950 pl-10 pr-3.5 py-2.5 text-sm text-sapphire-50 placeholder-sapphire-300 focus:border-cobalt-400 focus:ring-2 focus:ring-cobalt-500/20 focus:outline-none transition-colors"
+                    className="w-full rounded-xl border border-zinc-300/80 dark:border-sapphire-700/75 bg-zinc-200/75 dark:bg-sapphire-950 pl-10 pr-3.5 py-2.5 text-sm text-sapphire-50 placeholder-sapphire-300 focus:border-cobalt-400 focus:ring-2 focus:ring-cobalt-500/20 focus:outline-none transition-colors"
                   />
                 </div>
               </div>
@@ -224,7 +242,7 @@ export function MeetHomeView({
                 value={inviteInput}
                 onChange={(e) => setInviteInput(e.target.value)}
                 placeholder="Enter code or invite link"
-                className="w-full rounded-xl border border-transparent bg-zinc-200/75 dark:bg-sapphire-950 pl-10 pr-3 py-2.5 text-sm text-sapphire-50 placeholder-sapphire-300 focus:border-cobalt-400 focus:ring-2 focus:ring-cobalt-500/20 focus:outline-none transition-colors"
+                className="w-full rounded-xl border border-zinc-300/80 dark:border-sapphire-700/75 bg-zinc-200/75 dark:bg-sapphire-950 pl-10 pr-3 py-2.5 text-sm text-sapphire-50 placeholder-sapphire-300 focus:border-cobalt-400 focus:ring-2 focus:ring-cobalt-500/20 focus:outline-none transition-colors"
               />
             </div>
             <button

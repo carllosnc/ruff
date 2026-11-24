@@ -102,6 +102,12 @@ export default function App() {
     );
   }
 
+  const handleToggleTheme = () => {
+    const nextTheme = theme === "dark" ? "light" : "dark";
+    setTheme(nextTheme);
+    applyTheme(nextTheme, true);
+  };
+
   const currentDisplayName = guestSession?.displayName ?? "Guest";
 
   let content: React.ReactNode;
@@ -129,6 +135,8 @@ export default function App() {
             friends={[]}
             isGuest={true}
             preferences={preferences}
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
             onOpenSettings={() => setSettingsOpen(true)}
             onLeaveGuestRoom={(reason) => {
               setActiveRoom(null);
@@ -174,6 +182,8 @@ export default function App() {
       <MeetHomeView
         user={null}
         guestSession={guestSession}
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
         onOpenSettings={() => setSettingsOpen(true)}
         onRoomCreated={(room, guest) => {
           if (guest) setGuestSession(guest);
@@ -197,11 +207,6 @@ export default function App() {
       <FloatingSettings
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
-        theme={theme}
-        onSetTheme={(nextTheme) => {
-          setTheme(nextTheme);
-          applyTheme(nextTheme, true);
-        }}
         displayName={currentDisplayName}
         preferences={preferences}
         onUpdatePreferences={updatePreferences}

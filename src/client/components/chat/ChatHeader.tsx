@@ -1,5 +1,6 @@
 import { motion } from "motion/react";
-import { GearSix, Screencast, SignOut, UserPlus, UsersThree } from "@phosphor-icons/react";
+import { GearSix, Moon, Screencast, SignOut, Sun, UserPlus, UsersThree } from "@phosphor-icons/react";
+import type { ThemeMode } from "../../lib/theme";
 import { Avatar } from "../ui/Avatar";
 import { RuffLogo } from "../ui/RuffLogo";
 
@@ -14,6 +15,8 @@ interface ChatHeaderProps {
   canShareScreen?: boolean;
   isPresentingScreen?: boolean;
   otherPresenterName?: string | null;
+  theme?: ThemeMode;
+  onToggleTheme?: () => void;
   onToggleScreenShare?: () => void;
   onOpenInvite: () => void;
   onToggleMembers: () => void;
@@ -32,6 +35,8 @@ export function ChatHeader({
   canShareScreen = false,
   isPresentingScreen = false,
   otherPresenterName = null,
+  theme = "dark",
+  onToggleTheme,
   onToggleScreenShare,
   onOpenInvite,
   onToggleMembers,
@@ -120,6 +125,19 @@ export function ChatHeader({
           <UsersThree size={18} weight={showMembers ? "fill" : "duotone"} />
           <span className="tabular-nums font-medium">{onlineCount}</span>
         </motion.button>
+
+        {onToggleTheme && (
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.94 }}
+            onClick={onToggleTheme}
+            title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            className="h-8 w-8 rounded-lg text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100 flex items-center justify-center cursor-pointer transition-colors"
+          >
+            {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+          </motion.button>
+        )}
 
         {onOpenSettings && (
           <motion.button

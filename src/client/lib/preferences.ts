@@ -6,6 +6,8 @@ const PREFS_STORAGE_KEY = "ruff:preferences";
 const DEFAULT_PREFS: UserPreferences = {
   soundEnabled: true,
   compactMode: false,
+  preferredAudioDeviceId: null,
+  preferredVideoDeviceId: null,
 };
 
 function loadPreferences(): UserPreferences {
@@ -23,6 +25,14 @@ function loadPreferences(): UserPreferences {
         typeof parsed.compactMode === "boolean"
           ? parsed.compactMode
           : DEFAULT_PREFS.compactMode,
+      preferredAudioDeviceId:
+        typeof parsed.preferredAudioDeviceId === "string"
+          ? parsed.preferredAudioDeviceId
+          : null,
+      preferredVideoDeviceId:
+        typeof parsed.preferredVideoDeviceId === "string"
+          ? parsed.preferredVideoDeviceId
+          : null,
     };
   } catch {
     return DEFAULT_PREFS;
