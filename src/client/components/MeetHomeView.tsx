@@ -10,6 +10,7 @@ import {
 } from "@phosphor-icons/react";
 import type { GuestSession, Room, User } from "../../shared/types";
 import { api } from "../lib/api";
+import { generateFakeName } from "../lib/fakeName";
 import { extractInviteCode } from "../lib/invite";
 import { Avatar } from "./ui/Avatar";
 import { RuffLogo } from "./ui/RuffLogo";
@@ -49,14 +50,13 @@ export function MeetHomeView({
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault();
     const trimmedRoom = roomName.trim();
-    const trimmedName = displayName.trim();
+    const resolvedName = displayName.trim() || generateFakeName();
     if (!trimmedRoom) return;
-    if (!user && !trimmedName) return;
 
     setError(null);
     setCreating(true);
     try {
-      const res = await api.createInstantRoom(trimmedRoom, trimmedName, requireApproval);
+      const res = await api.createInstantRoom(trimmedRoom, resolvedName, requireApproval);
       onRoomCreated(res.room, res.guest);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create room");
@@ -142,11 +142,10 @@ export function MeetHomeView({
                   />
                   <input
                     type="text"
-                    required
                     maxLength={40}
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder="How others will see you"
+                    placeholder="How others will see you (optional)"
                     className="w-full rounded-xl border border-transparent bg-zinc-200/75 dark:bg-sapphire-950 pl-10 pr-3.5 py-2.5 text-sm text-sapphire-50 placeholder-sapphire-300 focus:border-cobalt-400 focus:ring-2 focus:ring-cobalt-500/20 focus:outline-none transition-colors"
                   />
                 </div>
@@ -198,7 +197,7 @@ export function MeetHomeView({
 
             <button
               type="submit"
-              disabled={creating || !roomName.trim() || (!user && !displayName.trim())}
+              disabled={creating || !roomName.trim()}
               className="w-full rounded-xl bg-cobalt-500 px-4 py-3 text-sm font-semibold text-white hover:bg-cobalt-400 disabled:bg-slate-300 disabled:text-slate-600 dark:disabled:bg-sapphire-800 dark:disabled:text-sapphire-300 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition cursor-pointer"
             >
               <Plus size={16} weight="bold" />
