@@ -137,6 +137,24 @@ export interface OnlineMember {
   displayName: string;
 }
 
+export interface ScreenShareState {
+  presenterId: string;
+  presenterName: string;
+  startedAt: number;
+}
+
+export interface RtcIceCandidate {
+  candidate: string;
+  sdpMid?: string | null;
+  sdpMLineIndex?: number | null;
+  usernameFragment?: string | null;
+}
+
+export type RtcSignalPayload =
+  | { kind: "offer"; sdp: string }
+  | { kind: "answer"; sdp: string }
+  | { kind: "ice"; candidate: RtcIceCandidate };
+
 // Client -> RoomDO WebSocket messages
 export type WsClientEvent =
   | {
@@ -159,6 +177,9 @@ export type WsClientEvent =
   | { type: "UPDATE_DISPLAY_NAME"; displayName: string }
   | { type: "RESPOND_JOIN_REQUEST"; requestId: string; approved: boolean }
   | { type: "REMOVE_MEMBER"; userId: string }
+  | { type: "SCREEN_SHARE_START" }
+  | { type: "SCREEN_SHARE_STOP" }
+  | { type: "RTC_SIGNAL"; targetUserId: string; signal: RtcSignalPayload }
   | { type: "TYPING" };
 
 // RoomDO -> Client WebSocket messages
@@ -171,6 +192,7 @@ export type WsServerEvent =
       onlineMembers: OnlineMember[];
       ownerId?: string;
       pendingJoinRequests?: JoinRequest[];
+      screenShare?: ScreenShareState | null;
     }
   | {
       type: "OLDER_MESSAGES";
@@ -203,4 +225,7 @@ export type WsServerEvent =
   | { type: "USER_TYPING"; userId: string; displayName: string }
   | { type: "JOIN_REQUEST"; request: JoinRequest }
   | { type: "JOIN_REQUEST_RESOLVED"; requestId: string; approved: boolean }
+  | { type: "SCREEN_SHARE_STARTED"; screenShare: ScreenShareState }
+  | { type: "SCREEN_SHARE_STOPPED"; presenterId: string; stoppedByHost?: boolean }
+  | { type: "RTC_SIGNAL"; fromUserId: string; signal: RtcSignalPayload }
   | { type: "ERROR"; error: string; code?: "RATE_LIMIT" };
