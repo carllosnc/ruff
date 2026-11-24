@@ -29,6 +29,9 @@ const MAX_SOCKETS_PER_USER = 5;
 const MAX_WS_PAYLOAD_CHARS = 512_000;
 const MAX_IMAGE_DATA_URL_CHARS = 450_000;
 const IMAGE_DATA_URL_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
+const MAX_AUDIO_DATA_URL_CHARS = 450_000;
+const AUDIO_DATA_URL_RE =
+  /^data:audio\/(?:webm|ogg|mp4|mpeg|wav|aac)(?:;[a-z0-9.+-]+=[a-z0-9.+_-]+)*;base64,[A-Za-z0-9+/=]+$/i;
 const TYPING_COOLDOWN_MS = 2_000;
 const MAX_FORWARDED_FROM_LEN = 80;
 const EPHEMERAL_GRACE_MS = 30 * 60 * 1000; // 30 minutes after everyone leaves
@@ -515,6 +518,15 @@ export class RoomDO extends DurableObject<Env> {
         const content = (event.content ?? "").trim();
         const rawImage =
           typeof event.imageDataUrl === "string" ? event.imageDataUrl.trim() : "";
+        const rawAudio =
+          typeof event.audioDataUrl === "string" ? event.audioDataUrl.trim() : "";
+        const rawAudioDuration =
+          typeof event.audioDuration === "number" &&
+          Number.isFinite(event.audioDuration) &&
+          event.audioDuration >= 0 &&
+          event.audioDuration <= 600
+            ? Math.round(event.audioDuration)
+            : null;
 
         let imageEmbed: MessageEmbed | null = null;
         if (rawImage) {
@@ -535,7 +547,26 @@ export class RoomDO extends DurableObject<Env> {
           };
         }
 
-        if ((!content && !imageEmbed) || content.length > 4000) {
+        let audioEmbed: MessageEmbed | null = null;
+        if (rawAudio) {
+          if (
+            rawAudio.length > MAX_AUDIO_DATA_URL_CHARS ||
+            !AUDIO_DATA_URL_RE.test(rawAudio)
+          ) {
+            this.sendToSocket(ws, {
+              type: "ERROR",
+              error: "Audio is invalid or too large",
+            });
+            return;
+          }
+          audioEmbed = {
+            type: "audio",
+            url: rawAudio,
+            duration: rawAudioDuration,
+          };
+        }
+
+        if ((!content && !imageEmbed && !audioEmbed) || content.length > 4000) {
           this.sendToSocket(ws, {
             type: "ERROR",
             error: "Message must be between 1 and 4000 characters",
@@ -543,7 +574,10 @@ export class RoomDO extends DurableObject<Env> {
           return;
         }
 
-        const initialEmbeds: MessageEmbed[] = imageEmbed ? [imageEmbed] : [];
+        const initialEmbeds: MessageEmbed[] = [
+          ...(imageEmbed ? [imageEmbed] : []),
+          ...(audioEmbed ? [audioEmbed] : []),
+        ];
         const embedsJson = initialEmbeds.length > 0 ? JSON.stringify(initialEmbeds) : null;
 
         const id = crypto.randomUUID();
