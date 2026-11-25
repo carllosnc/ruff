@@ -4,8 +4,11 @@ import { Check, DotsThree, PushPin, ShareFat } from "@phosphor-icons/react";
 import type { ChatMessage } from "../../../shared/types";
 import { FormattedText, stripFormatting } from "../../lib/formatText";
 import { fastEase, gentleSpring, snappySpring } from "../../lib/motion";
+import type { FileTransferState } from "../../hooks/useFileTransfer";
+import type { RoomFileItem } from "../../lib/fileTransfer";
 import { Avatar } from "../ui/Avatar";
 import { EmbedCard } from "./EmbedCard";
+import { FileTransferCard } from "./FileTransferCard";
 
 const AUTHOR_COLORS = [
   "text-blue-700 dark:text-blue-400",
@@ -42,6 +45,10 @@ interface MessageItemProps {
   onJumpToMessage: (messageId: string) => void;
   onToggleReaction: (messageId: string, emoji: string, reacted: boolean) => void;
   onOpenImage?: (messageId: string, src: string) => void;
+  fileTransfers?: Record<string, FileTransferState>;
+  checkFileAvailable?: (fileId: string, senderId: string) => boolean;
+  onDownloadFile?: (item: RoomFileItem) => void;
+  onCancelFileTransfer?: (fileId: string) => void;
 }
 
 export const MessageItem = memo(function MessageItem({
@@ -62,6 +69,10 @@ export const MessageItem = memo(function MessageItem({
   onJumpToMessage,
   onToggleReaction,
   onOpenImage,
+  fileTransfers,
+  checkFileAvailable,
+  onDownloadFile,
+  onCancelFileTransfer,
 }: MessageItemProps) {
   const isOwn = message.user_id === currentUserId;
 
@@ -77,7 +88,7 @@ export const MessageItem = memo(function MessageItem({
     }
     let text = message.content;
     for (const embed of message.embeds) {
-      if (embed.url) {
+      if (embed.type !== "file" && embed.url) {
         text = text.split(embed.url).join("");
       }
     }
@@ -354,20 +365,44 @@ export const MessageItem = memo(function MessageItem({
             </div>
           )}
 
-          {/* Link / Image Embeds */}
+          {/* Link / Image / P2P File Embeds */}
           {message.embeds && message.embeds.length > 0 && (
             <div className={`flex flex-col gap-2 ${isEmbedOnlyFollowUp ? "" : "mt-2"}`}>
-              {message.embeds.map((embed) => (
-                <EmbedCard
-                  key={embed.url}
-                  embed={embed}
-                  onOpenImage={
-                    onOpenImage
-                      ? (src) => onOpenImage(message.id, src)
-                      : undefined
-                  }
-                />
-              ))}
+              {message.embeds.map((embed) =>
+                embed.type === "file" && embed.file ? (
+                  <FileTransferCard
+                    key={embed.file.id}
+                    file={embed.file}
+                    available={
+                      checkFileAvailable
+                        ? checkFileAvailable(embed.file.id, message.user_id)
+                        : false
+                    }
+                    isOwn={isOwn}
+                    transfer={fileTransfers?.[embed.file.id]}
+                    onDownload={() =>
+                      onDownloadFile?.({
+                        file: embed.file!,
+                        messageId: message.id,
+                        senderId: message.user_id,
+                        senderName: message.user_name,
+                        createdAt: message.created_at,
+                      })
+                    }
+                    onCancel={() => onCancelFileTransfer?.(embed.file!.id)}
+                  />
+                ) : (
+                  <EmbedCard
+                    key={embed.url}
+                    embed={embed}
+                    onOpenImage={
+                      onOpenImage
+                        ? (src) => onOpenImage(message.id, src)
+                        : undefined
+                    }
+                  />
+                )
+              )}
             </div>
           )}
 
