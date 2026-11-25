@@ -1146,11 +1146,11 @@ export function ChatComposer({
             <TextAa size={19} weight="bold" />
           </motion.button>
 
-          <div className="relative flex-1 min-w-0 py-1 px-0.5">
+          <div className="relative flex-1 min-w-0 min-h-8.5 flex items-center py-1 px-0.5">
             {!draft && !isComposing && (
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0.5 top-1 truncate text-sm leading-[1.55] tracking-[-0.006em] text-sapphire-400 select-none"
+                className="pointer-events-none absolute inset-x-0.5 top-1/2 -translate-y-1/2 truncate text-sm leading-[1.55] tracking-[-0.006em] text-sapphire-400 select-none"
               >
                 {isEditing ? "Edit your message..." : "Message..."}
               </div>
