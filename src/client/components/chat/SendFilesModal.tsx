@@ -1,0 +1,422 @@
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
+import { AnimatePresence, motion } from "motion/react";
+import {
+  File,
+  FileArchive,
+  FileAudio,
+  FileCode,
+  FileImage,
+  FilePdf,
+  FileVideo,
+  Plus,
+  Smiley,
+  SpinnerGap,
+  X,
+} from "@phosphor-icons/react";
+import { MAX_FILES_PER_MESSAGE } from "../../../shared/p2pFile";
+import { formatFileSize } from "../../lib/fileTransfer";
+import { fastEase, snappySpring } from "../../lib/motion";
+import { EmojiPickerPopover } from "./EmojiPickerPopover";
+
+interface SendFilesModalProps {
+  files: File[];
+  initialCaption?: string;
+  onAddFiles: (files: File[]) => void;
+  onRemoveFile: (index: number) => void;
+  onClose: () => void;
+  onSend: (caption: string, sendAsDocuments: boolean) => Promise<void> | void;
+}
+
+interface PreviewEntry {
+  key: string;
+  file: File;
+  isImage: boolean;
+  objectUrl: string | null;
+}
+
+function getFileIcon(mimeType: string, name: string) {
+  const lower = name.toLowerCase();
+  if (mimeType.startsWith("image/")) {
+    return <FileImage size={20} weight="duotone" className="text-sky-400" />;
+  }
+  if (mimeType.startsWith("video/")) {
+    return <FileVideo size={20} weight="duotone" className="text-violet-400" />;
+  }
+  if (mimeType.startsWith("audio/")) {
+    return <FileAudio size={20} weight="duotone" className="text-emerald-400" />;
+  }
+  if (mimeType === "application/pdf" || lower.endsWith(".pdf")) {
+    return <FilePdf size={20} weight="duotone" className="text-rose-400" />;
+  }
+  if (
+    mimeType.includes("zip") ||
+    mimeType.includes("tar") ||
+    mimeType.includes("compressed") ||
+    /\.(zip|rar|7z|tar|gz|bz2)$/i.test(lower)
+  ) {
+    return <FileArchive size={20} weight="duotone" className="text-amber-400" />;
+  }
+  if (
+    mimeType.startsWith("text/") ||
+    mimeType.includes("json") ||
+    mimeType.includes("javascript") ||
+    mimeType.includes("typescript") ||
+    /\.(ts|tsx|js|jsx|py|rs|go|md|json|css|html|yml|yaml|sql|sh)$/i.test(lower)
+  ) {
+    return <FileCode size={20} weight="duotone" className="text-cyan-400" />;
+  }
+  return <File size={20} weight="duotone" className="text-sapphire-300" />;
+}
+
+export function SendFilesModal({
+  files,
+  initialCaption = "",
+  onAddFiles,
+  onRemoveFile,
+  onClose,
+  onSend,
+}: SendFilesModalProps) {
+  const isOpen = files.length > 0;
+  const [caption, setCaption] = useState(initialCaption);
+  const [sendAsDocuments, setSendAsDocuments] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const captionInputRef = useRef<HTMLTextAreaElement | null>(null);
+  const emojiButtonRef = useRef<HTMLButtonElement | null>(null);
+  const wasOpenRef = useRef(false);
+
+  // Sync initial caption & reset options only when modal transitions from closed -> open
+  useEffect(() => {
+    if (isOpen && !wasOpenRef.current) {
+      setCaption(initialCaption);
+      setSendAsDocuments(false);
+      setSending(false);
+      setShowEmojiPicker(false);
+      window.setTimeout(() => {
+        captionInputRef.current?.focus();
+      }, 40);
+    }
+    wasOpenRef.current = isOpen;
+  }, [isOpen, initialCaption]);
+
+  // Create & revoke object URLs for image previews
+  const previews = useMemo<PreviewEntry[]>(() => {
+    return files.map((file, idx) => {
+      const isImage = file.type.startsWith("image/");
+      return {
+        key: `${file.name}-${file.size}-${file.lastModified}-${idx}`,
+        file,
+        isImage,
+        objectUrl: isImage ? URL.createObjectURL(file) : null,
+      };
+    });
+  }, [files]);
+
+  useEffect(() => {
+    return () => {
+      for (const entry of previews) {
+        if (entry.objectUrl) {
+          URL.revokeObjectURL(entry.objectUrl);
+        }
+      }
+    };
+  }, [previews]);
+
+  const imageCount = useMemo(
+    () => previews.filter((p) => p.isImage).length,
+    [previews]
+  );
+  const hasImages = imageCount > 0;
+  const allImages = hasImages && imageCount === previews.length;
+
+  const titleText = useMemo(() => {
+    const count = files.length;
+    if (allImages) {
+      return `${count} ${count === 1 ? "image" : "images"} selected`;
+    }
+    if (!hasImages) {
+      return `${count} ${count === 1 ? "file" : "files"} selected`;
+    }
+    return `${count} items selected`;
+  }, [files.length, allImages, hasImages]);
+
+  const handleConfirmSend = useCallback(async () => {
+    if (sending || files.length === 0) return;
+    setSending(true);
+    setShowEmojiPicker(false);
+    try {
+      await onSend(caption.trim(), sendAsDocuments);
+    } finally {
+      setSending(false);
+    }
+  }, [sending, files.length, onSend, caption, sendAsDocuments]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape" && !sending) {
+        if (showEmojiPicker) {
+          setShowEmojiPicker(false);
+        } else {
+          onClose();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, sending, showEmojiPicker, onClose]);
+
+  const handleCaptionKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      void handleConfirmSend();
+    }
+  };
+
+  const insertEmoji = (emoji: string) => {
+    const el = captionInputRef.current;
+    const start = el?.selectionStart ?? caption.length;
+    const end = el?.selectionEnd ?? caption.length;
+    const next = caption.slice(0, start) + emoji + caption.slice(end);
+    setCaption(next);
+    window.setTimeout(() => {
+      if (el) {
+        el.focus();
+        const caret = start + emoji.length;
+        el.setSelectionRange(caret, caret);
+      }
+    }, 0);
+  };
+
+  return (
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          key="send-files-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={fastEase}
+          onClick={() => {
+            if (!sending) onClose();
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/65 dark:bg-black/65 backdrop-blur-sm"
+        >
+          <motion.div
+            key="send-files-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label={titleText}
+            initial={{ opacity: 0, scale: 0.96, y: 8 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: 8 }}
+            transition={snappySpring}
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-[420px] max-h-[86vh] rounded-2xl border border-sapphire-700/80 bg-sapphire-900 shadow-2xl flex flex-col overflow-hidden"
+          >
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              className="hidden"
+              onChange={(e) => {
+                const picked = e.target.files ? Array.from(e.target.files) : [];
+                if (picked.length > 0) onAddFiles(picked);
+                e.target.value = "";
+              }}
+            />
+
+            {/* Header */}
+            <div className="flex items-center justify-between gap-3 px-4 pt-3.5 pb-2.5 shrink-0">
+              <h2 className="text-[15px] font-semibold text-sapphire-50 tracking-tight truncate">
+                {titleText}
+              </h2>
+              <button
+                type="button"
+                disabled={sending}
+                onClick={onClose}
+                aria-label="Close"
+                className="h-7 w-7 rounded-lg flex items-center justify-center text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-800/80 transition-colors cursor-pointer disabled:opacity-45"
+              >
+                <X size={16} weight="bold" />
+              </button>
+            </div>
+
+            {/* Scrollable Preview Area */}
+            <div className="flex-1 min-h-0 overflow-y-auto px-4 py-1 space-y-2">
+              {previews.map((entry, idx) => {
+                const showAsImage = entry.isImage && !sendAsDocuments && entry.objectUrl;
+                if (showAsImage && entry.objectUrl) {
+                  return (
+                    <div
+                      key={entry.key}
+                      className="group relative rounded-xl overflow-hidden border border-sapphire-700/65 bg-sapphire-950/60"
+                    >
+                      <img
+                        src={entry.objectUrl}
+                        alt={entry.file.name}
+                        className={`w-full object-contain bg-sapphire-950/40 ${
+                          previews.length === 1 ? "max-h-72" : "max-h-52"
+                        }`}
+                      />
+                      <button
+                        type="button"
+                        disabled={sending}
+                        onClick={() => onRemoveFile(idx)}
+                        aria-label={`Remove ${entry.file.name}`}
+                        title={`Remove ${entry.file.name}`}
+                        className="absolute top-2 right-2 h-7 w-7 rounded-full bg-black/60 hover:bg-black/80 text-white backdrop-blur-xs flex items-center justify-center transition-colors cursor-pointer disabled:opacity-45"
+                      >
+                        <X size={14} weight="bold" />
+                      </button>
+                      <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/65 via-black/25 to-transparent px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px] text-white/90">
+                        <span className="truncate font-medium">{entry.file.name}</span>
+                        <span className="font-mono tabular-nums text-white/75 shrink-0">
+                          {formatFileSize(entry.file.size)}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                }
+
+                return (
+                  <div
+                    key={entry.key}
+                    className="flex items-center gap-3 rounded-xl border border-sapphire-700/60 bg-sapphire-950/55 px-3 py-2"
+                  >
+                    <div className="h-9 w-9 rounded-lg bg-sapphire-800/90 border border-sapphire-700/60 flex items-center justify-center shrink-0">
+                      {getFileIcon(entry.file.type, entry.file.name)}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-medium text-sapphire-50 truncate">
+                        {entry.file.name}
+                      </p>
+                      <p className="text-[11px] font-mono tabular-nums text-sapphire-300">
+                        {formatFileSize(entry.file.size)}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={sending}
+                      onClick={() => onRemoveFile(idx)}
+                      aria-label={`Remove ${entry.file.name}`}
+                      title={`Remove ${entry.file.name}`}
+                      className="h-7 w-7 rounded-lg text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-800 flex items-center justify-center transition-colors cursor-pointer shrink-0 disabled:opacity-45"
+                    >
+                      <X size={14} weight="bold" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Telegram-style Actions */}
+            {hasImages && (
+              <div className="px-4 pt-2.5 pb-1 shrink-0">
+                <label className="inline-flex items-center gap-2.5 cursor-pointer select-none group">
+                  <input
+                    type="checkbox"
+                    checked={sendAsDocuments}
+                    disabled={sending}
+                    onChange={(e) => setSendAsDocuments(e.target.checked)}
+                    className="h-4 w-4 rounded border-sapphire-600 bg-sapphire-950 text-cobalt-500 focus:ring-cobalt-500/40 accent-cobalt-500 cursor-pointer"
+                  />
+                  <span className="text-xs font-medium text-sapphire-100 group-hover:text-sapphire-50 transition-colors">
+                    Send as documents
+                  </span>
+                  <span className="text-[11px] text-sapphire-400">
+                    (original quality via P2P)
+                  </span>
+                </label>
+              </div>
+            )}
+
+            {/* Caption Input */}
+            <div className="relative px-4 pt-2.5 pb-1 shrink-0">
+              <AnimatePresence>
+                {showEmojiPicker && (
+                  <EmojiPickerPopover
+                    anchorRef={emojiButtonRef}
+                    onSelect={insertEmoji}
+                    onClose={() => setShowEmojiPicker(false)}
+                  />
+                )}
+              </AnimatePresence>
+
+              <div className="flex items-end gap-2 border-b border-sapphire-700/80 focus-within:border-cobalt-400 transition-colors pb-1.5">
+                <textarea
+                  ref={captionInputRef}
+                  value={caption}
+                  disabled={sending}
+                  rows={1}
+                  onChange={(e) => setCaption(e.target.value)}
+                  onKeyDown={handleCaptionKeyDown}
+                  placeholder="Caption"
+                  aria-label="Caption"
+                  className="flex-1 min-w-0 max-h-24 resize-none bg-transparent text-sm text-sapphire-50 placeholder:text-sapphire-400 focus:outline-none leading-[1.45]"
+                />
+                <button
+                  ref={emojiButtonRef}
+                  type="button"
+                  disabled={sending}
+                  onClick={() => setShowEmojiPicker((v) => !v)}
+                  aria-label="Insert emoji"
+                  title="Insert emoji"
+                  className={`h-7 w-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
+                    showEmojiPicker
+                      ? "bg-sapphire-800 text-sapphire-50"
+                      : "text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-800/70"
+                  }`}
+                >
+                  <Smiley size={18} weight={showEmojiPicker ? "fill" : "bold"} />
+                </button>
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="flex items-center justify-between gap-2 px-4 py-3 shrink-0">
+              <button
+                type="button"
+                disabled={sending || files.length >= MAX_FILES_PER_MESSAGE}
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-cobalt-400 hover:text-cobalt-300 hover:bg-cobalt-500/10 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-default"
+              >
+                <Plus size={14} weight="bold" />
+                <span>Add</span>
+              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={sending}
+                  onClick={onClose}
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold text-sapphire-200 hover:text-sapphire-50 hover:bg-sapphire-800/80 transition-colors cursor-pointer disabled:opacity-45"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={sending || files.length === 0}
+                  onClick={() => void handleConfirmSend()}
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold bg-cobalt-500 hover:bg-cobalt-400 text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-default"
+                >
+                  {sending && <SpinnerGap size={14} weight="bold" className="animate-spin" />}
+                  <span>Send</span>
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
