@@ -487,8 +487,8 @@ function ScreenShareInlineStage({
 
     const updateSize = () => {
       const rect = wrapper.getBoundingClientRect();
-      const availW = Math.floor(rect.width);
-      const availH = Math.floor(rect.height);
+      const availW = Math.floor(rect.width * 0.78);
+      const availH = Math.floor(rect.height * 0.78);
       if (availW <= 0 || availH <= 0) return;
 
       const aspect = videoAspect > 0 ? videoAspect : 16 / 9;
@@ -548,7 +548,7 @@ function ScreenShareInlineStage({
         className={`group relative overflow-hidden flex items-center justify-center ${
           isFullscreen
             ? "w-full h-full bg-black"
-            : `rounded-lg ring-1 ring-black/10 dark:ring-white/12 shadow-md ${
+            : `rounded-xl border-4 border-black/10 dark:border-white/12 ${
                 stream ? "bg-transparent" : "bg-sapphire-900/15"
               }`
         }`}
@@ -562,7 +562,7 @@ function ScreenShareInlineStage({
             onLoadedMetadata={syncVideoAspect}
             onResize={syncVideoAspect}
             onDoubleClick={() => void toggleFullscreen()}
-            className="w-full h-full object-cover"
+            className={`w-full h-full object-cover ${isFullscreen ? "" : "scale-[1.01]"}`}
           />
         ) : (
           <div className="flex flex-col items-center gap-2 px-6 py-8 text-xs text-sapphire-300">
@@ -704,11 +704,7 @@ function ParticipantCard({
       transition={gentleSpring}
       className={`relative flex items-center justify-center overflow-hidden border transition-all duration-200 ${sizeClass} ${
         showVideo ? "bg-sapphire-900 border-zinc-300 dark:border-sapphire-700/85" : paletteClass
-      } ${
-        isSpeaking
-          ? "!border-emerald-600 dark:!border-emerald-400 ring-3 ring-emerald-500/35 shadow-[0_0_24px_rgba(5,150,105,0.3)] dark:shadow-[0_0_24px_rgba(16,185,129,0.35)]"
-          : "shadow-sm"
-      }`}
+      } shadow-sm`}
     >
       {!isLocal && (
         <audio ref={audioRef} autoPlay playsInline className="hidden" />
