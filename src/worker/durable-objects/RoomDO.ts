@@ -7,10 +7,12 @@ import type {
   OnlineMember,
   ReactionGroup,
   ReplyPreview,
+  RtcChannel,
   ScreenShareState,
   WsClientEvent,
   WsServerEvent,
 } from "../../shared/types";
+import { validateP2PFiles } from "../../shared/p2pFile";
 import { unfurlMessageUrls } from "../lib/unfurl";
 
 interface SocketAttachment {
@@ -572,7 +574,22 @@ export class RoomDO extends DurableObject<Env> {
           };
         }
 
-        if ((!content && !imageEmbed && !audioEmbed) || content.length > 4000) {
+        const filesResult = validateP2PFiles(event.files);
+        if (!filesResult.ok) {
+          this.sendToSocket(ws, {
+            type: "ERROR",
+            error: filesResult.error,
+          });
+          return;
+        }
+        const fileEmbeds: MessageEmbed[] = filesResult.files.map((file) => ({
+          type: "file",
+          url: `p2p://${file.id}`,
+          title: file.name,
+          file,
+        }));
+
+        if ((!content && !imageEmbed && !audioEmbed && fileEmbeds.length === 0) || content.length > 4000) {
           this.sendToSocket(ws, {
             type: "ERROR",
             error: "Message must be between 1 and 4000 characters",
@@ -583,6 +600,7 @@ export class RoomDO extends DurableObject<Env> {
         const initialEmbeds: MessageEmbed[] = [
           ...(imageEmbed ? [imageEmbed] : []),
           ...(audioEmbed ? [audioEmbed] : []),
+          ...fileEmbeds,
         ];
         const embedsJson = initialEmbeds.length > 0 ? JSON.stringify(initialEmbeds) : null;
 
@@ -1106,7 +1124,12 @@ export class RoomDO extends DurableObject<Env> {
         if (!targetUserId || targetUserId === attachment.userId || !event.signal) {
           return;
         }
-        const channel = event.channel === "call" ? "call" : "screen";
+        const channel: RtcChannel =
+          event.channel === "call"
+            ? "call"
+            : event.channel === "file"
+            ? "file"
+            : "screen";
         for (const sock of this.ctx.getWebSockets()) {
           const att = sock.deserializeAttachment() as SocketAttachment | null;
           if (att?.userId === targetUserId) {
