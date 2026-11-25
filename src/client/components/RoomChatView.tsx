@@ -13,15 +13,19 @@ import {
   CircleNotch,
   ClockCounterClockwise,
   Hash,
+  UploadSimple,
 } from "@phosphor-icons/react";
 import type { ChatMessage, FriendUser, Room, User, UserPreferences } from "../../shared/types";
+import { MAX_FILES_PER_MESSAGE } from "../../shared/p2pFile";
 import { useRoomSocket } from "../hooks/useRoomSocket";
 import { useMediaCall } from "../hooks/useMediaCall";
 import { useScreenShare } from "../hooks/useScreenShare";
+import { useFileTransfer } from "../hooks/useFileTransfer";
 import { useToast } from "../hooks/useToast";
 import { api } from "../lib/api";
 import { copyToClipboard } from "../lib/clipboard";
 import { formatDateSeparator, getDateKey } from "../lib/dates";
+import { extractRoomFiles, isFileAvailable } from "../lib/fileTransfer";
 import { setUnreadFavicon } from "../lib/favicon";
 import { fastEase, gentleSpring, popSpring, snappySpring } from "../lib/motion";
 import { playMessageChime } from "../lib/preferences";
@@ -39,6 +43,8 @@ import { TypingIndicator } from "./chat/TypingIndicator";
 import { SelectionActionBar } from "./chat/SelectionActionBar";
 import { ChatComposer } from "./chat/ChatComposer";
 import { MembersPanel, type RoomMemberItem } from "./chat/MembersPanel";
+import { FilesPanel } from "./chat/FilesPanel";
+import { DownloadBar } from "./chat/DownloadBar";
 import { ImageCarouselModal, type ChatImageItem } from "./chat/ImageCarouselModal";
 import { CallStage, type CallChatPreview } from "./chat/CallStage";
 import { ScreenShareStage } from "./chat/ScreenShareStage";
@@ -185,6 +191,24 @@ export function RoomChatView({
     onError: showToast,
   });
 
+  const {
+    transfers: fileTransfers,
+    unavailableFileIds,
+    queueState: downloadQueueState,
+    registerFiles,
+    hasLocalFile,
+    removeFilesByIds,
+    downloadFile,
+    downloadAll,
+    cancelTransfer,
+    cancelAll: cancelAllDownloads,
+  } = useFileTransfer({
+    roomId: room.id,
+    currentUserId: currentUser.id,
+    sendRtcSignal,
+    subscribeRtcSignal,
+  });
+
   const isCallVisible = inCall || callParticipants.length > 0;
   const [callChatOpen, setCallChatOpen] = useState(true);
   const [mobileCallTab, setMobileCallTab] = useState<"call" | "chat">("call");
@@ -288,6 +312,10 @@ export function RoomChatView({
   });
 
   const [showMembers, setShowMembers] = useState(false);
+  const [showFiles, setShowFiles] = useState(false);
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  const [isDraggingFiles, setIsDraggingFiles] = useState(false);
+  const dragDepthRef = useRef(0);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [roomMembers, setRoomMembers] = useState<RoomMemberItem[]>([]);
   const [activeImageIndex, setActiveImageIndex] = useState<number | null>(null);
@@ -662,23 +690,59 @@ export function RoomChatView({
       content: string,
       imageDataUrl?: string | null,
       audioDataUrl?: string | null,
-      audioDuration?: number | null
+      audioDuration?: number | null,
+      files?: File[]
     ) => {
       if (preferences?.soundEnabled !== false) {
         playMessageChime();
       }
+      const fileMetas = files && files.length > 0 ? registerFiles(files) : null;
       sendMessage(
         content,
         replyingTo?.id ?? null,
         null,
         imageDataUrl,
         audioDataUrl,
-        audioDuration
+        audioDuration,
+        fileMetas
       );
       setReplyingTo(null);
     },
-    [sendMessage, replyingTo, preferences?.soundEnabled]
+    [sendMessage, replyingTo, preferences?.soundEnabled, registerFiles]
   );
+
+  const handleAddPendingFiles = useCallback(
+    (incoming: File[]) => {
+      if (incoming.length === 0) return;
+      setPendingFiles((prev) => {
+        const remaining = MAX_FILES_PER_MESSAGE - prev.length;
+        if (remaining <= 0) {
+          showToast(`You can attach at most ${MAX_FILES_PER_MESSAGE} files per message`);
+          return prev;
+        }
+        if (incoming.length > remaining) {
+          showToast(`Only the first ${remaining} files were added (max ${MAX_FILES_PER_MESSAGE})`);
+        }
+        return [...prev, ...incoming.slice(0, remaining)];
+      });
+    },
+    [showToast]
+  );
+
+  const handleRemovePendingFile = useCallback((index: number) => {
+    setPendingFiles((prev) => prev.filter((_, i) => i !== index));
+  }, []);
+
+  const handleClearPendingFiles = useCallback(() => {
+    setPendingFiles([]);
+  }, []);
+
+  useEffect(() => {
+    setPendingFiles([]);
+    setShowFiles(false);
+    setIsDraggingFiles(false);
+    dragDepthRef.current = 0;
+  }, [room.id]);
 
   const handleSaveEdit = useCallback(
     (messageId: string, content: string) => {
@@ -693,6 +757,51 @@ export function RoomChatView({
     () => new Set(onlineMembers.map((m) => m.userId)),
     [onlineMembers]
   );
+
+  const roomFiles = useMemo(() => extractRoomFiles(messages), [messages]);
+
+  const prevFileIdsRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const currentIds = new Set(roomFiles.map((item) => item.file.id));
+    const removedIds: string[] = [];
+    for (const id of prevFileIdsRef.current) {
+      if (!currentIds.has(id)) removedIds.push(id);
+    }
+    if (removedIds.length > 0) {
+      removeFilesByIds(removedIds);
+    }
+    prevFileIdsRef.current = currentIds;
+  }, [roomFiles, removeFilesByIds]);
+
+  const checkFileAvailable = useCallback(
+    (fileId: string, senderId: string) =>
+      isFileAvailable(
+        senderId,
+        currentUser.id,
+        onlineSet,
+        hasLocalFile(fileId),
+        unavailableFileIds.has(fileId)
+      ),
+    [currentUser.id, onlineSet, hasLocalFile, unavailableFileIds]
+  );
+
+  const availableFileCount = useMemo(
+    () =>
+      roomFiles.filter((item) => checkFileAvailable(item.file.id, item.senderId)).length,
+    [roomFiles, checkFileAvailable]
+  );
+
+  const activeSingleTransfer = useMemo(() => {
+    if (downloadQueueState.currentFileId) {
+      return fileTransfers[downloadQueueState.currentFileId];
+    }
+    return Object.values(fileTransfers).find(
+      (t) => t.status === "connecting" || t.status === "transferring"
+    );
+  }, [fileTransfers, downloadQueueState.currentFileId]);
+
+  const hasActiveDownload =
+    downloadQueueState.active || Boolean(activeSingleTransfer);
   const memberIdsSet = useMemo(
     () => new Set(roomMembers.map((m) => m.id)),
     [roomMembers]
@@ -752,7 +861,32 @@ export function RoomChatView({
   );
 
   return (
-    <div className="relative flex-1 flex flex-col h-full min-w-0">
+    <div
+      className="relative flex-1 flex flex-col h-full min-w-0"
+      onDragEnter={(e) => {
+        if (!e.dataTransfer?.types.includes("Files")) return;
+        e.preventDefault();
+        dragDepthRef.current += 1;
+        setIsDraggingFiles(true);
+      }}
+      onDragOver={(e) => {
+        if (!e.dataTransfer?.types.includes("Files")) return;
+        e.preventDefault();
+      }}
+      onDragLeave={(e) => {
+        if (!e.dataTransfer?.types.includes("Files")) return;
+        e.preventDefault();
+        dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+        if (dragDepthRef.current === 0) setIsDraggingFiles(false);
+      }}
+      onDrop={(e) => {
+        if (!e.dataTransfer?.files?.length) return;
+        e.preventDefault();
+        dragDepthRef.current = 0;
+        setIsDraggingFiles(false);
+        handleAddPendingFiles(Array.from(e.dataTransfer.files));
+      }}
+    >
       <div className="absolute inset-x-0 top-0 z-20">
         <ChatHeader
           roomName={room.name}
@@ -762,6 +896,9 @@ export function RoomChatView({
           status={status}
           onlineCount={onlineMembers.length}
           showMembers={showMembers}
+          showFiles={showFiles}
+          availableFileCount={availableFileCount}
+          hasActiveDownload={hasActiveDownload}
           canShareScreen={canShareScreen}
           isPresentingScreen={isPresenting}
           otherPresenterName={
@@ -786,7 +923,14 @@ export function RoomChatView({
             }
           }}
           onOpenInvite={() => setShowInviteModal(true)}
-          onToggleMembers={() => setShowMembers((v) => !v)}
+          onToggleMembers={() => {
+            setShowFiles(false);
+            setShowMembers((v) => !v);
+          }}
+          onToggleFiles={() => {
+            setShowMembers(false);
+            setShowFiles((v) => !v);
+          }}
           theme={theme}
           onToggleTheme={onToggleTheme}
           onOpenSettings={onOpenSettings}
@@ -1102,6 +1246,10 @@ export function RoomChatView({
                             onJumpToMessage={jumpToMessage}
                             onToggleReaction={toggleReaction}
                             onOpenImage={handleOpenImage}
+                            fileTransfers={fileTransfers}
+                            checkFileAvailable={checkFileAvailable}
+                            onDownloadFile={downloadFile}
+                            onCancelFileTransfer={cancelTransfer}
                           />
                         );
                       }
@@ -1188,7 +1336,11 @@ export function RoomChatView({
                 rateLimitSeq={rateLimitSeq}
                 replyingTo={replyingTo}
                 editingMessage={editingMessage}
+                pendingFiles={pendingFiles}
                 textareaRef={textareaRef}
+                onAddFiles={handleAddPendingFiles}
+                onRemovePendingFile={handleRemovePendingFile}
+                onClearPendingFiles={handleClearPendingFiles}
                 onSend={handleSend}
                 onSaveEdit={handleSaveEdit}
                 onTyping={sendTyping}
@@ -1276,6 +1428,69 @@ export function RoomChatView({
           }}
           onClose={() => setShowMembers(false)}
         />
+
+        <FilesPanel
+          open={showFiles}
+          files={roomFiles}
+          transfers={fileTransfers}
+          queueState={downloadQueueState}
+          checkFileAvailable={checkFileAvailable}
+          onDownloadFile={downloadFile}
+          onDownloadAll={downloadAll}
+          onCancelTransfer={cancelTransfer}
+          onCancelAll={cancelAllDownloads}
+          onClose={() => setShowFiles(false)}
+        />
+
+        {!showFiles && (
+          <DownloadBar
+            variant="floating"
+            queueState={downloadQueueState}
+            activeTransfer={activeSingleTransfer}
+            onOpenFiles={() => {
+              setShowMembers(false);
+              setShowFiles(true);
+            }}
+            onCancel={() => {
+              if (downloadQueueState.active) {
+                cancelAllDownloads();
+              } else if (activeSingleTransfer) {
+                cancelTransfer(activeSingleTransfer.fileId);
+              }
+            }}
+          />
+        )}
+
+        <AnimatePresence>
+          {isDraggingFiles && (
+            <motion.div
+              key="file-drop-overlay"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={fastEase}
+              className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center bg-sapphire-950/75 backdrop-blur-xs p-6"
+            >
+              <motion.div
+                initial={{ scale: 0.94 }}
+                animate={{ scale: 1 }}
+                exit={{ scale: 0.96 }}
+                transition={snappySpring}
+                className="flex flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-cobalt-400/80 bg-sapphire-900/90 px-8 py-6 text-center shadow-2xl"
+              >
+                <div className="h-11 w-11 rounded-xl bg-cobalt-500/20 text-cobalt-300 flex items-center justify-center">
+                  <UploadSimple size={24} weight="bold" />
+                </div>
+                <p className="text-sm font-semibold text-sapphire-50">
+                  Drop files to share P2P
+                </p>
+                <p className="text-xs text-sapphire-300">
+                  Up to {MAX_FILES_PER_MESSAGE} files per message
+                </p>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
       {/* Overlays */}
