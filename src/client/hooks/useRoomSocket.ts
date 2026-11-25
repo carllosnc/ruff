@@ -392,7 +392,12 @@ export function useRoomSocket(
             setCallParticipants(event.participants);
             break;
           case "RTC_SIGNAL": {
-            const channel: RtcChannel = event.channel === "call" ? "call" : "screen";
+            const channel: RtcChannel =
+              event.channel === "call"
+                ? "call"
+                : event.channel === "file"
+                ? "file"
+                : "screen";
             for (const listener of rtcSignalListenersRef.current) {
               listener(event.fromUserId, event.signal, channel);
             }
@@ -459,7 +464,8 @@ export function useRoomSocket(
       forwardedFrom?: string | null,
       imageDataUrl?: string | null,
       audioDataUrl?: string | null,
-      audioDuration?: number | null
+      audioDuration?: number | null,
+      files?: import("../../shared/types").P2PFileMeta[] | null
     ) => {
       sendEvent({
         type: "SEND_MESSAGE",
@@ -469,6 +475,7 @@ export function useRoomSocket(
         imageDataUrl,
         audioDataUrl,
         audioDuration,
+        files,
       });
     },
     [sendEvent]
