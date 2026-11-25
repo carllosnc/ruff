@@ -1,5 +1,6 @@
 import { motion } from "motion/react";
 import {
+  FolderOpen,
   GearSix,
   Moon,
   PhoneCall,
@@ -22,6 +23,9 @@ interface ChatHeaderProps {
   status: "connecting" | "connected" | "disconnected";
   onlineCount: number;
   showMembers: boolean;
+  showFiles?: boolean;
+  availableFileCount?: number;
+  hasActiveDownload?: boolean;
   canShareScreen?: boolean;
   isPresentingScreen?: boolean;
   otherPresenterName?: string | null;
@@ -33,6 +37,7 @@ interface ChatHeaderProps {
   onToggleScreenShare?: () => void;
   onOpenInvite: () => void;
   onToggleMembers: () => void;
+  onToggleFiles?: () => void;
   onOpenSettings?: () => void;
   onLeaveGuestRoom?: () => void;
 }
@@ -45,6 +50,9 @@ export function ChatHeader({
   status,
   onlineCount,
   showMembers,
+  showFiles = false,
+  availableFileCount = 0,
+  hasActiveDownload = false,
   canShareScreen = false,
   isPresentingScreen = false,
   otherPresenterName = null,
@@ -56,6 +64,7 @@ export function ChatHeader({
   onToggleScreenShare,
   onOpenInvite,
   onToggleMembers,
+  onToggleFiles,
   onOpenSettings,
   onLeaveGuestRoom,
 }: ChatHeaderProps) {
@@ -149,6 +158,32 @@ export function ChatHeader({
             }`}
           >
             <Screencast size={18} weight={isPresentingScreen ? "fill" : "bold"} />
+          </motion.button>
+        )}
+
+        {onToggleFiles && (
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.94 }}
+            onClick={onToggleFiles}
+            className={`relative h-8 px-2 rounded-lg text-xs flex items-center gap-1.5 cursor-pointer transition-colors ${
+              showFiles
+                ? "bg-sapphire-800 text-sapphire-50"
+                : hasActiveDownload
+                ? "bg-sky-500/15 text-sky-600 dark:text-sky-300 hover:bg-sky-500/25"
+                : "text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100"
+            }`}
+            title="Toggle Room Files"
+            aria-label="Toggle room files"
+            aria-expanded={showFiles}
+          >
+            <FolderOpen size={18} weight={showFiles ? "fill" : "duotone"} />
+            {availableFileCount > 0 && (
+              <span className="tabular-nums font-medium">{availableFileCount}</span>
+            )}
+            {hasActiveDownload && (
+              <span className="h-1.5 w-1.5 rounded-full bg-sky-500 dark:bg-sky-400 animate-pulse" />
+            )}
           </motion.button>
         )}
 
