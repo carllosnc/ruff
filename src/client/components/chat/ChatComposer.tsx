@@ -17,10 +17,12 @@ import {
   CodeBlock,
   Highlighter,
   Microphone,
+  Paperclip,
   PaperPlaneRight,
   Pause,
   PencilSimple,
   Play,
+  Plus,
   Smiley,
   Stop,
   TextAa,
@@ -52,6 +54,7 @@ import {
   type FormatAction,
 } from "../../lib/formatSelection";
 import { renderComposerPreviewToFragment, stripFormatting } from "../../lib/formatText";
+import { formatFileSize } from "../../lib/fileTransfer";
 import { compressClipboardImage } from "../../lib/imagePaste";
 import { fastEase, snappySpring } from "../../lib/motion";
 import { EmojiPickerPopover } from "./EmojiPickerPopover";
@@ -65,12 +68,17 @@ interface ChatComposerProps {
   rateLimitSeq?: number;
   replyingTo: ChatMessage | null;
   editingMessage: ChatMessage | null;
+  pendingFiles: File[];
   textareaRef: RefObject<HTMLDivElement | null>;
+  onAddFiles: (files: File[]) => void;
+  onRemovePendingFile: (index: number) => void;
+  onClearPendingFiles: () => void;
   onSend: (
     content: string,
     imageDataUrl?: string | null,
     audioDataUrl?: string | null,
-    audioDuration?: number | null
+    audioDuration?: number | null,
+    files?: File[]
   ) => void;
   onSaveEdit: (messageId: string, content: string) => void;
   onTyping: () => void;
@@ -114,7 +122,11 @@ export function ChatComposer({
   rateLimitSeq = 0,
   replyingTo,
   editingMessage,
+  pendingFiles,
   textareaRef,
+  onAddFiles,
+  onRemovePendingFile,
+  onClearPendingFiles,
   onSend,
   onSaveEdit,
   onTyping,
@@ -133,9 +145,12 @@ export function ChatComposer({
   const [pasteError, setPasteError] = useState<string | null>(null);
   const [showToolbar, setShowToolbar] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [hasSelection, setHasSelection] = useState(false);
   const [isComposing, setIsComposing] = useState(false);
   const emojiButtonRef = useRef<HTMLButtonElement | null>(null);
+  const moreMenuRef = useRef<HTMLDivElement | null>(null);
+  const morePopoverRef = useRef<HTMLDivElement | null>(null);
   const wasEditingRef = useRef(false);
   const isComposingRef = useRef(false);
   const prevRateLimitSeqRef = useRef(rateLimitSeq);
@@ -180,9 +195,24 @@ export function ChatComposer({
   }, []);
 
   useEffect(() => {
+    if (!showMoreMenu) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node;
+      const inButton = moreMenuRef.current?.contains(target);
+      const inPopover = morePopoverRef.current?.contains(target);
+      if (!inButton && !inPopover) {
+        setShowMoreMenu(false);
+      }
+    };
+    window.addEventListener("pointerdown", onPointerDown);
+    return () => window.removeEventListener("pointerdown", onPointerDown);
+  }, [showMoreMenu]);
+
+  useEffect(() => {
     setDraft("");
     setPendingImage(null);
     setPasteError(null);
+    setShowMoreMenu(false);
     setHasSelection(false);
     pendingSelectionRef.current = null;
     resetHistory("");
@@ -501,17 +531,19 @@ export function ChatComposer({
       return;
     }
 
-    if (!content && !pendingImage && !pendingAudio) return;
+    if (!content && !pendingImage && !pendingAudio && pendingFiles.length === 0) return;
     lastSentRef.current = { content, image: pendingImage, audio: pendingAudio };
     onSend(
       content,
       pendingImage,
       pendingAudio?.dataUrl ?? null,
-      pendingAudio?.durationSec ?? null
+      pendingAudio?.durationSec ?? null,
+      pendingFiles.length > 0 ? pendingFiles : undefined
     );
     clearComposer();
     setPendingImage(null);
     discardPendingAudio();
+    onClearPendingFiles();
     setPasteError(null);
   };
 
@@ -642,12 +674,16 @@ export function ChatComposer({
     onCancelEdit();
   };
 
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const isEditing = Boolean(editingMessage);
   const canSubmit =
     !isRecording &&
     (isEditing
       ? Boolean(draft.trim())
-      : Boolean(draft.trim()) || Boolean(pendingImage) || Boolean(pendingAudio)) &&
+      : Boolean(draft.trim()) ||
+        Boolean(pendingImage) ||
+        Boolean(pendingAudio) ||
+        pendingFiles.length > 0) &&
     connected;
   const showFloatingSelectionBar = hasSelection && !showToolbar;
 
@@ -659,7 +695,7 @@ export function ChatComposer({
       exit={{ opacity: 0, y: 6 }}
       transition={fastEase}
       onSubmit={handleSubmit}
-      className="ruff-composer-bar pointer-events-none relative px-3 sm:px-5 pb-3 sm:pb-4 pt-0 w-full max-w-[calc(38rem+1.5rem)] sm:max-w-[calc(38rem+2.5rem)] mx-auto"
+      className="ruff-composer-bar pointer-events-none relative px-2 sm:px-3 pb-2 sm:pb-2.5 pt-0 w-full max-w-[calc(38rem+1rem)] sm:max-w-[calc(38rem+1.5rem)] mx-auto"
     >
       {/* Floating Formatting Pill when text is highlighted */}
       <AnimatePresence>
@@ -701,8 +737,96 @@ export function ChatComposer({
           )}
         </AnimatePresence>
 
+        <AnimatePresence>
+          {showMoreMenu && (
+            <motion.div
+              ref={morePopoverRef}
+              key="more-options-menu"
+              initial={{ opacity: 0, y: 6, scale: 0.94 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 4, scale: 0.95 }}
+              transition={snappySpring}
+              className="pointer-events-auto absolute bottom-full left-0 mb-2.5 z-30 w-44 rounded-xl border border-sapphire-700/80 bg-sapphire-900 p-1.5 shadow-2xl flex flex-col gap-0.5"
+            >
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  setShowToolbar((v) => !v);
+                  setShowMoreMenu(false);
+                }}
+                className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                  showToolbar
+                    ? "bg-sapphire-800 text-sapphire-50"
+                    : "text-sapphire-200 hover:bg-sapphire-800/80 hover:text-sapphire-50"
+                }`}
+              >
+                <TextAa size={16} weight="bold" />
+                <span>Formatting</span>
+              </button>
+
+              {!isEditing && (
+                <button
+                  type="button"
+                  disabled={!connected}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    setShowMoreMenu(false);
+                    fileInputRef.current?.click();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-sapphire-200 hover:bg-sapphire-800/80 hover:text-sapphire-50 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-default"
+                >
+                  <Paperclip size={16} weight="bold" />
+                  <span>Attach files</span>
+                </button>
+              )}
+
+              {!isEditing && (
+                <button
+                  type="button"
+                  disabled={!connected}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    setShowMoreMenu(false);
+                    if (isRecording) {
+                      stopRecording(false);
+                    } else {
+                      startRecording();
+                    }
+                  }}
+                  className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-default ${
+                    isRecording
+                      ? "bg-rose-600/20 text-rose-400"
+                      : "text-sapphire-200 hover:bg-sapphire-800/80 hover:text-sapphire-50"
+                  }`}
+                >
+                  <Microphone size={16} weight={isRecording ? "fill" : "bold"} />
+                  <span>{isRecording ? "Stop recording" : "Voice note"}</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  setShowMoreMenu(false);
+                  setShowEmojiPicker((v) => !v);
+                }}
+                className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                  showEmojiPicker
+                    ? "bg-sapphire-800 text-sapphire-50"
+                    : "text-sapphire-200 hover:bg-sapphire-800/80 hover:text-sapphire-50"
+                }`}
+              >
+                <Smiley size={16} weight={showEmojiPicker ? "fill" : "bold"} />
+                <span>Emoji</span>
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         <div
-          className={`pointer-events-auto rounded-[20px] border bg-sapphire-850 [background-image:var(--composer-surface)] shadow-[var(--shadow-composer)] transition-colors overflow-hidden ${
+          className={`@container pointer-events-auto rounded-[20px] border bg-sapphire-850 [background-image:var(--composer-surface)] shadow-[var(--shadow-composer)] transition-colors overflow-hidden ${
             isEditing
               ? "border-amber-500/70 dark:border-amber-600/60"
               : "border-zinc-700/90 dark:border-zinc-300"
@@ -719,11 +843,11 @@ export function ChatComposer({
               transition={fastEase}
               className="overflow-hidden border-b border-zinc-700 dark:border-zinc-300 bg-sapphire-950/90"
             >
-              <div className="flex items-center justify-between gap-3 px-3.5 py-2">
-                <div className="flex items-center gap-2 min-w-0">
+              <div className="flex items-center justify-between gap-2.5 px-3 py-2">
+                <div className="flex items-center gap-2 min-w-0 flex-1">
                   <PencilSimple size={16} className="text-amber-400 dark:text-amber-600 shrink-0" />
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-semibold text-amber-300 dark:text-amber-700 leading-tight">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[11px] font-semibold text-amber-300 dark:text-amber-700 leading-tight truncate">
                       Editing message
                     </p>
                     <p className="text-xs text-sapphire-300 truncate">
@@ -752,11 +876,11 @@ export function ChatComposer({
               transition={fastEase}
               className="overflow-hidden border-b border-zinc-700 dark:border-zinc-300 bg-sapphire-950/90"
             >
-              <div className="flex items-center justify-between gap-3 px-3.5 py-2">
-                <div className="flex items-center gap-2 min-w-0">
+              <div className="flex items-center justify-between gap-2.5 px-3 py-2">
+                <div className="flex items-center gap-2 min-w-0 flex-1">
                   <ArrowBendUpLeft size={16} className="text-sapphire-200 shrink-0" />
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-semibold text-sapphire-100 leading-tight">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[11px] font-semibold text-sapphire-100 leading-tight truncate">
                       Replying to {replyingTo.user_name}
                     </p>
                     <p className="text-xs text-sapphire-300 truncate">
@@ -790,15 +914,18 @@ export function ChatComposer({
               transition={fastEase}
               className="overflow-hidden border-b border-zinc-700 dark:border-zinc-300 bg-sapphire-950/85"
             >
-              <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-                <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex items-center justify-between gap-2 px-3 py-2">
+                <div className="flex items-center gap-2 min-w-0 whitespace-nowrap">
                   <span className="h-2.5 w-2.5 rounded-full bg-rose-600 dark:bg-rose-500 animate-pulse shrink-0" />
-                  <span className="text-xs font-medium text-sapphire-100">
-                    Recording voice note
+                  <span className="hidden @[340px]:inline text-xs font-medium text-sapphire-100">
+                    Recording
                   </span>
-                  <span className="text-xs font-mono tabular-nums text-sapphire-300">
-                    {formatAudioDuration(recordingSec)} /{" "}
-                    {formatAudioDuration(MAX_AUDIO_RECORDING_SECONDS)}
+                  <span className="text-xs font-mono tabular-nums text-sapphire-200">
+                    {formatAudioDuration(recordingSec)}
+                    <span className="hidden @[380px]:inline text-sapphire-400">
+                      {" "}
+                      / {formatAudioDuration(MAX_AUDIO_RECORDING_SECONDS)}
+                    </span>
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
@@ -827,7 +954,9 @@ export function ChatComposer({
               </div>
             </motion.div>
           )}
-          {!isRecording && (pendingImage || pendingAudio || pasteError) && !isEditing && (
+          {!isRecording &&
+            (pendingImage || pendingAudio || pendingFiles.length > 0 || pasteError) &&
+            !isEditing && (
             <motion.div
               key="image-preview-banner"
               initial={{ opacity: 0, height: 0 }}
@@ -881,6 +1010,33 @@ export function ChatComposer({
                       </p>
                     </div>
                   </div>
+                ) : pendingFiles.length > 0 ? (
+                  <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none min-w-0 flex-1">
+                    {pendingFiles.map((file, idx) => (
+                      <motion.div
+                        key={`${file.name}-${file.size}-${idx}`}
+                        initial={{ opacity: 0, scale: 0.9 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.9 }}
+                        transition={fastEase}
+                        className="shrink-0 flex items-center gap-1.5 max-w-[200px] rounded-lg border border-sapphire-600/75 bg-sapphire-800 px-2.5 py-1 text-xs shadow-xs"
+                      >
+                        <Paperclip size={13} weight="bold" className="text-sky-500 dark:text-sky-400 shrink-0" />
+                        <span className="truncate text-sapphire-50 font-medium">{file.name}</span>
+                        <span className="text-[10px] font-mono text-sapphire-200 shrink-0">
+                          {formatFileSize(file.size)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => onRemovePendingFile(idx)}
+                          aria-label={`Remove ${file.name}`}
+                          className="p-0.5 rounded text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-700 transition cursor-pointer shrink-0"
+                        >
+                          <X size={12} weight="bold" />
+                        </button>
+                      </motion.div>
+                    ))}
+                  </div>
                 ) : (
                   <span className="text-xs font-medium text-rose-400 dark:text-rose-600">{pasteError}</span>
                 )}
@@ -889,6 +1045,7 @@ export function ChatComposer({
                   onClick={() => {
                     setPendingImage(null);
                     discardPendingAudio();
+                    onClearPendingFiles();
                     setPasteError(null);
                   }}
                   aria-label="Remove attachment"
@@ -932,8 +1089,46 @@ export function ChatComposer({
           )}
         </AnimatePresence>
 
-        {/* Single-Row Composer: [Aa] [Textarea] [Smiley] [Send] */}
+        {/* Responsive Single-Row Composer: [+] [Textarea] [Send] when narrow, full actions when wide */}
+        <div className="@container relative">
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          className="hidden"
+          onChange={(e) => {
+            const files = e.target.files ? Array.from(e.target.files) : [];
+            if (files.length > 0) onAddFiles(files);
+            e.target.value = "";
+          }}
+        />
         <div className="flex items-end gap-1.5 px-2 py-2">
+          {/* Compact "+" menu trigger for narrow containers */}
+          <div ref={moreMenuRef} className="relative @[430px]:hidden shrink-0">
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.92 }}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => setShowMoreMenu((v) => !v)}
+              title="More options"
+              aria-label="More options"
+              aria-expanded={showMoreMenu}
+              className={`h-8.5 w-8.5 rounded-xl transition-colors cursor-pointer flex items-center justify-center ${
+                showMoreMenu || showToolbar || pendingFiles.length > 0 || isRecording || showEmojiPicker
+                  ? "bg-zinc-700/90 dark:bg-zinc-200 text-sapphire-50 ring-1 ring-inset ring-zinc-500/60 dark:ring-zinc-400/70"
+                  : "text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-700/65"
+              }`}
+            >
+              <motion.span
+                animate={{ rotate: showMoreMenu ? 45 : 0 }}
+                transition={snappySpring}
+                className="flex items-center justify-center"
+              >
+                <Plus size={19} weight="bold" />
+              </motion.span>
+            </motion.button>
+          </div>
+
           <motion.button
             type="button"
             whileTap={{ scale: 0.92 }}
@@ -942,7 +1137,7 @@ export function ChatComposer({
             title="Toggle text formatting"
             aria-label="Toggle text formatting"
             aria-expanded={showToolbar}
-            className={`h-8.5 w-8.5 rounded-xl transition-colors cursor-pointer shrink-0 flex items-center justify-center ${
+            className={`hidden @[430px]:flex h-8.5 w-8.5 rounded-xl transition-colors cursor-pointer shrink-0 items-center justify-center ${
               showToolbar
                 ? "bg-zinc-700/90 dark:bg-zinc-200 text-sapphire-50 ring-1 ring-inset ring-zinc-500/60 dark:ring-zinc-400/70"
                 : "text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-700/65"
@@ -955,7 +1150,7 @@ export function ChatComposer({
             {!draft && !isComposing && (
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0.5 top-1 truncate text-base leading-[1.55] tracking-[-0.006em] text-sapphire-400 select-none"
+                className="pointer-events-none absolute inset-x-0.5 top-1 truncate text-sm leading-[1.55] tracking-[-0.006em] text-sapphire-400 select-none"
               >
                 {isEditing ? "Edit your message..." : "Message..."}
               </div>
@@ -987,7 +1182,7 @@ export function ChatComposer({
               onBlur={() => setHasSelection(false)}
               onPaste={handlePaste}
               onKeyDown={handleKeyDown}
-              className="relative z-10 w-full min-h-[1.55em] max-h-36 overflow-y-auto scrollbar-none text-base leading-[1.55] tracking-[-0.006em] text-sapphire-50 caret-sapphire-50 selection:bg-sapphire-500/30 whitespace-pre-wrap [overflow-wrap:anywhere] focus:outline-none"
+              className="relative z-10 w-full min-h-[1.55em] max-h-36 overflow-y-auto scrollbar-none text-sm leading-[1.55] tracking-[-0.006em] text-sapphire-50 caret-sapphire-50 selection:bg-sapphire-500/30 whitespace-pre-wrap [overflow-wrap:anywhere] focus:outline-none"
             />
           </div>
 
@@ -997,11 +1192,29 @@ export function ChatComposer({
                 type="button"
                 whileTap={{ scale: 0.92 }}
                 onMouseDown={(e) => e.preventDefault()}
+                onClick={() => fileInputRef.current?.click()}
+                disabled={!connected}
+                title="Attach P2P files"
+                aria-label="Attach P2P files"
+                className={`hidden @[430px]:flex h-8.5 w-8.5 rounded-xl transition-colors cursor-pointer items-center justify-center disabled:opacity-45 disabled:cursor-default ${
+                  pendingFiles.length > 0
+                    ? "bg-sky-500/18 text-sky-600 dark:text-sky-400 ring-1 ring-inset ring-sky-500/35"
+                    : "text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-700/65"
+                }`}
+              >
+                <Paperclip size={19} weight="bold" />
+              </motion.button>
+            )}
+            {!isEditing && (
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.92 }}
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => (isRecording ? stopRecording(false) : startRecording())}
                 disabled={!connected}
                 title={isRecording ? "Stop recording" : "Record voice note"}
                 aria-label={isRecording ? "Stop recording" : "Record voice note"}
-                className={`h-8.5 w-8.5 rounded-xl transition-colors cursor-pointer flex items-center justify-center disabled:opacity-45 disabled:cursor-default ${
+                className={`hidden @[430px]:flex h-8.5 w-8.5 rounded-xl transition-colors cursor-pointer items-center justify-center disabled:opacity-45 disabled:cursor-default ${
                   isRecording
                     ? "bg-rose-600 hover:bg-rose-500 text-white shadow-xs ring-1 ring-inset ring-rose-400/35"
                     : "text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-700/65"
@@ -1019,7 +1232,7 @@ export function ChatComposer({
               title="Insert emoji"
               aria-label="Insert emoji"
               aria-expanded={showEmojiPicker}
-              className={`h-8.5 w-8.5 rounded-xl transition-colors cursor-pointer flex items-center justify-center ${
+              className={`hidden @[430px]:flex h-8.5 w-8.5 rounded-xl transition-colors cursor-pointer items-center justify-center ${
                 showEmojiPicker
                   ? "bg-zinc-700/90 dark:bg-zinc-200 text-sapphire-50 ring-1 ring-inset ring-zinc-500/60 dark:ring-zinc-400/70"
                   : "text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-700/65"
@@ -1027,7 +1240,6 @@ export function ChatComposer({
             >
               <Smiley size={19} weight={showEmojiPicker ? "fill" : "bold"} />
             </motion.button>
-          </div>
 
           <AnimatePresence initial={false}>
             {rateLimitAlert && (
@@ -1053,7 +1265,7 @@ export function ChatComposer({
             whileTap={canSubmit ? { scale: 0.92 } : undefined}
             disabled={!canSubmit}
             aria-label={isEditing ? "Save edit" : "Send message"}
-            className="h-8.5 w-8.5 rounded-xl flex items-center justify-center bg-sapphire-50 hover:bg-sapphire-200 text-sapphire-900 disabled:bg-zinc-800 disabled:text-zinc-500 dark:disabled:bg-zinc-200 dark:disabled:text-zinc-500 disabled:cursor-default cursor-pointer transition-colors shrink-0"
+            className="h-8.5 w-8.5 rounded-xl flex items-center justify-center bg-sapphire-50 hover:bg-sapphire-200 text-sapphire-900 disabled:bg-zinc-800 disabled:text-zinc-500 dark:disabled:bg-zinc-200 dark:disabled:text-zinc-500 disabled:cursor-default cursor-pointer transition-colors shrink-0 ml-0.5"
           >
             {isEditing ? (
               <Check size={17} weight="bold" />
@@ -1061,6 +1273,8 @@ export function ChatComposer({
               <PaperPlaneRight size={16} weight="fill" className="translate-x-[0.5px]" />
             )}
           </motion.button>
+          </div>
+        </div>
         </div>
       </div>
       </div>
