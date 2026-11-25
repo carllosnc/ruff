@@ -27,6 +27,7 @@ import { copyToClipboard } from "../lib/clipboard";
 import { formatDateSeparator, getDateKey } from "../lib/dates";
 import { extractRoomFiles, isFileAvailable } from "../lib/fileTransfer";
 import { setUnreadFavicon } from "../lib/favicon";
+import { compressClipboardImage } from "../lib/imagePaste";
 import { fastEase, gentleSpring, popSpring, snappySpring } from "../lib/motion";
 import { playMessageChime } from "../lib/preferences";
 import type { ThemeMode } from "../lib/theme";
@@ -46,6 +47,7 @@ import { MembersPanel, type RoomMemberItem } from "./chat/MembersPanel";
 import { FilesPanel } from "./chat/FilesPanel";
 import { DownloadBar } from "./chat/DownloadBar";
 import { ImageCarouselModal, type ChatImageItem } from "./chat/ImageCarouselModal";
+import { SendFilesModal } from "./chat/SendFilesModal";
 import { CallStage, type CallChatPreview } from "./chat/CallStage";
 import { ScreenShareStage } from "./chat/ScreenShareStage";
 
@@ -736,6 +738,49 @@ export function RoomChatView({
   const handleClearPendingFiles = useCallback(() => {
     setPendingFiles([]);
   }, []);
+
+  const handleSendPendingFiles = useCallback(
+    async (caption: string, sendAsDocuments: boolean) => {
+      if (status !== "connected") {
+        showToast("Not connected to room");
+        return;
+      }
+      if (pendingFiles.length === 0) return;
+
+      const imageFiles = sendAsDocuments
+        ? []
+        : pendingFiles.filter((f) => f.type.startsWith("image/"));
+      const p2pFiles = sendAsDocuments
+        ? pendingFiles
+        : pendingFiles.filter((f) => !f.type.startsWith("image/"));
+
+      if (imageFiles.length === 0) {
+        handleSend(caption, null, null, null, p2pFiles);
+        setPendingFiles([]);
+        return;
+      }
+
+      try {
+        const compressedImages = await Promise.all(
+          imageFiles.map((file) => compressClipboardImage(file))
+        );
+        handleSend(
+          caption,
+          compressedImages[0],
+          null,
+          null,
+          p2pFiles.length > 0 ? p2pFiles : undefined
+        );
+        for (let i = 1; i < compressedImages.length; i++) {
+          handleSend("", compressedImages[i], null, null, undefined);
+        }
+        setPendingFiles([]);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "Could not process image");
+      }
+    },
+    [status, pendingFiles, handleSend, showToast]
+  );
 
   useEffect(() => {
     setPendingFiles([]);
@@ -1556,6 +1601,14 @@ export function RoomChatView({
         activeIndex={activeImageIndex}
         onChangeIndex={setActiveImageIndex}
         onClose={() => setActiveImageIndex(null)}
+      />
+
+      <SendFilesModal
+        files={pendingFiles}
+        onAddFiles={handleAddPendingFiles}
+        onRemoveFile={handleRemovePendingFile}
+        onClose={handleClearPendingFiles}
+        onSend={handleSendPendingFiles}
       />
     </div>
   );
