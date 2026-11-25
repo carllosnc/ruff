@@ -35,6 +35,7 @@ interface MessageItemProps {
   isSelected: boolean;
   isHighlighted: boolean;
   compact?: boolean;
+  splitView?: boolean;
   registerRef: (id: string, el: HTMLDivElement | null) => void;
   onToggleSelect: (id: string) => void;
   onOpenContextMenu: (messageId: string, x: number, y: number) => void;
@@ -54,6 +55,7 @@ export const MessageItem = memo(function MessageItem({
   isSelected,
   isHighlighted,
   compact = false,
+  splitView = false,
   registerRef,
   onToggleSelect,
   onOpenContextMenu,
@@ -259,8 +261,12 @@ export const MessageItem = memo(function MessageItem({
         }}
         className={`${
           hasWideEmbed
-            ? "w-full max-w-[85%] sm:max-w-[76%]"
-            : "max-w-[78%] sm:max-w-[70%]"
+            ? splitView
+              ? "w-full max-w-[92%]"
+              : "w-full max-w-[85%] sm:max-w-[76%]"
+            : splitView
+            ? "max-w-[88%]"
+            : "max-w-[84%] sm:max-w-[70%]"
         } min-w-0 transition-all duration-200 ${cardRadiusClass} ${
           isHighlighted
             ? "bg-cobalt-500/20 ring-1 ring-inset ring-cobalt-400/60"

@@ -10,6 +10,7 @@ interface AvatarProps {
   rounded?: "lg" | "full";
   online?: boolean;
   title?: string;
+  className?: string;
 }
 
 const SIZE_CLASSES = {
@@ -35,6 +36,7 @@ export function Avatar({
   rounded = "full",
   online,
   title,
+  className,
 }: AvatarProps) {
   const resolvedUrl = getAvatarUrl(src, seed ?? name);
   const [imgError, setImgError] = useState(false);
@@ -49,7 +51,7 @@ export function Avatar({
   const avatarEl = (
     <div
       title={title ?? name}
-      className={`${SIZE_CLASSES[size]} ${VARIANT_CLASSES[variant]} ${radiusClass} relative overflow-hidden flex items-center justify-center shrink-0 select-none`}
+      className={`${className ?? SIZE_CLASSES[size]} ${VARIANT_CLASSES[variant]} ${radiusClass} relative overflow-hidden flex items-center justify-center shrink-0 select-none`}
     >
       {!imgError ? (
         <img

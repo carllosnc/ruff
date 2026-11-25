@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import type { Env } from "../env";
 import type {
+  CallParticipant,
   ChatMessage,
   MessageEmbed,
   OnlineMember,
@@ -460,6 +461,7 @@ export class RoomDO extends DurableObject<Env> {
 
     const initialHistory = this.getRecentMessages(50);
     const activeScreenShare = await this.ctx.storage.get<ScreenShareState>("screen_share");
+    const callParticipants = await this.getActiveCallParticipants();
     const initPayload: WsServerEvent = {
       type: "INIT",
       messages: initialHistory.messages,
@@ -469,6 +471,7 @@ export class RoomDO extends DurableObject<Env> {
       ownerId: meta?.owner_id ?? "",
       ...(pendingJoinRequests ? { pendingJoinRequests } : {}),
       screenShare: activeScreenShare ?? null,
+      callParticipants,
     };
     server.send(JSON.stringify(initPayload));
 
@@ -1001,6 +1004,7 @@ export class RoomDO extends DurableObject<Env> {
             stoppedByHost: true,
           });
         }
+        await this.removeCallParticipant(targetUserId);
         this.broadcast({
           type: "USER_LEFT",
           userId: targetUserId,
@@ -1043,6 +1047,56 @@ export class RoomDO extends DurableObject<Env> {
           presenterId: existing.presenterId,
           stoppedByHost: isHost && existing.presenterId !== attachment.userId,
         });
+        break;
+      }
+
+      case "CALL_JOIN": {
+        const current = await this.getActiveCallParticipants();
+        const existingIdx = current.findIndex((p) => p.userId === attachment.userId);
+        const participant: CallParticipant = {
+          userId: attachment.userId,
+          displayName: attachment.displayName,
+          muted: Boolean(event.muted),
+          cameraOn: Boolean(event.cameraOn),
+          speaking: false,
+          joinedAt: existingIdx >= 0 ? current[existingIdx].joinedAt : Date.now(),
+        };
+        const next =
+          existingIdx >= 0
+            ? current.map((p, i) => (i === existingIdx ? participant : p))
+            : [...current, participant];
+        await this.ctx.storage.put("call_participants", next);
+        this.broadcast({ type: "CALL_PARTICIPANTS_UPDATED", participants: next });
+        break;
+      }
+
+      case "CALL_LEAVE": {
+        await this.removeCallParticipant(attachment.userId);
+        break;
+      }
+
+      case "CALL_STATE_UPDATE": {
+        const current = await this.getActiveCallParticipants();
+        const idx = current.findIndex((p) => p.userId === attachment.userId);
+        if (idx === -1) break;
+        const prev = current[idx];
+        const nextMuted =
+          typeof event.muted === "boolean" ? event.muted : prev.muted;
+        const nextSpeaking = nextMuted
+          ? false
+          : typeof event.speaking === "boolean"
+          ? event.speaking
+          : Boolean(prev.speaking);
+        const updated: CallParticipant = {
+          ...prev,
+          displayName: attachment.displayName,
+          muted: nextMuted,
+          cameraOn: typeof event.cameraOn === "boolean" ? event.cameraOn : prev.cameraOn,
+          speaking: nextSpeaking,
+        };
+        const next = current.map((p, i) => (i === idx ? updated : p));
+        await this.ctx.storage.put("call_participants", next);
+        this.broadcast({ type: "CALL_PARTICIPANTS_UPDATED", participants: next });
         break;
       }
 
@@ -1112,6 +1166,7 @@ export class RoomDO extends DurableObject<Env> {
           presenterId: attachment.userId,
         });
       }
+      await this.removeCallParticipant(attachment.userId);
       this.broadcast({ type: "USER_LEFT", userId: attachment.userId });
     }
 
@@ -1127,6 +1182,36 @@ export class RoomDO extends DurableObject<Env> {
     this.sql.exec("DELETE FROM reactions; DELETE FROM messages; DELETE FROM join_requests; DELETE FROM kicked_users;");
     await this.ctx.storage.delete("room_meta");
     await this.ctx.storage.delete("screen_share");
+    await this.ctx.storage.delete("call_participants");
+  }
+
+  private async getActiveCallParticipants(): Promise<CallParticipant[]> {
+    const current =
+      (await this.ctx.storage.get<CallParticipant[]>("call_participants")) ?? [];
+    if (current.length === 0) return [];
+    const onlineIds = new Set(this.getOnlineMembers().map((m) => m.userId));
+    const active = current.filter((p) => onlineIds.has(p.userId));
+    if (active.length !== current.length) {
+      if (active.length === 0) {
+        await this.ctx.storage.delete("call_participants");
+      } else {
+        await this.ctx.storage.put("call_participants", active);
+      }
+    }
+    return active;
+  }
+
+  private async removeCallParticipant(userId: string): Promise<void> {
+    const current =
+      (await this.ctx.storage.get<CallParticipant[]>("call_participants")) ?? [];
+    if (!current.some((p) => p.userId === userId)) return;
+    const next = current.filter((p) => p.userId !== userId);
+    if (next.length === 0) {
+      await this.ctx.storage.delete("call_participants");
+    } else {
+      await this.ctx.storage.put("call_participants", next);
+    }
+    this.broadcast({ type: "CALL_PARTICIPANTS_UPDATED", participants: next });
   }
 
   private isUserKicked(userId: string): boolean {

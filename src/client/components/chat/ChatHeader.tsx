@@ -1,5 +1,15 @@
 import { motion } from "motion/react";
-import { GearSix, Moon, Screencast, SignOut, Sun, UserPlus, UsersThree } from "@phosphor-icons/react";
+import {
+  GearSix,
+  Moon,
+  PhoneCall,
+  PhoneDisconnect,
+  Screencast,
+  SignOut,
+  Sun,
+  UserPlus,
+  UsersThree,
+} from "@phosphor-icons/react";
 import type { ThemeMode } from "../../lib/theme";
 import { Avatar } from "../ui/Avatar";
 import { RuffLogo } from "../ui/RuffLogo";
@@ -15,8 +25,11 @@ interface ChatHeaderProps {
   canShareScreen?: boolean;
   isPresentingScreen?: boolean;
   otherPresenterName?: string | null;
+  inCall?: boolean;
+  callCount?: number;
   theme?: ThemeMode;
   onToggleTheme?: () => void;
+  onToggleCall?: () => void;
   onToggleScreenShare?: () => void;
   onOpenInvite: () => void;
   onToggleMembers: () => void;
@@ -35,8 +48,11 @@ export function ChatHeader({
   canShareScreen = false,
   isPresentingScreen = false,
   otherPresenterName = null,
+  inCall = false,
+  callCount = 0,
   theme = "dark",
   onToggleTheme,
+  onToggleCall,
   onToggleScreenShare,
   onOpenInvite,
   onToggleMembers,
@@ -44,14 +60,14 @@ export function ChatHeader({
   onLeaveGuestRoom,
 }: ChatHeaderProps) {
   return (
-    <header className="h-14 shrink-0 px-3 sm:px-5 grid grid-cols-[1fr_auto_1fr] items-center gap-2 bg-sapphire-925/85 backdrop-blur-xl border-b border-sapphire-800/80">
+    <header className="h-14 shrink-0 px-2.5 sm:px-5 flex items-center justify-between gap-2 sm:grid sm:grid-cols-[1fr_auto_1fr] bg-sapphire-925/85 backdrop-blur-xl border-b border-sapphire-800/80">
       {/* Left: Ruff Logo */}
-      <div className="flex items-center gap-2.5 min-w-0 justify-self-start">
-        <RuffLogo className="h-5 sm:h-5.5 w-auto" />
+      <div className="flex items-center gap-2 min-w-0 shrink-0 sm:justify-self-start">
+        <RuffLogo className="h-4 sm:h-5.5 w-auto" />
       </div>
 
       {/* Center: Room Name & Invite */}
-      <div className="flex items-center justify-center gap-2 min-w-0 max-w-[46vw] sm:max-w-md justify-self-center">
+      <div className="flex items-center justify-start sm:justify-center gap-1.5 sm:gap-2 min-w-0 flex-1 sm:flex-none sm:max-w-md sm:justify-self-center">
         {isDm && (
           <Avatar
             name={roomName}
@@ -76,15 +92,42 @@ export function ChatHeader({
             onClick={onOpenInvite}
             title="Invite to room"
             aria-label="Invite to room"
-            className="h-7 w-7 rounded-lg bg-cobalt-500/15 hover:bg-cobalt-500/25 text-sky-600 dark:text-cobalt-300 flex items-center justify-center cursor-pointer transition-colors shrink-0"
+            className="h-6.5 w-6.5 sm:h-7 sm:w-7 rounded-lg bg-cobalt-500/15 hover:bg-cobalt-500/25 text-sky-600 dark:text-cobalt-300 flex items-center justify-center cursor-pointer transition-colors shrink-0"
           >
-            <UserPlus size={16} weight="bold" />
+            <UserPlus size={15} weight="bold" />
           </motion.button>
         )}
       </div>
 
       {/* Right: Actions */}
-      <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 justify-self-end">
+      <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0 sm:justify-self-end">
+        {onToggleCall && (
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.94 }}
+            onClick={onToggleCall}
+            disabled={status !== "connected"}
+            title={inCall ? "Leave call" : "Join audio/video call"}
+            aria-label={inCall ? "Leave call" : "Join audio/video call"}
+            className={`h-8 px-2 rounded-lg text-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-default ${
+              inCall
+                ? "bg-emerald-500/18 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/28 ring-1 ring-inset ring-emerald-500/35"
+                : callCount > 0
+                ? "bg-cobalt-500/15 text-cobalt-600 dark:text-cobalt-300 hover:bg-cobalt-500/25"
+                : "text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100"
+            }`}
+          >
+            {inCall ? (
+              <PhoneDisconnect size={17} weight="bold" />
+            ) : (
+              <PhoneCall size={17} weight="bold" />
+            )}
+            {callCount > 0 && (
+              <span className="tabular-nums font-medium">{callCount}</span>
+            )}
+          </motion.button>
+        )}
+
         {canShareScreen && onToggleScreenShare && (
           <motion.button
             type="button"
@@ -99,7 +142,7 @@ export function ChatHeader({
                 : "Share screen"
             }
             aria-label={isPresentingScreen ? "Stop sharing screen" : "Share screen"}
-            className={`h-8 w-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-default ${
+            className={`hidden sm:flex h-8 w-8 rounded-lg items-center justify-center transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-default ${
               isPresentingScreen
                 ? "bg-rose-500/15 text-rose-500 dark:text-rose-400 hover:bg-rose-500/25"
                 : "text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100"

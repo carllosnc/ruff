@@ -16,6 +16,7 @@ import {
 } from "@phosphor-icons/react";
 import type { ChatMessage, FriendUser, Room, User, UserPreferences } from "../../shared/types";
 import { useRoomSocket } from "../hooks/useRoomSocket";
+import { useMediaCall } from "../hooks/useMediaCall";
 import { useScreenShare } from "../hooks/useScreenShare";
 import { useToast } from "../hooks/useToast";
 import { api } from "../lib/api";
@@ -39,6 +40,7 @@ import { SelectionActionBar } from "./chat/SelectionActionBar";
 import { ChatComposer } from "./chat/ChatComposer";
 import { MembersPanel, type RoomMemberItem } from "./chat/MembersPanel";
 import { ImageCarouselModal, type ChatImageItem } from "./chat/ImageCarouselModal";
+import { CallStage, type CallChatPreview } from "./chat/CallStage";
 import { ScreenShareStage } from "./chat/ScreenShareStage";
 
 interface Props {
@@ -135,6 +137,7 @@ export function RoomChatView({
     pendingJoinRequests,
     typingUsers,
     screenShare,
+    callParticipants,
     status,
     sendMessage,
     editMessage,
@@ -147,12 +150,123 @@ export function RoomChatView({
     removeMember,
     startScreenShare,
     stopScreenShare,
+    joinCall,
+    leaveCall,
+    updateCallState,
     sendRtcSignal,
     subscribeRtcSignal,
     loadOlderMessages,
     loadUntilMessage,
     clearPendingJump,
   } = useRoomSocket(room.id, currentUser.id, handleSocketError, handleSocketKicked);
+
+  const {
+    inCall,
+    isMuted,
+    isCameraOn,
+    localStream: callLocalStream,
+    remoteStreams: callRemoteStreams,
+    speakingMap,
+    startCall,
+    endCall,
+    toggleMute,
+    toggleCamera,
+  } = useMediaCall({
+    currentUserId: currentUser.id,
+    callParticipants,
+    connected: status === "connected",
+    preferredAudioDeviceId: preferences?.preferredAudioDeviceId,
+    preferredVideoDeviceId: preferences?.preferredVideoDeviceId,
+    joinCall,
+    leaveCall,
+    updateCallState,
+    sendRtcSignal,
+    subscribeRtcSignal,
+    onError: showToast,
+  });
+
+  const isCallVisible = inCall || callParticipants.length > 0;
+  const [callChatOpen, setCallChatOpen] = useState(true);
+  const [mobileCallTab, setMobileCallTab] = useState<"call" | "chat">("call");
+  const [callChatUnread, setCallChatUnread] = useState(0);
+  const [callChatPreview, setCallChatPreview] = useState<CallChatPreview | null>(null);
+  const callChatPreviewTimerRef = useRef<number | undefined>(undefined);
+  const prevScreenShareActiveRef = useRef(false);
+
+  // Auto-collapse chat on desktop when screen sharing starts during a call
+  useEffect(() => {
+    const active = Boolean(screenShare);
+    if (isCallVisible && active && !prevScreenShareActiveRef.current) {
+      setCallChatOpen(false);
+    }
+    prevScreenShareActiveRef.current = active;
+  }, [isCallVisible, screenShare]);
+
+  // Reset call chat UI state when call ends
+  useEffect(() => {
+    if (!isCallVisible) {
+      setCallChatOpen(true);
+      setMobileCallTab("call");
+      setCallChatUnread(0);
+      setCallChatPreview(null);
+    }
+  }, [isCallVisible]);
+
+  // Keep chat pinned to bottom across call/drawer/tab layout transitions when already at bottom
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => {
+      if (isNearBottomRef.current) {
+        el.scrollTop = el.scrollHeight;
+        setShowScrollDown(false);
+      }
+    });
+    ro.observe(el);
+    if (el.firstElementChild) {
+      ro.observe(el.firstElementChild);
+    }
+    return () => ro.disconnect();
+  }, [initialized]);
+
+  useEffect(() => {
+    if (!isNearBottomRef.current) return;
+    const pin = () => {
+      const el = scrollContainerRef.current;
+      if (el && isNearBottomRef.current) {
+        el.scrollTop = el.scrollHeight;
+        setShowScrollDown(false);
+      }
+    };
+    const rafId = requestAnimationFrame(pin);
+    const timerId = window.setTimeout(pin, 340);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.clearTimeout(timerId);
+    };
+  }, [isCallVisible, callChatOpen, mobileCallTab]);
+
+  // Clear unread badge when chat becomes visible
+  useEffect(() => {
+    if (callChatOpen) {
+      setCallChatUnread(0);
+      setCallChatPreview(null);
+    }
+  }, [callChatOpen]);
+
+  useEffect(() => {
+    if (mobileCallTab === "chat") {
+      setCallChatUnread(0);
+    }
+  }, [mobileCallTab]);
+
+  useEffect(() => {
+    return () => {
+      if (callChatPreviewTimerRef.current !== undefined) {
+        window.clearTimeout(callChatPreviewTimerRef.current);
+      }
+    };
+  }, []);
 
   const {
     canShareScreen,
@@ -369,6 +483,23 @@ export function RoomChatView({
       ) {
         if (isNearBottomRef.current && (document.hidden || !document.hasFocus())) {
           setTabUnreadCount((c) => c + addedCount);
+        }
+        if (isCallVisible && (!callChatOpen || mobileCallTab !== "chat")) {
+          setCallChatUnread((c) => c + addedCount);
+          if (!callChatOpen) {
+            setCallChatPreview({
+              id: latest.id,
+              userName: latest.user_name,
+              content: latest.content || "Sent an attachment",
+            });
+            if (callChatPreviewTimerRef.current !== undefined) {
+              window.clearTimeout(callChatPreviewTimerRef.current);
+            }
+            callChatPreviewTimerRef.current = window.setTimeout(() => {
+              setCallChatPreview(null);
+              callChatPreviewTimerRef.current = undefined;
+            }, 4200);
+          }
         }
         if (preferences?.soundEnabled !== false) {
           playMessageChime();
@@ -638,6 +769,15 @@ export function RoomChatView({
               ? screenShare.presenterName
               : null
           }
+          inCall={inCall}
+          callCount={callParticipants.length}
+          onToggleCall={() => {
+            if (inCall) {
+              endCall();
+            } else {
+              void startCall();
+            }
+          }}
           onToggleScreenShare={() => {
             if (isPresenting) {
               stopSharing();
@@ -674,10 +814,62 @@ export function RoomChatView({
         />
       </div>
 
-      <div className="relative flex-1 flex min-h-0">
-        <div className="relative flex-1 flex flex-col min-w-0">
+      <div className="relative flex-1 flex flex-col md:flex-row min-h-0">
+        {isCallVisible && (
+          <div className="md:hidden shrink-0 pt-14 px-3 pb-2 bg-sapphire-925/85 border-b border-sapphire-800/80 flex items-center gap-2 z-10">
+            <button
+              type="button"
+              onClick={() => setMobileCallTab("call")}
+              className={`flex-1 h-9 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                mobileCallTab === "call"
+                  ? "bg-cobalt-500 text-white shadow-sm"
+                  : "bg-sapphire-850 text-sapphire-300 hover:text-sapphire-100"
+              }`}
+            >
+              Call ({callParticipants.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileCallTab("chat")}
+              className={`flex-1 h-9 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                mobileCallTab === "chat"
+                  ? "bg-cobalt-500 text-white shadow-sm"
+                  : "bg-sapphire-850 text-sapphire-300 hover:text-sapphire-100"
+              }`}
+            >
+              <span>Chat</span>
+              {callChatUnread > 0 && mobileCallTab !== "chat" && (
+                <span className="min-w-4.5 h-4.5 px-1 rounded-full bg-rose-600 text-[10px] font-bold tabular-nums text-white flex items-center justify-center">
+                  {callChatUnread > 99 ? "99+" : callChatUnread}
+                </span>
+              )}
+            </button>
+          </div>
+        )}
+
+        <div
+          aria-hidden={isCallVisible && !callChatOpen && mobileCallTab !== "chat"}
+          className={`relative flex-col min-h-0 overflow-hidden transition-[width,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            isCallVisible
+              ? `${mobileCallTab === "chat" ? "flex flex-1 w-full min-w-0" : "hidden"} ${
+                  callChatOpen
+                    ? "md:flex md:w-[360px] lg:w-[400px] md:opacity-100 md:flex-none md:order-1"
+                    : "md:flex md:w-0 md:opacity-0 md:pointer-events-none md:flex-none md:order-1"
+                }`
+              : "flex flex-1 w-full min-w-0"
+          }`}
+        >
+          <div
+            className={`relative flex-1 min-h-0 flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              isCallVisible
+                ? `w-full md:w-[360px] lg:w-[400px] md:shrink-0 ${
+                    callChatOpen ? "md:translate-x-0" : "md:-translate-x-4"
+                  }`
+                : "w-full min-w-0"
+            }`}
+          >
           <AnimatePresence>
-            {screenShare && (
+            {!isCallVisible && screenShare && (
               <ScreenShareStage
                 key={screenShare.presenterId}
                 screenShare={screenShare}
@@ -782,9 +974,9 @@ export function RoomChatView({
             <div
               ref={scrollContainerRef}
               onScroll={handleFeedScroll}
-              className={`flex-1 overflow-y-auto overflow-x-hidden px-3 sm:px-5 pb-38 sm:[scrollbar-gutter:stable_both-edges] ${
-                pinnedMessages.length > 0 ? "pt-32" : "pt-18"
-              }`}
+              className={`flex-1 overflow-y-auto overflow-x-hidden px-3 sm:px-4 pb-38 ${
+                isCallVisible ? "" : "sm:[scrollbar-gutter:stable_both-edges]"
+              } ${pinnedMessages.length > 0 ? "pt-32" : "pt-18"}`}
             >
               {!initialized ? null : messages.length === 0 ? (
                 <motion.div
@@ -903,6 +1095,7 @@ export function RoomChatView({
                             isSelected={selectedIds.has(msg.id)}
                             isHighlighted={highlightedMsgId === msg.id}
                             compact={Boolean(preferences?.compactMode)}
+                            splitView={isCallVisible}
                             registerRef={registerMessageRef}
                             onToggleSelect={toggleSelectMessage}
                             onOpenContextMenu={handleOpenContextMenu}
@@ -1005,7 +1198,70 @@ export function RoomChatView({
             )}
           </AnimatePresence>
           </div>
+          </div>
         </div>
+
+        <AnimatePresence initial={false}>
+          {isCallVisible && (
+            <motion.div
+              key="call-stage-wrapper"
+              initial={{ opacity: 0, flexGrow: 0.001 }}
+              animate={{ opacity: 1, flexGrow: 1 }}
+              exit={{
+                opacity: 0,
+                flexGrow: 0.001,
+                transition: { duration: 0.26, ease: [0.22, 1, 0.36, 1] },
+              }}
+              transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+              className={`w-full md:w-auto min-w-0 flex-1 md:pt-14 md:flex md:order-2 overflow-hidden ${
+                mobileCallTab === "call" ? "flex" : "hidden"
+              }`}
+            >
+              <CallStage
+                participants={callParticipants}
+                currentUserId={currentUser.id}
+                inCall={inCall}
+                isMuted={isMuted}
+                isCameraOn={isCameraOn}
+                localStream={callLocalStream}
+                remoteStreams={callRemoteStreams}
+                speakingMap={speakingMap}
+                screenShare={screenShare}
+                screenShareStream={screenShareStream}
+                isPresentingScreen={isPresenting}
+                canShareScreen={canShareScreen}
+                otherPresenterName={
+                  screenShare && screenShare.presenterId !== currentUser.id
+                    ? screenShare.presenterName
+                    : null
+                }
+                isHost={currentUser.id === effectiveOwnerId}
+                chatOpen={callChatOpen}
+                chatUnreadCount={callChatUnread}
+                chatPreview={callChatPreview}
+                onJoinCall={() => void startCall()}
+                onLeaveCall={endCall}
+                onToggleMute={() => void toggleMute()}
+                onToggleCamera={() => void toggleCamera()}
+                onToggleScreenShare={() => {
+                  if (isPresenting) {
+                    stopSharing();
+                  } else {
+                    void startSharing();
+                  }
+                }}
+                onStopScreenShare={() => {
+                  if (isPresenting) {
+                    stopSharing();
+                  } else {
+                    forceStopSharing();
+                  }
+                }}
+                onToggleChat={() => setCallChatOpen((v) => !v)}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         <MembersPanel
           open={showMembers}

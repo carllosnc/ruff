@@ -145,6 +145,15 @@ export interface ScreenShareState {
   startedAt: number;
 }
 
+export interface CallParticipant {
+  userId: string;
+  displayName: string;
+  muted: boolean;
+  cameraOn: boolean;
+  speaking?: boolean;
+  joinedAt: number;
+}
+
 export interface RtcIceCandidate {
   candidate: string;
   sdpMid?: string | null;
@@ -183,6 +192,9 @@ export type WsClientEvent =
   | { type: "REMOVE_MEMBER"; userId: string }
   | { type: "SCREEN_SHARE_START" }
   | { type: "SCREEN_SHARE_STOP" }
+  | { type: "CALL_JOIN"; muted?: boolean; cameraOn?: boolean }
+  | { type: "CALL_LEAVE" }
+  | { type: "CALL_STATE_UPDATE"; muted?: boolean; cameraOn?: boolean; speaking?: boolean }
   | { type: "RTC_SIGNAL"; targetUserId: string; signal: RtcSignalPayload; channel?: RtcChannel }
   | { type: "TYPING" };
 
@@ -197,6 +209,7 @@ export type WsServerEvent =
       ownerId?: string;
       pendingJoinRequests?: JoinRequest[];
       screenShare?: ScreenShareState | null;
+      callParticipants?: CallParticipant[];
     }
   | {
       type: "OLDER_MESSAGES";
@@ -231,5 +244,6 @@ export type WsServerEvent =
   | { type: "JOIN_REQUEST_RESOLVED"; requestId: string; approved: boolean }
   | { type: "SCREEN_SHARE_STARTED"; screenShare: ScreenShareState }
   | { type: "SCREEN_SHARE_STOPPED"; presenterId: string; stoppedByHost?: boolean }
+  | { type: "CALL_PARTICIPANTS_UPDATED"; participants: CallParticipant[] }
   | { type: "RTC_SIGNAL"; fromUserId: string; signal: RtcSignalPayload; channel?: RtcChannel }
   | { type: "ERROR"; error: string; code?: "RATE_LIMIT" };

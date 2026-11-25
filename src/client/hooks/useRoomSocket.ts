@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
+  CallParticipant,
   ChatMessage,
   JoinRequest,
   OnlineMember,
@@ -40,6 +41,7 @@ export function useRoomSocket(
   const [pendingJoinRequests, setPendingJoinRequests] = useState<JoinRequest[]>([]);
   const [typingUsers, setTypingUsers] = useState<TypingUser[]>([]);
   const [screenShare, setScreenShare] = useState<ScreenShareState | null>(null);
+  const [callParticipants, setCallParticipants] = useState<CallParticipant[]>([]);
   const [status, setStatus] = useState<"connecting" | "connected" | "disconnected">("disconnected");
   const [searchState, setSearchState] = useState<RoomSearchState>({
     query: "",
@@ -125,6 +127,7 @@ export function useRoomSocket(
             setOwnerId(event.ownerId ?? "");
             setPendingJoinRequests(event.pendingJoinRequests ?? []);
             setScreenShare(event.screenShare ?? null);
+            setCallParticipants(event.callParticipants ?? []);
             break;
           case "OLDER_MESSAGES":
             setMessages((prev) => {
@@ -385,6 +388,9 @@ export function useRoomSocket(
               onErrorRef.current?.("Screen share was stopped by the host.");
             }
             break;
+          case "CALL_PARTICIPANTS_UPDATED":
+            setCallParticipants(event.participants);
+            break;
           case "RTC_SIGNAL": {
             const channel: RtcChannel = event.channel === "call" ? "call" : "screen";
             for (const listener of rtcSignalListenersRef.current) {
@@ -538,6 +544,24 @@ export function useRoomSocket(
     sendEvent({ type: "SCREEN_SHARE_STOP" });
   }, [sendEvent]);
 
+  const joinCall = useCallback(
+    (muted = false, cameraOn = false) => {
+      sendEvent({ type: "CALL_JOIN", muted, cameraOn });
+    },
+    [sendEvent]
+  );
+
+  const leaveCall = useCallback(() => {
+    sendEvent({ type: "CALL_LEAVE" });
+  }, [sendEvent]);
+
+  const updateCallState = useCallback(
+    (patch: { muted?: boolean; cameraOn?: boolean; speaking?: boolean }) => {
+      sendEvent({ type: "CALL_STATE_UPDATE", ...patch });
+    },
+    [sendEvent]
+  );
+
   const sendRtcSignal = useCallback(
     (targetUserId: string, signal: RtcSignalPayload, channel: RtcChannel = "screen") => {
       sendEvent({ type: "RTC_SIGNAL", targetUserId, signal, channel });
@@ -615,6 +639,7 @@ export function useRoomSocket(
     pendingJoinRequests,
     typingUsers,
     screenShare,
+    callParticipants,
     status,
     searchState,
     sendMessage,
@@ -628,6 +653,9 @@ export function useRoomSocket(
     removeMember,
     startScreenShare,
     stopScreenShare,
+    joinCall,
+    leaveCall,
+    updateCallState,
     sendRtcSignal,
     subscribeRtcSignal,
     loadOlderMessages,
