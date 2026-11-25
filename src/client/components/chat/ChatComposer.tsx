@@ -54,8 +54,6 @@ import {
   type FormatAction,
 } from "../../lib/formatSelection";
 import { renderComposerPreviewToFragment, stripFormatting } from "../../lib/formatText";
-import { formatFileSize } from "../../lib/fileTransfer";
-import { compressClipboardImage } from "../../lib/imagePaste";
 import { fastEase, snappySpring } from "../../lib/motion";
 import { EmojiPickerPopover } from "./EmojiPickerPopover";
 
@@ -550,22 +548,18 @@ export function ChatComposer({
   const handlePaste = async (e: ClipboardEvent<HTMLDivElement>) => {
     const items = e.clipboardData?.items;
     if (!editingMessage && items) {
+      const pastedFiles: File[] = [];
       for (const item of Array.from(items)) {
-        if (item.type.startsWith("image/")) {
+        if (item.kind === "file") {
           const file = item.getAsFile();
-          if (!file) continue;
-          e.preventDefault();
-          setPasteError(null);
-          try {
-            const dataUrl = await compressClipboardImage(file);
-            setPendingImage(dataUrl);
-          } catch (err) {
-            setPasteError(
-              err instanceof Error ? err.message : "Could not paste image"
-            );
-          }
-          return;
+          if (file) pastedFiles.push(file);
         }
+      }
+      if (pastedFiles.length > 0) {
+        e.preventDefault();
+        setPasteError(null);
+        onAddFiles(pastedFiles);
+        return;
       }
     }
 
@@ -955,7 +949,7 @@ export function ChatComposer({
             </motion.div>
           )}
           {!isRecording &&
-            (pendingImage || pendingAudio || pendingFiles.length > 0 || pasteError) &&
+            (pendingImage || pendingAudio || pasteError) &&
             !isEditing && (
             <motion.div
               key="image-preview-banner"
@@ -1009,33 +1003,6 @@ export function ChatComposer({
                         {formatAudioDuration(pendingAudio.durationSec)}
                       </p>
                     </div>
-                  </div>
-                ) : pendingFiles.length > 0 ? (
-                  <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none min-w-0 flex-1">
-                    {pendingFiles.map((file, idx) => (
-                      <motion.div
-                        key={`${file.name}-${file.size}-${idx}`}
-                        initial={{ opacity: 0, scale: 0.9 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0, scale: 0.9 }}
-                        transition={fastEase}
-                        className="shrink-0 flex items-center gap-1.5 max-w-[200px] rounded-lg border border-sapphire-600/75 bg-sapphire-800 px-2.5 py-1 text-xs shadow-xs"
-                      >
-                        <Paperclip size={13} weight="bold" className="text-sky-500 dark:text-sky-400 shrink-0" />
-                        <span className="truncate text-sapphire-50 font-medium">{file.name}</span>
-                        <span className="text-[10px] font-mono text-sapphire-200 shrink-0">
-                          {formatFileSize(file.size)}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => onRemovePendingFile(idx)}
-                          aria-label={`Remove ${file.name}`}
-                          className="p-0.5 rounded text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-700 transition cursor-pointer shrink-0"
-                        >
-                          <X size={12} weight="bold" />
-                        </button>
-                      </motion.div>
-                    ))}
                   </div>
                 ) : (
                   <span className="text-xs font-medium text-rose-400 dark:text-rose-600">{pasteError}</span>
