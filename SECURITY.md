@@ -1,61 +1,61 @@
-# Segurança do Ruff (`SECURITY.md`)
+# Ruff Security (`SECURITY.md`)
 
-Este documento registra as proteções de segurança já implementadas no Ruff e os itens que ainda faltam antes de um lançamento em produção.
-
----
-
-## O que já está implementado
-
-### 1. Autenticação e Sessão
-* **Cookie HTTP-only com JWT assinado (`HS256`)** em [auth.ts](file:///d:/Projects/own/ruff/src/worker/routes/auth.ts) e [auth.ts (middleware)](file:///d:/Projects/own/ruff/src/worker/middleware/auth.ts):
-  * Cookie `ruff_session` configurado com `httpOnly: true`, `sameSite: "Lax"`, `secure: true` em HTTPS e expiração de 7 dias (`maxAge`).
-* **Validação de URL de avatar** em `PATCH /api/me/profile` ([auth.ts](file:///d:/Projects/own/ruff/src/worker/routes/auth.ts)):
-  * Aceita apenas protocolos `http:` / `https:` e limita o tamanho a 500 caracteres.
-
-### 2. Autorização e Isolamento de Salas
-* **Verificação de membro da sala** antes de abrir WebSocket ([index.ts](file:///d:/Projects/own/ruff/src/worker/index.ts)) e nas rotas `/api/rooms/:roomId/*` ([rooms.ts](file:///d:/Projects/own/ruff/src/worker/routes/rooms.ts)).
-* **Validação de `Origin` no handshake WebSocket (anti-CSWSH)** em [index.ts](file:///d:/Projects/own/ruff/src/worker/index.ts):
-  * Rejeita upgrades de origens externas com `403`, permitindo apenas same-origin (e `localhost` / `127.0.0.1` em desenvolvimento local).
-* **Permissões por autoria e cargo (`role`)** em [RoomDO.ts](file:///d:/Projects/own/ruff/src/worker/durable-objects/RoomDO.ts):
-  * `EDIT_MESSAGE`: apenas o autor pode editar a própria mensagem.
-  * `DELETE_MESSAGE`: apenas o autor ou usuários com cargo `owner` / `admin` podem apagar mensagens.
-  * `PIN_MESSAGE`: em salas privadas/grupos, apenas `owner` ou `admin` podem fixar/desafixar; em DMs ambos os participantes podem fixar.
-
-### 3. Anti-Flood e Rate Limiting (Durable Object)
-Implementado em memória por `userId` dentro de cada instância de [RoomDO.ts](file:///d:/Projects/own/ruff/src/worker/durable-objects/RoomDO.ts) (com limpeza de estado ao desconectar o último socket):
-* **Limite de conexões simultâneas:** máximo de **5 sockets ativos** por usuário na mesma sala (`429 Too Many Requests`).
-* **Tamanho máximo de payload WebSocket:** rejeita mensagens brutas acima de **16 KB** antes do `JSON.parse`.
-* **Token bucket por tipo de evento:**
-  * `SEND_MESSAGE`: burst de **5 mensagens**, recarga de **1 msg/s**.
-  * `ADD_REACTION` / `REMOVE_REACTION`: burst de **15 ações**, recarga de **1,5 ação/s**.
-  * `SEARCH_MESSAGES`: burst de **5 buscas**, recarga de **0,5 busca/s** (1 a cada 2s).
-  * `EDIT_MESSAGE` / `DELETE_MESSAGE` / `PIN_MESSAGE` / `LOAD_OLDER` / `LOAD_UNTIL_MESSAGE`: burst de **20 ações**, recarga de **2 ações/s**.
-* **Throttle de digitação (`TYPING`):** máximo de **1 evento a cada 2 segundos** por usuário (eventos extras são descartados silenciosamente).
-
-### 4. Validação de Entrada, SQLi, XSS e SSRF
-* **SQL Injection:** todas as queries no D1 e no SQLite da `RoomDO` usam prepared statements com parâmetros posicionais (`?`), inclusive com `ESCAPE '\\'` em buscas `LIKE`.
-* **XSS no Chat:** a renderização em [formatText.tsx](file:///d:/Projects/own/ruff/src/client/lib/formatText.tsx) usa apenas nós React (sem `dangerouslySetInnerHTML`) e links `http(s)` com `rel="noopener noreferrer"`.
-* **Integridade de mensagens e reações** em [RoomDO.ts](file:///d:/Projects/own/ruff/src/worker/durable-objects/RoomDO.ts):
-  * Conteúdo limitado a `1–4000` caracteres; `forwardedFrom` limitado a `80` caracteres; exclusão limitada a `50` IDs; paginação limitada a `100` itens; encaminhamento limitado a `20` itens.
-  * `parentId` em respostas é validado contra a tabela `messages` antes de ser salvo.
-  * `ADD_REACTION` verifica se `messageId` existe e rejeita emojis vazios, maiores que 16 caracteres ou com espaços.
-* **Proteção contra SSRF no Link Unfurling** ([unfurl.ts](file:///d:/Projects/own/ruff/src/worker/lib/unfurl.ts)):
-  * Bloqueia `localhost`, `.local`, `.internal` e faixas privadas IPv4/IPv6.
-  * Usa `redirect: "manual"` com até 4 redirecionamentos, revalidando cada destino com `isSafePublicUrl` antes de seguir.
-  * Timeout de `5000ms` e parsing em streaming via `HTMLRewriter`.
+This document records the security protections already implemented in Ruff and the items still pending before a production launch.
 
 ---
 
-## O que ainda falta (Pré-Produção)
+## Implemented Protections
 
-### Crítico
-- [ ] **Autenticação real (substituir login dev-only):** `POST /api/auth/login` em [auth.ts](file:///d:/Projects/own/ruff/src/worker/routes/auth.ts) atualmente emite sessão apenas pelo e-mail, sem senha, Magic Link, OTP ou OAuth.
-- [ ] **Rate limiting nas rotas HTTP (`/api/*`):** aplicar Cloudflare Rate Limiting / WAF (especialmente em `/api/auth/login`, `/api/rooms/join/:inviteCode`, `/api/rooms/:roomId/forward` e `/api/friends/*`).
+### 1. Authentication & Session
+* **HTTP-only cookie with signed JWT (`HS256`)** in [auth.ts](./src/worker/routes/auth.ts) and [auth.ts (middleware)](./src/worker/middleware/auth.ts):
+  * `ruff_session` cookie configured with `httpOnly: true`, `sameSite: "Lax"`, `secure: true` over HTTPS, and 7-day expiration (`maxAge`).
+* **Avatar URL validation** in `PATCH /api/me/profile` ([auth.ts](./src/worker/routes/auth.ts)):
+  * Accepts only `http:` / `https:` protocols and enforces a 500-character limit.
 
-### Importante
-- [ ] **Verificação de origem em `POST /api/rooms/:roomId/forward`:** hoje o endpoint confia no `content` e `forwardedFrom` enviados pelo cliente sem verificar se as mensagens existem em uma sala acessível ao usuário.
-- [ ] **Headers de segurança HTTP / CSP:** configurar `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `Referrer-Policy` e `X-Frame-Options` nas respostas servidas pelo Worker.
-- [ ] **Moderação de sala:** bloqueio/banimento e remoção de membros (`kick`/`ban`), além de denúncia ou silenciamento (`mute`) em salas privadas.
-- [ ] **Segurança de anexos (Milestone 1 / R2):** quando o upload para Cloudflare R2 for implementado, validar tipo MIME real (magic bytes), tamanho máximo de arquivo, Content-Disposition seguro e evitar servir HTML/SVG executável no mesmo domínio.
-- [ ] **Revogação de sessão / rotação de segredos:** suporte a invalidação de tokens antes dos 7 dias (ex.: logout global ou troca de conta comprometida).
-- [ ] **Auditoria e logs de abuso:** registrar eventos de rate limit excedido, tentativas de acesso negadas (`403`/`429`) e falhas de validação para monitoramento.
+### 2. Authorization & Room Isolation
+* **Room membership check** before upgrading to WebSocket ([index.ts](./src/worker/index.ts)) and across `/api/rooms/:roomId/*` routes ([rooms.ts](./src/worker/routes/rooms.ts)).
+* **WebSocket `Origin` validation (anti-CSWSH)** in [index.ts](./src/worker/index.ts):
+  * Rejects external-origin upgrades with `403`, allowing only same-origin (and `localhost` / `127.0.0.1` / private LAN during local development).
+* **Author & role-based permissions** in [RoomDO.ts](./src/worker/durable-objects/RoomDO.ts):
+  * `EDIT_MESSAGE`: only the author can edit their own message.
+  * `DELETE_MESSAGE`: only the author or users with `owner` / `admin` role can delete messages.
+  * `PIN_MESSAGE`: in private rooms/groups, only `owner` or `admin` can pin/unpin; in DMs both participants can pin.
+
+### 3. Anti-Flood & Rate Limiting (Durable Object)
+Implemented in memory per `userId` inside each [RoomDO.ts](./src/worker/durable-objects/RoomDO.ts) instance (with state cleanup when the last socket disconnects):
+* **Concurrent connection limit:** maximum of **5 active sockets** per user in the same room (`429 Too Many Requests`).
+* **Maximum WebSocket payload size:** rejects raw messages over **16 KB** before `JSON.parse`.
+* **Per-event token bucket:**
+  * `SEND_MESSAGE`: burst of **5 messages**, refill **1 msg/s**.
+  * `ADD_REACTION` / `REMOVE_REACTION`: burst of **15 actions**, refill **1.5 actions/s**.
+  * `SEARCH_MESSAGES`: burst of **5 searches**, refill **0.5 searches/s** (1 every 2s).
+  * `EDIT_MESSAGE` / `DELETE_MESSAGE` / `PIN_MESSAGE` / `LOAD_OLDER` / `LOAD_UNTIL_MESSAGE`: burst of **20 actions**, refill **2 actions/s**.
+* **Typing throttle (`TYPING`):** maximum of **1 event every 2 seconds** per user (extra events are silently dropped).
+
+### 4. Input Validation, SQLi, XSS & SSRF
+* **SQL Injection:** all D1 and `RoomDO` SQLite queries use prepared statements with positional parameters (`?`), including `ESCAPE '\\'` in `LIKE` searches.
+* **Chat XSS:** rendering in [formatText.tsx](./src/client/lib/formatText.tsx) uses React nodes only (no `dangerouslySetInnerHTML`) and `http(s)` links with `rel="noopener noreferrer"`.
+* **Message & reaction integrity** in [RoomDO.ts](./src/worker/durable-objects/RoomDO.ts):
+  * Content limited to `1–4000` characters; `forwardedFrom` limited to `80` characters; batch deletion limited to `50` IDs; pagination limited to `100` items; forwarding limited to `20` items.
+  * `parentId` on replies is validated against the `messages` table before saving.
+  * `ADD_REACTION` verifies that `messageId` exists and rejects empty emojis, emojis over 16 characters, or emojis containing whitespace.
+* **SSRF protection in Link Unfurling** ([unfurl.ts](./src/worker/lib/unfurl.ts)):
+  * Blocks `localhost`, `.local`, `.internal`, and private IPv4/IPv6 ranges.
+  * Uses `redirect: "manual"` with up to 4 redirects, revalidating every target with `isSafePublicUrl` before following.
+  * Enforces a `5000ms` timeout and streaming parsing via `HTMLRewriter`.
+
+---
+
+## Pending Before Production
+
+### Critical
+- [ ] **Real authentication (replace dev-only login):** `POST /api/auth/login` in [auth.ts](./src/worker/routes/auth.ts) currently issues a session from email alone, without a password, Magic Link, OTP, or OAuth.
+- [ ] **HTTP route rate limiting (`/api/*`):** apply Cloudflare Rate Limiting / WAF (especially on `/api/auth/login`, `/api/rooms/join/:inviteCode`, `/api/rooms/:roomId/forward`, and `/api/friends/*`).
+
+### Important
+- [ ] **Origin verification on `POST /api/rooms/:roomId/forward`:** currently trusts `content` and `forwardedFrom` sent by the client without verifying the messages exist in a room accessible to the user.
+- [ ] **HTTP security headers / CSP:** configure `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `X-Frame-Options` on Worker responses.
+- [ ] **Room moderation:** member blocking/banning (`kick`/`ban`), reporting, and muting (`mute`) in private rooms.
+- [ ] **Attachment security (Milestone 1 / R2):** once Cloudflare R2 uploads are implemented, validate real MIME types (magic bytes), max file size, safe `Content-Disposition`, and avoid serving executable HTML/SVG on the same origin.
+- [ ] **Session revocation / secret rotation:** support invalidating tokens prior to the 7-day expiry (e.g., global sign-out or compromised account recovery).
+- [ ] **Abuse auditing & logging:** record rate-limit violations, denied access attempts (`403`/`429`), and validation failures for monitoring.

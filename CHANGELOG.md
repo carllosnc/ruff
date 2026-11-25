@@ -1,49 +1,45 @@
 # Changelog
 
-Todas as mudanças notáveis do **Ruff** serão documentadas neste arquivo.
+All notable changes to **Ruff** will be documented in this file.
 
-O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.1.0] - Initial Base (Functional MVP)
 
-- Planejamento da **v1** documentado em [ROADMAP.md](./ROADMAP.md).
+Initial version of **Ruff**, a real-time messaging application built with React 19, Tailwind CSS v4, Motion, Cloudflare Workers, Hono, D1, and Durable Objects (`RoomDO` with SQLite).
 
-## [0.1.0] - Base Inicial (MVP Funcional)
+### Added
 
-Versão inicial do **Ruff**, aplicação de mensageria em tempo real construída com React 19, Tailwind CSS v4, Motion, Cloudflare Workers, Hono, D1 e Durable Objects (`RoomDO` com SQLite).
+#### Infrastructure & Backend (`src/worker`)
+- **Routing & REST API (`Hono`):** Endpoints for authentication (`routes/auth.ts`), friendships (`routes/friends.ts`), rooms/DMs (`routes/rooms.ts`), and authentication middleware (`middleware/auth.ts`).
+- **D1 Persistence (`schema.sql`):** Tables for `users`, `friendships` (canonical pairs with `pending`, `accepted`, `blocked` status), `rooms` (base support for `private_room`, `dm`, `group`, `company_channel`, and `workspace_id`), and `room_members` (`owner`, `admin`, `member`).
+- **Real-Time with Durable Objects (`RoomDO.ts`):**
+  - Per-room SQLite storage (`messages` and `reactions`) with safe column migrations (`pinned_at`, `forwarded_from`, `embeds_json`).
+  - Zero-compute keepalive (`ping` -> `pong` via `setWebSocketAutoResponse`).
+  - Full WebSocket event suite: `INIT`, `NEW_MESSAGE`, `MESSAGE_EDITED`, `MESSAGES_DELETED`, `MESSAGE_PINNED`, `REACTION_UPDATED`, `MESSAGE_EMBEDS_UPDATED`, `USER_JOINED`, `USER_LEFT`, `USER_TYPING`, `OLDER_MESSAGES`, and `SEARCH_RESULTS`.
+  - Internal `/forward` HTTP endpoint for forwarding messages between rooms.
+- **Asynchronous URL Unfurling (`lib/unfurl.ts`):** OpenGraph metadata extraction, direct media detection (`image`, `video`, `audio`), and `iframe` embeds for providers such as YouTube, Twitter, Spotify, Deezer, Vimeo, Twitch, Loom, SoundCloud, Apple Music, TikTok, Instagram, Figma, and CodePen.
 
-### Adicionado
-
-#### Infraestrutura & Backend (`src/worker`)
-- **Roteamento e API REST (`Hono`):** Endpoints para autenticação (`routes/auth.ts`), amizades (`routes/friends.ts`), salas/DMs (`routes/rooms.ts`) e middleware de autenticação (`middleware/auth.ts`).
-- **Persistência D1 (`schema.sql`):** Tabelas `users`, `friendships` (pares canônicos com status `pending`, `accepted`, `blocked`), `rooms` (suporte base a `private_room`, `dm`, `group`, `company_channel` e `workspace_id`) e `room_members` (`owner`, `admin`, `member`).
-- **Tempo real com Durable Objects (`RoomDO.ts`):**
-  - Storage SQLite por sala (`messages` e `reactions`) com migração segura de colunas (`pinned_at`, `forwarded_from`, `embeds_json`).
-  - Keepalive zero-compute (`ping` -> `pong` via `setWebSocketAutoResponse`).
-  - Eventos WebSocket completos: `INIT`, `NEW_MESSAGE`, `MESSAGE_EDITED`, `MESSAGES_DELETED`, `MESSAGE_PINNED`, `REACTION_UPDATED`, `MESSAGE_EMBEDS_UPDATED`, `USER_JOINED`, `USER_LEFT`, `USER_TYPING`, `OLDER_MESSAGES` e `SEARCH_RESULTS`.
-  - Endpoint HTTP interno `/forward` para encaminhamento de mensagens entre salas.
-- **Unfurling assíncrono de URLs (`lib/unfurl.ts`):** Extração de metadados OpenGraph, detecção de mídia direta (`image`, `video`, `audio`) e embeds em `iframe` para provedores como YouTube, Twitter, Spotify, Deezer, Vimeo, Twitch, Loom, SoundCloud, Apple Music, TikTok, Instagram, Figma e CodePen.
-
-#### Chat & Experiência em Tempo Real (`src/client/components/chat`)
-- **Feed de mensagens (`RoomChatView.tsx`, `MessageItem.tsx`):**
-  - Agrupamento de cards de mensagens por minuto e separadores de data (`DateSeparator.tsx`).
-  - Scroll inteligente com botão de retorno ao final e contador local de não-lidas enquanto navega no histórico.
-  - Paginação incremental de mensagens antigas (`LOAD_OLDER`) e salto direto para mensagens (`LOAD_UNTIL_MESSAGE`).
-  - Replies com preview (`ReplyPreview`), edição de mensagens, fixação (`PinnedMessageBanner.tsx`), encaminhamento (`ForwardMessagesModal`), reações com agrupamento e exclusão em lote (`SelectionActionBar.tsx`, `MessageContextMenu.tsx`).
-  - Indicador de digitação (`TypingIndicator.tsx`) e painel de membros online (`MembersPanel.tsx`).
+#### Chat & Real-Time Experience (`src/client/components/chat`)
+- **Message Feed (`RoomChatView.tsx`, `MessageItem.tsx`):**
+  - Minute-level message card grouping and date separators (`DateSeparator.tsx`).
+  - Smart scroll with jump-to-latest button and local unread counter while browsing history.
+  - Incremental pagination for older messages (`LOAD_OLDER`) and direct jump-to-message (`LOAD_UNTIL_MESSAGE`).
+  - Replies with preview (`ReplyPreview`), message editing, pinning (`PinnedMessageBanner.tsx`), forwarding (`ForwardMessagesModal`), grouped reactions, and batch deletion (`SelectionActionBar.tsx`, `MessageContextMenu.tsx`).
+  - Typing indicator (`TypingIndicator.tsx`) and online members panel (`MembersPanel.tsx`).
 - **Composer (`ChatComposer.tsx` & `formatText.tsx`):**
-  - Composer compacto com expansão automática e barra de formatação (`bold`, `italic`, `underline`, `strike`, `highlight`, `code`, `codeblock`).
-  - Preview de formatação inline ao vivo durante a digitação.
-- **Embeds & Exportação:**
-  - `EmbedCard.tsx` para renderização de links OpenGraph, imagens, áudio/vídeo e players incorporados.
-  - `ExportImageModal.tsx` para exportar mensagens como imagem (`html-to-image`).
-- **Busca:** `SearchMessagesModal.tsx` integrada ao WebSocket do `RoomDO`.
+  - Compact auto-expanding composer with formatting toolbar (`bold`, `italic`, `underline`, `strike`, `highlight`, `code`, `codeblock`).
+  - Live inline formatting preview while typing.
+- **Embeds & Export:**
+  - `EmbedCard.tsx` for rendering OpenGraph links, images, audio/video, and embedded players.
+  - `ExportImageModal.tsx` to export messages as images (`html-to-image`).
+- **Search:** `SearchMessagesModal.tsx` integrated with `RoomDO` WebSockets.
 
-#### Interface, Navegação e Temas (`src/client`)
-- **Temas (`lib/theme.ts`):** Suporte a temas **Nordic Slate Light** e **Midnight Sapphire Dark**, inicializados antes da renderização do root.
-- **Sidebar colapsável (`Sidebar.tsx`):** Sidebar flutuante com gradiente primário cobalto, botão de expansão no cabeçalho e atalho de teclado `Ctrl+\`.
-- **Fluxos Sociais e Conta:** `LoginView.tsx`, `OnboardingView.tsx`, `FriendsView.tsx`, `Modals.tsx` (convite de membros e encaminhamento) e componentes base (`Avatar.tsx`, `ModalShell.tsx`, `Toast.tsx`).
+#### UI, Navigation & Themes (`src/client`)
+- **Themes (`lib/theme.ts`):** Support for **Nordic Slate Light** and **Midnight Sapphire Dark** themes, initialized before root render.
+- **Collapsible Sidebar (`Sidebar.tsx`):** Floating sidebar with primary cobalt gradient, header expand toggle, and `Ctrl+\` keyboard shortcut.
+- **Social & Account Flows:** `LoginView.tsx`, `OnboardingView.tsx`, `FriendsView.tsx`, `Modals.tsx` (member invites and message forwarding), and base UI components (`Avatar.tsx`, `ModalShell.tsx`, `Toast.tsx`).
 
-### Ajustes e Correções
-- **Vite Dev Proxy:** Supressão de erros benignos de socket (`ECONNABORTED`/`ECONNRESET`) no proxy WebSocket em desenvolvimento.
-- **Design System & Contraste:** Refinamento contínuo de tokens de superfície, bordas e contraste entre temas claro/escuro em todos os modais, views de autenticação, amizades e componentes do chat.
+### Changed & Fixed
+- **Vite Dev Proxy:** Suppressed benign socket errors (`ECONNABORTED`/`ECONNRESET`) in the development WebSocket proxy.
+- **Design System & Contrast:** Continuous refinement of surface tokens, borders, and light/dark theme contrast across all modals, auth/friend views, and chat components.
