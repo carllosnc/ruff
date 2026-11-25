@@ -24,11 +24,4 @@
       "new_sqlite_classes": ["RoomDO"]
     }
   ]
-  // Phase 2 / Attachments: Enable R2 in the Cloudflare dashboard before uncommenting
-  // "r2_buckets": [
-  //   {
-  //     "binding": "BUCKET",
-  //     "bucket_name": "ruff-assets"
-  //   }
-  // ]
 }
