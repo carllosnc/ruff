@@ -620,22 +620,14 @@ function ScreenShareInlineStage({
   );
 }
 
-const CARD_PALETTES = [
-  "bg-gradient-to-br from-sky-100/95 via-blue-50 to-indigo-100/85 dark:from-sapphire-900 dark:via-sapphire-900/95 dark:to-cobalt-950/70 border-blue-200/90 dark:border-sapphire-700/80",
-  "bg-gradient-to-br from-blue-100/90 via-sky-50 to-cyan-100/80 dark:from-sapphire-900/95 dark:via-sapphire-950 dark:to-sky-950/65 border-sky-200/90 dark:border-sapphire-700/80",
-  "bg-gradient-to-br from-indigo-100/85 via-blue-50 to-sky-100/90 dark:from-indigo-950/60 dark:via-sapphire-900/95 dark:to-sapphire-950 border-indigo-200/90 dark:border-sapphire-700/80",
-];
+const REMOTE_CARD_SURFACE =
+  "bg-white border-zinc-200 dark:bg-sapphire-900 dark:border-sapphire-800";
 
-const LOCAL_CARD_PALETTE =
-  "bg-gradient-to-br from-blue-200/75 via-sky-100/90 to-indigo-100/85 dark:from-cobalt-950/75 dark:via-sapphire-900 dark:to-sapphire-800/90 border-blue-300/90 dark:border-cobalt-700/65";
+const LOCAL_CARD_SURFACE =
+  "bg-zinc-50 border-zinc-300 dark:bg-sapphire-850 dark:border-sapphire-700";
 
-function getCardPalette(seed: string, isLocal: boolean) {
-  if (isLocal) return LOCAL_CARD_PALETTE;
-  let hash = 0;
-  for (let i = 0; i < seed.length; i++) {
-    hash = (hash * 31 + seed.charCodeAt(i)) | 0;
-  }
-  return CARD_PALETTES[Math.abs(hash) % CARD_PALETTES.length];
+function getCardPalette(_seed: string, isLocal: boolean) {
+  return isLocal ? LOCAL_CARD_SURFACE : REMOTE_CARD_SURFACE;
 }
 
 type CardLayoutMode = "grid" | "spotlight" | "strip" | "sidebar";
@@ -749,7 +741,7 @@ function ParticipantCard({
             } ${
               isSpeaking
                 ? "border-emerald-600 dark:border-emerald-400"
-                : "border-white/80 dark:border-sapphire-700/80"
+                : "border-zinc-200 dark:border-sapphire-700"
             }`}
           >
             <Avatar
@@ -775,7 +767,7 @@ function ParticipantCard({
           } ${
             showVideo
               ? "bg-black/55 text-white"
-              : "bg-white/85 dark:bg-black/45 border border-black/5 dark:border-white/10 shadow-xs"
+              : "bg-zinc-100 dark:bg-sapphire-800/90 border border-zinc-200/80 dark:border-white/10 shadow-xs"
           }`}
         >
           {participant.muted ? (
