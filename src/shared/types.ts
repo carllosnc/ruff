@@ -94,8 +94,15 @@ export type EmbedProvider =
   | "figma"
   | "codepen";
 
+export interface P2PFileMeta {
+  id: string;
+  name: string;
+  size: number;
+  mimeType: string;
+}
+
 export interface MessageEmbed {
-  type: "link" | "image" | "video" | "audio" | "iframe";
+  type: "link" | "image" | "video" | "audio" | "iframe" | "file";
   url: string;
   embedUrl?: string | null;
   provider?: EmbedProvider | null;
@@ -107,6 +114,7 @@ export interface MessageEmbed {
   favicon?: string | null;
   themeColor?: string | null;
   duration?: number | null;
+  file?: P2PFileMeta | null;
 }
 
 export interface ReplyPreview {
@@ -161,12 +169,12 @@ export interface RtcIceCandidate {
   usernameFragment?: string | null;
 }
 
-export type RtcChannel = "screen" | "call";
+export type RtcChannel = "screen" | "call" | "file";
 
 export type RtcSignalPayload =
-  | { kind: "offer"; sdp: string }
-  | { kind: "answer"; sdp: string }
-  | { kind: "ice"; candidate: RtcIceCandidate };
+  | { kind: "offer"; sdp: string; fileId?: string; transferId?: string }
+  | { kind: "answer"; sdp: string; fileId?: string; transferId?: string }
+  | { kind: "ice"; candidate: RtcIceCandidate; fileId?: string; transferId?: string };
 
 // Client -> RoomDO WebSocket messages
 export type WsClientEvent =
@@ -178,6 +186,7 @@ export type WsClientEvent =
       imageDataUrl?: string | null;
       audioDataUrl?: string | null;
       audioDuration?: number | null;
+      files?: P2PFileMeta[] | null;
     }
   | { type: "ADD_REACTION"; messageId: string; emoji: string }
   | { type: "REMOVE_REACTION"; messageId: string; emoji: string }
