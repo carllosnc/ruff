@@ -13,6 +13,9 @@ async function issueGuestSessionCookie(
   displayName: string,
   roomIds: string[]
 ): Promise<GuestSession> {
+  if (!c.env.JWT_SECRET) {
+    throw new Error("JWT_SECRET is not configured");
+  }
   const exp = Math.floor(Date.now() / 1000) + 60 * 60 * 24;
   const token = await sign(
     {
@@ -70,7 +73,7 @@ roomsRoutes.post("/instant", async (c) => {
     .catch(() => ({} as { name?: string; displayName?: string; requireApproval?: boolean }));
   const name = (body.name ?? "").trim();
   const displayName = (body.displayName ?? "").trim();
-  const requireApproval = Boolean(body.requireApproval);
+  const requireApproval = true;
 
   if (!name || name.length > 60) {
     return c.json({ error: "Room name must be 1-60 characters" }, 400);
@@ -144,7 +147,7 @@ roomsRoutes.get("/invite/:inviteCode", async (c) => {
     type: "private_room",
     invite_code: data.room.invite_code,
     created_at: data.room.created_at,
-    requireApproval: Boolean(data.room.require_approval),
+    requireApproval: true,
   };
 
   return c.json({ room });
@@ -179,7 +182,7 @@ roomsRoutes.post("/join/:inviteCode/guest", async (c) => {
   const guestId = existingGuest?.sub ?? `guest_${crypto.randomUUID()}`;
   const isHost = Boolean(data.room.owner_id && guestId === data.room.owner_id);
 
-  if (data.room.require_approval && !isHost) {
+  if (!isHost) {
     const knockRes = await stub.fetch("http://do/knock", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -240,10 +243,10 @@ roomsRoutes.post("/join/:inviteCode/guest", async (c) => {
 roomsRoutes.get("/join/:inviteCode/status", async (c) => {
   const inviteCode = c.req.param("inviteCode").trim().toUpperCase();
   const existingGuest = await getGuestSession(c);
-  const guestId = (existingGuest?.sub ?? c.req.query("guestId") ?? "").trim();
-  if (!guestId) {
-    return c.json({ error: "Guest identity required" }, 400);
+  if (!existingGuest?.sub) {
+    return c.json({ error: "Unauthorized" }, 401);
   }
+  const guestId = existingGuest.sub;
 
   const id = c.env.ROOM_DO.idFromName(inviteCode);
   const stub = c.env.ROOM_DO.get(id);

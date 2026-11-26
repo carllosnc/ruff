@@ -438,7 +438,11 @@ export function useRoomSocket(
 
     const typingCleanup = window.setInterval(() => {
       const now = Date.now();
-      setTypingUsers((prev) => prev.filter((u) => u.expiresAt > now));
+      setTypingUsers((prev) => {
+        if (prev.length === 0) return prev;
+        const next = prev.filter((u) => u.expiresAt > now);
+        return next.length === prev.length ? prev : next;
+      });
     }, 1000);
 
     return () => {

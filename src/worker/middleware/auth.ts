@@ -16,7 +16,7 @@ export async function getGuestSession(
   c: Context<AppEnv>
 ): Promise<GuestJwtPayload | null> {
   const token = getCookie(c, GUEST_COOKIE_NAME);
-  if (!token) return null;
+  if (!token || !c.env.JWT_SECRET) return null;
 
   try {
     const payload = await verify(token, c.env.JWT_SECRET, "HS256");

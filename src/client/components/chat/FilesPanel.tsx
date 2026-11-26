@@ -95,14 +95,23 @@ export function FilesPanel({
   return (
     <AnimatePresence>
       {open && (
-        <motion.aside
-          key="files-panel"
-          initial={{ opacity: 0, x: 18, scale: 0.97 }}
-          animate={{ opacity: 1, x: 0, scale: 1 }}
-          exit={{ opacity: 0, x: 14, scale: 0.97 }}
-          transition={snappySpring}
-          className="absolute top-[4.25rem] right-3 sm:right-4 z-30 w-80 max-w-[calc(100vw-2rem)] max-h-[calc(100%-5.25rem)] flex flex-col overflow-hidden rounded-xl border border-sapphire-700/70 bg-sapphire-850/95 backdrop-blur-md shadow-2xl"
-        >
+        <>
+          <motion.div
+            key="files-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={onClose}
+            className="sm:hidden fixed inset-0 z-20 bg-slate-950/35 backdrop-blur-[1px]"
+          />
+          <motion.aside
+            key="files-panel"
+            initial={{ opacity: 0, x: 18, scale: 0.97 }}
+            animate={{ opacity: 1, x: 0, scale: 1 }}
+            exit={{ opacity: 0, x: 14, scale: 0.97 }}
+            transition={snappySpring}
+            className="absolute top-[4.25rem] inset-x-3 sm:inset-x-auto sm:right-4 z-30 sm:w-80 max-h-[calc(100%-5.25rem)] flex flex-col overflow-hidden rounded-xl border border-sapphire-700/70 bg-sapphire-850/95 backdrop-blur-md shadow-2xl"
+          >
           <div className="shrink-0 flex items-center justify-between gap-2 px-3.5 pt-3.5 pb-2.5">
             <div className="flex items-center gap-2 min-w-0">
               <h3 className="text-xs font-mono font-medium uppercase tracking-wider text-sapphire-200">
@@ -159,7 +168,7 @@ export function FilesPanel({
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Filter files..."
-                  className="w-full h-8 pl-8 pr-2.5 rounded-lg bg-sapphire-950/60 border border-sapphire-700/70 text-xs text-sapphire-100 placeholder:text-sapphire-400 focus:outline-none focus:border-sky-500/70"
+                  className="w-full h-8 pl-8 pr-2.5 rounded-lg bg-sapphire-950/60 border border-sapphire-700/70 text-base sm:text-xs text-sapphire-100 placeholder:text-sapphire-400 focus:outline-none focus:border-sky-500/70"
                 />
               </div>
             </div>
@@ -289,7 +298,8 @@ export function FilesPanel({
               }
             }}
           />
-        </motion.aside>
+          </motion.aside>
+        </>
       )}
     </AnimatePresence>
   );

@@ -1,5 +1,7 @@
-import { motion } from "motion/react";
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import {
+  DotsThreeVertical,
   FolderOpen,
   GearSix,
   Moon,
@@ -11,6 +13,7 @@ import {
   UserPlus,
   UsersThree,
 } from "@phosphor-icons/react";
+import { snappySpring } from "../../lib/motion";
 import type { ThemeMode } from "../../lib/theme";
 import { Avatar } from "../ui/Avatar";
 import { RuffLogo } from "../ui/RuffLogo";
@@ -68,11 +71,34 @@ export function ChatHeader({
   onOpenSettings,
   onLeaveGuestRoom,
 }: ChatHeaderProps) {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const mobileMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (!mobileMenuRef.current?.contains(e.target as Node)) {
+        setMobileMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileMenuOpen(false);
+    };
+    window.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [mobileMenuOpen]);
+
+  const hasOverflowActions = Boolean(onToggleTheme || onOpenSettings || onLeaveGuestRoom);
+
   return (
-    <header className="h-14 shrink-0 px-2.5 sm:px-5 flex items-center justify-between gap-2 sm:grid sm:grid-cols-[1fr_auto_1fr] bg-sapphire-925/85 backdrop-blur-xl border-b border-sapphire-800/80">
-      {/* Left: Ruff Logo */}
-      <div className="flex items-center gap-2 min-w-0 shrink-0 sm:justify-self-start">
-        <RuffLogo className="h-4 sm:h-5.5 w-auto" />
+    <header className="h-14 shrink-0 px-3 sm:px-5 flex items-center justify-between gap-2 sm:grid sm:grid-cols-[1fr_auto_1fr] bg-sapphire-925/85 backdrop-blur-xl border-b border-sapphire-800/80">
+      {/* Left: Ruff Logo (desktop/tablet) */}
+      <div className="hidden sm:flex items-center gap-2 min-w-0 shrink-0 sm:justify-self-start">
+        <RuffLogo className="h-5.5 w-auto" />
       </div>
 
       {/* Center: Room Name & Invite */}
@@ -86,7 +112,7 @@ export function ChatHeader({
             rounded="full"
           />
         )}
-        <h2 className="font-semibold text-sm sm:text-base tracking-[-0.02em] text-sapphire-50 truncate">
+        <h2 className="font-semibold text-base tracking-[-0.02em] text-sapphire-50 truncate">
           {roomName}
         </h2>
         {isDm && dmUsername && (
@@ -101,7 +127,7 @@ export function ChatHeader({
             onClick={onOpenInvite}
             title="Invite to room"
             aria-label="Invite to room"
-            className="h-6.5 w-6.5 sm:h-7 sm:w-7 rounded-lg bg-cobalt-500/15 hover:bg-cobalt-500/25 text-sky-600 dark:text-cobalt-300 flex items-center justify-center cursor-pointer transition-colors shrink-0"
+            className="hidden sm:flex h-7 w-7 rounded-lg bg-cobalt-500/15 hover:bg-cobalt-500/25 text-sky-600 dark:text-cobalt-300 items-center justify-center cursor-pointer transition-colors shrink-0"
           >
             <UserPlus size={15} weight="bold" />
           </motion.button>
@@ -218,11 +244,11 @@ export function ChatHeader({
         {(onToggleTheme || onOpenSettings) && (
           <div
             aria-hidden="true"
-            className="h-4 w-px bg-sapphire-700/70 mx-0.5 sm:mx-1 shrink-0"
+            className="hidden sm:block h-4 w-px bg-sapphire-700/70 mx-1 shrink-0"
           />
         )}
 
-        {/* Preferences: Theme & Settings */}
+        {/* Preferences: Theme & Settings (Desktop) */}
         {onToggleTheme && (
           <motion.button
             type="button"
@@ -230,7 +256,7 @@ export function ChatHeader({
             onClick={onToggleTheme}
             title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
             aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-            className="h-8 w-8 rounded-lg text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100 flex items-center justify-center cursor-pointer transition-colors"
+            className="hidden sm:flex h-8 w-8 rounded-lg text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100 items-center justify-center cursor-pointer transition-colors"
           >
             {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
           </motion.button>
@@ -243,7 +269,7 @@ export function ChatHeader({
             onClick={onOpenSettings}
             title="Settings"
             aria-label="Open settings"
-            className="h-8 w-8 rounded-lg text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100 flex items-center justify-center cursor-pointer transition-colors"
+            className="hidden sm:flex h-8 w-8 rounded-lg text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100 items-center justify-center cursor-pointer transition-colors"
           >
             <GearSix size={18} />
           </motion.button>
@@ -253,7 +279,7 @@ export function ChatHeader({
           <>
             <div
               aria-hidden="true"
-              className="h-4 w-px bg-sapphire-700/70 mx-0.5 sm:mx-1 shrink-0"
+              className="hidden sm:block h-4 w-px bg-sapphire-700/70 mx-1 shrink-0"
             />
             <motion.button
               type="button"
@@ -261,11 +287,100 @@ export function ChatHeader({
               onClick={onLeaveGuestRoom}
               title="Leave room"
               aria-label="Leave room"
-              className="h-8 w-8 rounded-lg text-sapphire-300 hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-300 flex items-center justify-center cursor-pointer transition-colors"
+              className="hidden sm:flex h-8 w-8 rounded-lg text-sapphire-300 hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-300 items-center justify-center cursor-pointer transition-colors"
             >
               <SignOut size={18} />
             </motion.button>
           </>
+        )}
+
+        {/* Mobile Overflow Menu (Theme, Settings, Leave) */}
+        {hasOverflowActions && (
+          <div ref={mobileMenuRef} className="relative sm:hidden">
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.94 }}
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              title="More options"
+              aria-label="More options"
+              aria-expanded={mobileMenuOpen}
+              className={`h-8 w-8 rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
+                mobileMenuOpen
+                  ? "bg-sapphire-800 text-sapphire-100"
+                  : "text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100"
+              }`}
+            >
+              <DotsThreeVertical size={19} weight="bold" />
+            </motion.button>
+
+            <AnimatePresence>
+              {mobileMenuOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: -6, scale: 0.95 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6, scale: 0.95 }}
+                  transition={snappySpring}
+                  className="absolute right-0 top-full mt-2 z-50 w-44 rounded-xl border border-sapphire-700/80 bg-sapphire-900/95 backdrop-blur-xl shadow-2xl p-1.5 flex flex-col gap-0.5"
+                >
+                  {!isDm && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        onOpenInvite();
+                      }}
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-cobalt-300 hover:bg-sapphire-800/80 transition-colors cursor-pointer text-left"
+                    >
+                      <UserPlus size={16} weight="bold" />
+                      <span>Invite to room</span>
+                    </button>
+                  )}
+
+                  {onToggleTheme && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        onToggleTheme();
+                      }}
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-sapphire-100 hover:bg-sapphire-800/80 transition-colors cursor-pointer text-left"
+                    >
+                      {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+                      <span>{theme === "dark" ? "Light mode" : "Dark mode"}</span>
+                    </button>
+                  )}
+
+                  {onOpenSettings && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        onOpenSettings();
+                      }}
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-sapphire-100 hover:bg-sapphire-800/80 transition-colors cursor-pointer text-left"
+                    >
+                      <GearSix size={16} />
+                      <span>Settings</span>
+                    </button>
+                  )}
+
+                  {onLeaveGuestRoom && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        onLeaveGuestRoom();
+                      }}
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-rose-500 dark:text-rose-400 hover:bg-rose-500/15 transition-colors cursor-pointer text-left"
+                    >
+                      <SignOut size={16} />
+                      <span>Leave room</span>
+                    </button>
+                  )}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
         )}
       </div>
     </header>

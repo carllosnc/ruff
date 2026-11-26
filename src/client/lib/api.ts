@@ -36,7 +36,7 @@ export const api = {
   logoutGuest: () =>
     request<{ ok: boolean }>("/api/auth/guest/logout", { method: "POST" }),
 
-  createInstantRoom: (name: string, displayName: string, requireApproval = false) =>
+  createInstantRoom: (name: string, displayName: string, requireApproval = true) =>
     request<{ room: Room; guest: GuestSession }>("/api/rooms/instant", {
       method: "POST",
       body: JSON.stringify({ name, displayName, requireApproval }),

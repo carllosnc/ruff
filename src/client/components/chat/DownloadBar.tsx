@@ -63,7 +63,7 @@ export function DownloadBar({
           transition={snappySpring}
           className={
             variant === "floating"
-              ? "fixed bottom-20 right-4 z-40 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-sapphire-700/75 bg-sapphire-850/95 backdrop-blur-xl p-3 shadow-2xl"
+              ? "fixed top-16 right-3 sm:top-auto sm:bottom-24 sm:right-4 z-40 w-72 max-w-[calc(100vw-1.5rem)] rounded-xl border border-sapphire-700/75 bg-sapphire-850/95 backdrop-blur-xl p-3 shadow-2xl"
               : "shrink-0 px-3.5 pb-3.5 pt-3 border-t border-sapphire-700/60"
           }
         >

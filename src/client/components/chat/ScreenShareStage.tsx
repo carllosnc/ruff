@@ -87,6 +87,9 @@ export function ScreenShareStage({
     if (stream) {
       video.play().catch(() => {});
     }
+    return () => {
+      video.srcObject = null;
+    };
   }, [stream]);
 
   useEffect(() => {

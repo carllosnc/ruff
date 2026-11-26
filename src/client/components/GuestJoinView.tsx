@@ -113,12 +113,12 @@ export function GuestJoinView({
   }
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-sapphire-925 px-4 pb-8">
-      <RuffLogo className="h-9 w-auto mb-3" />
-      <p className="text-sm text-sapphire-200 mb-6 text-center">
+    <div className="min-h-dvh flex flex-col items-center justify-center bg-sapphire-925 px-4 py-8">
+      <RuffLogo className="h-8 sm:h-9 w-auto mb-3" />
+      <p className="text-sm text-sapphire-200 mb-5 sm:mb-6 text-center">
         You&apos;ve been invited to join this room
       </p>
-      <div className="w-full max-w-md rounded-2xl border border-sapphire-700/75 bg-zinc-50 dark:bg-sapphire-900 p-8">
+      <div className="w-full max-w-md rounded-2xl border border-sapphire-700/75 bg-zinc-50 dark:bg-sapphire-900 p-5 sm:p-8">
 
         {loadingRoom || !roomInfo ? (
           <div className="py-10 text-center text-sm text-sapphire-200">
@@ -239,7 +239,7 @@ export function GuestJoinView({
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
                       placeholder="Enter your name (optional)"
-                      className="w-full rounded-xl border border-zinc-300/80 dark:border-sapphire-700/75 bg-zinc-200/75 dark:bg-sapphire-950 pl-10 pr-3.5 py-3 text-sm text-sapphire-50 placeholder-sapphire-300 focus:border-cobalt-400 focus:ring-2 focus:ring-cobalt-500/20 focus:outline-none transition-colors"
+                      className="w-full rounded-xl border border-zinc-300/80 dark:border-sapphire-700/75 bg-zinc-200/75 dark:bg-sapphire-950 pl-10 pr-3.5 py-3 text-base sm:text-sm text-sapphire-50 placeholder-sapphire-300 focus:border-cobalt-400 focus:ring-2 focus:ring-cobalt-500/20 focus:outline-none transition-colors"
                     />
                   </div>
                 </div>
@@ -256,12 +256,8 @@ export function GuestJoinView({
                   className="w-full rounded-xl bg-cobalt-500 px-4 py-3 text-sm font-semibold text-white hover:bg-cobalt-400 disabled:bg-slate-300 disabled:text-slate-600 dark:disabled:bg-sapphire-800 dark:disabled:text-sapphire-300 disabled:cursor-not-allowed transition cursor-pointer"
                 >
                   {joining
-                    ? roomInfo.requireApproval
-                      ? "Sending request..."
-                      : "Joining room..."
-                    : roomInfo.requireApproval
-                    ? "Ask to join"
-                    : "Join Chat"}
+                    ? "Sending request..."
+                    : "Ask to join"}
                 </button>
               </form>
             )}

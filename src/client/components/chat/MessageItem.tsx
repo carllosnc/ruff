@@ -19,6 +19,12 @@ const AUTHOR_COLORS = [
   "text-rose-700 dark:text-rose-400",
 ] as const;
 
+const TIME_FORMATTER = new Intl.DateTimeFormat(undefined, {
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+
 function getAuthorColorClass(userId: string): string {
   let hash = 0;
   for (let i = 0; i < userId.length; i++) {
@@ -76,11 +82,10 @@ export const MessageItem = memo(function MessageItem({
 }: MessageItemProps) {
   const isOwn = message.user_id === currentUserId;
 
-  const timeStr = new Date(message.created_at).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
+  const timeStr = useMemo(
+    () => TIME_FORMATTER.format(message.created_at),
+    [message.created_at]
+  );
 
   const displayContent = useMemo(() => {
     if (!message.content || !message.embeds || message.embeds.length === 0) {
@@ -467,7 +472,7 @@ export const MessageItem = memo(function MessageItem({
             const rect = e.currentTarget.getBoundingClientRect();
             onOpenContextMenu(message.id, rect.left, rect.top - 52);
           }}
-          className="opacity-0 group-hover:opacity-100 p-1 rounded-md text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-800 transition cursor-pointer shrink-0 self-center"
+          className="opacity-70 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 p-1 rounded-md text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-800 transition cursor-pointer shrink-0 self-center"
           title="Message options"
           aria-label="Message options"
         >

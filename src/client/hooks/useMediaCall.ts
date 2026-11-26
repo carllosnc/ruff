@@ -580,7 +580,17 @@ export function useMediaCall({
         updateCallState({ speaking: localSpeakingNow });
       }
 
-      setSpeakingMap(next);
+      setSpeakingMap((prev) => {
+        const prevKeys = Object.keys(prev);
+        const nextKeys = Object.keys(next);
+        if (
+          prevKeys.length === nextKeys.length &&
+          nextKeys.every((k) => Boolean(prev[k]) === Boolean(next[k]))
+        ) {
+          return prev;
+        }
+        return next;
+      });
     }, 100);
 
     return () => {

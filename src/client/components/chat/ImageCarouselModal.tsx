@@ -123,7 +123,7 @@ export function ImageCarouselModal({
               exit={{ opacity: 0, scale: 0.96, transition: fastEase }}
               transition={snappySpring}
               onClick={(e) => e.stopPropagation()}
-              className="max-h-[74vh] max-w-full rounded-xl object-contain shadow-2xl cursor-default"
+              className="max-h-[74dvh] max-w-full rounded-xl object-contain shadow-2xl cursor-default"
             />
 
             {hasNext && (

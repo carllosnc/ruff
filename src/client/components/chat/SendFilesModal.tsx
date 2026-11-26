@@ -221,7 +221,7 @@ export function SendFilesModal({
             exit={{ opacity: 0, scale: 0.96, y: 8 }}
             transition={snappySpring}
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-[420px] max-h-[86vh] rounded-2xl border border-sapphire-700/80 bg-sapphire-900 shadow-2xl flex flex-col overflow-hidden"
+            className="relative w-full max-w-[420px] max-h-[86dvh] rounded-2xl border border-sapphire-700/80 bg-sapphire-900 shadow-2xl flex flex-col overflow-hidden"
           >
             <input
               ref={fileInputRef}
@@ -362,7 +362,7 @@ export function SendFilesModal({
                   onKeyDown={handleCaptionKeyDown}
                   placeholder="Caption"
                   aria-label="Caption"
-                  className="flex-1 min-w-0 max-h-24 resize-none bg-transparent text-sm text-sapphire-50 placeholder:text-sapphire-400 focus:outline-none leading-[1.45]"
+                  className="flex-1 min-w-0 max-h-24 resize-none bg-transparent text-base sm:text-sm text-sapphire-50 placeholder:text-sapphire-400 focus:outline-none leading-[1.45]"
                 />
                 <button
                   ref={emojiButtonRef}

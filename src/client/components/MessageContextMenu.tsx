@@ -90,7 +90,7 @@ export function MessageContextMenu({
     if (nextY < pad) nextY = pad;
 
     setCoords({ x: nextX, y: nextY });
-  }, [position]);
+  }, [position, expanded]);
 
   const isPinned = Boolean(message.pinned_at);
 
@@ -119,15 +119,15 @@ export function MessageContextMenu({
         onContextMenu={(e) => e.stopPropagation()}
         className="fixed flex flex-col items-center select-none"
       >
-        {/* Top Floating Quick-Reactions Pill (expands over the menu without shifting it) */}
-        <div className="relative h-[46px] w-[272px] flex justify-center z-20">
+        {/* Top Floating Quick-Reactions Pill */}
+        <div className="relative w-[272px] max-w-[calc(100vw-1.5rem)] flex justify-center z-20">
           <motion.div
             layout
             initial={{ opacity: 0, scale: 0.86, y: 8 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: 4 }}
             transition={snappySpring}
-            className={`absolute top-0 bg-sapphire-850/95 backdrop-blur-xl border border-sapphire-700/80 shadow-2xl overflow-hidden ${
+            className={`w-full bg-sapphire-850/95 backdrop-blur-xl border border-sapphire-700/80 shadow-2xl overflow-hidden ${
               expanded ? "rounded-2xl p-2.5" : "rounded-full px-2.5 py-1.5"
             }`}
           >

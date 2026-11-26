@@ -187,7 +187,7 @@ export function FloatingSettings({
                     value={nameInput}
                     onChange={(e) => setNameInput(e.target.value)}
                     placeholder="Your name"
-                    className="w-full rounded-lg border border-zinc-300/80 dark:border-sapphire-700/75 bg-zinc-200/75 dark:bg-sapphire-950 pl-8 pr-2.5 py-1.5 text-xs text-sapphire-50 placeholder-sapphire-400 focus:border-cobalt-400 focus:ring-2 focus:ring-cobalt-500/20 focus:outline-none transition-colors"
+                    className="w-full rounded-lg border border-zinc-300/80 dark:border-sapphire-700/75 bg-zinc-200/75 dark:bg-sapphire-950 pl-8 pr-2.5 py-1.5 text-base sm:text-xs text-sapphire-50 placeholder-sapphire-400 focus:border-cobalt-400 focus:ring-2 focus:ring-cobalt-500/20 focus:outline-none transition-colors"
                   />
                 </div>
 

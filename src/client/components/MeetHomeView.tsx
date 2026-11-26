@@ -6,7 +6,6 @@ import {
   LinkSimple,
   Moon,
   Plus,
-  ShieldCheck,
   Sun,
   UserCircle,
 } from "@phosphor-icons/react";
@@ -49,7 +48,6 @@ export function MeetHomeView({
     }
   }, [user?.display_name, user?.username, guestSession?.displayName]);
   const [creating, setCreating] = useState(false);
-  const [requireApproval, setRequireApproval] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [inviteInput, setInviteInput] = useState("");
@@ -63,7 +61,7 @@ export function MeetHomeView({
     setError(null);
     setCreating(true);
     try {
-      const res = await api.createInstantRoom(trimmedRoom, resolvedName, requireApproval);
+      const res = await api.createInstantRoom(trimmedRoom, resolvedName, true);
       onRoomCreated(res.room, res.guest);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create room");
@@ -80,9 +78,9 @@ export function MeetHomeView({
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-sapphire-925 text-sapphire-100">
+    <div className="min-h-dvh flex flex-col bg-sapphire-925 text-sapphire-100">
       {/* Minimal Top Bar */}
-      <header className="h-16 px-5 sm:px-8 flex items-center justify-end gap-2">
+      <header className="h-16 px-4 sm:px-8 flex items-center justify-end gap-2">
         {onToggleTheme && (
           <button
             type="button"
@@ -116,9 +114,9 @@ export function MeetHomeView({
       </header>
 
       {/* Center Create / Join Card */}
-      <main className="flex-1 flex flex-col items-center justify-center px-4 pb-12">
-        <RuffLogo className="h-9 w-auto mb-6" />
-        <div className="w-full max-w-md rounded-2xl border border-sapphire-700/75 bg-zinc-50 dark:bg-sapphire-900 p-7 sm:p-8">
+      <main className="flex-1 flex flex-col items-center justify-center px-4 pb-10 sm:pb-12">
+        <RuffLogo className="h-8 sm:h-9 w-auto mb-5 sm:mb-6" />
+        <div className="w-full max-w-md rounded-2xl border border-sapphire-700/75 bg-zinc-50 dark:bg-sapphire-900 p-5 sm:p-8">
           <div className="mb-6">
             <h1 className="text-2xl font-bold tracking-tight text-sapphire-50">
               Create a room
@@ -143,7 +141,7 @@ export function MeetHomeView({
                   value={roomName}
                   onChange={(e) => setRoomName(e.target.value)}
                   placeholder="e.g. Daily Sync"
-                  className="w-full rounded-xl border border-zinc-300/80 dark:border-sapphire-700/75 bg-zinc-200/75 dark:bg-sapphire-950 pl-10 pr-3.5 py-2.5 text-sm text-sapphire-50 placeholder-sapphire-300 focus:border-cobalt-400 focus:ring-2 focus:ring-cobalt-500/20 focus:outline-none transition-colors"
+                  className="w-full rounded-xl border border-zinc-300/80 dark:border-sapphire-700/75 bg-zinc-200/75 dark:bg-sapphire-950 pl-10 pr-3.5 py-2.5 text-base sm:text-sm text-sapphire-50 placeholder-sapphire-300 focus:border-cobalt-400 focus:ring-2 focus:ring-cobalt-500/20 focus:outline-none transition-colors"
                 />
               </div>
             </div>
@@ -164,48 +162,11 @@ export function MeetHomeView({
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
                     placeholder="How others will see you (optional)"
-                    className="w-full rounded-xl border border-zinc-300/80 dark:border-sapphire-700/75 bg-zinc-200/75 dark:bg-sapphire-950 pl-10 pr-3.5 py-2.5 text-sm text-sapphire-50 placeholder-sapphire-300 focus:border-cobalt-400 focus:ring-2 focus:ring-cobalt-500/20 focus:outline-none transition-colors"
+                    className="w-full rounded-xl border border-zinc-300/80 dark:border-sapphire-700/75 bg-zinc-200/75 dark:bg-sapphire-950 pl-10 pr-3.5 py-2.5 text-base sm:text-sm text-sapphire-50 placeholder-sapphire-300 focus:border-cobalt-400 focus:ring-2 focus:ring-cobalt-500/20 focus:outline-none transition-colors"
                   />
                 </div>
               </div>
             )}
-
-            <button
-              type="button"
-              role="switch"
-              aria-checked={requireApproval}
-              onClick={() => setRequireApproval((v) => !v)}
-              className="w-full flex items-center justify-between gap-3 rounded-xl border border-sapphire-700/80 bg-white hover:bg-slate-100 dark:bg-sapphire-850 dark:hover:bg-sapphire-800 px-3.5 py-2.5 text-left shadow-xs transition-colors cursor-pointer"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <ShieldCheck
-                  size={18}
-                  weight="bold"
-                  className={
-                    requireApproval ? "text-cobalt-400 shrink-0" : "text-sapphire-300 shrink-0"
-                  }
-                />
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-sapphire-50">
-                    Require host approval
-                  </p>
-                  <p className="text-[11px] text-sapphire-200 truncate">
-                    Guests must ask to join before entering
-                  </p>
-                </div>
-              </div>
-              <span
-                className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors ${
-                  requireApproval ? "bg-cobalt-500" : "bg-slate-300 dark:bg-sapphire-700"
-                }`}
-              >
-                <span
-                  className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform mt-0.5 ${
-                    requireApproval ? "translate-x-4.5" : "translate-x-0.5"
-                  }`}
-                />
-              </span>
-            </button>
 
             {error && (
               <p className="rounded-xl border border-rose-500/35 bg-rose-500/15 px-3.5 py-2.5 text-xs font-medium text-rose-700 dark:text-rose-200">
@@ -232,7 +193,7 @@ export function MeetHomeView({
           </div>
 
           <form onSubmit={handleJoin} className="flex gap-2">
-            <div className="relative flex-1">
+            <div className="relative flex-1 min-w-0">
               <LinkSimple
                 size={16}
                 className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sapphire-300"
@@ -242,7 +203,7 @@ export function MeetHomeView({
                 value={inviteInput}
                 onChange={(e) => setInviteInput(e.target.value)}
                 placeholder="Enter code or invite link"
-                className="w-full rounded-xl border border-zinc-300/80 dark:border-sapphire-700/75 bg-zinc-200/75 dark:bg-sapphire-950 pl-10 pr-3 py-2.5 text-sm text-sapphire-50 placeholder-sapphire-300 focus:border-cobalt-400 focus:ring-2 focus:ring-cobalt-500/20 focus:outline-none transition-colors"
+                className="w-full rounded-xl border border-zinc-300/80 dark:border-sapphire-700/75 bg-zinc-200/75 dark:bg-sapphire-950 pl-10 pr-3 py-2.5 text-base sm:text-sm text-sapphire-50 placeholder-sapphire-300 focus:border-cobalt-400 focus:ring-2 focus:ring-cobalt-500/20 focus:outline-none transition-colors"
               />
             </div>
             <button

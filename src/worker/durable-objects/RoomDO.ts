@@ -54,6 +54,7 @@ const RATE_LIMITS = {
   reaction: { capacity: 15, refillPerSec: 1.5 },
   search: { capacity: 5, refillPerSec: 0.5 },
   general: { capacity: 20, refillPerSec: 2 },
+  rtc: { capacity: 60, refillPerSec: 15 },
 } as const;
 
 type RateLimitKind = keyof typeof RATE_LIMITS;
@@ -177,7 +178,7 @@ export class RoomDO extends DurableObject<Env> {
         invite_code: payload.inviteCode,
         created_at: Date.now(),
         owner_id: payload.ownerId ?? "",
-        require_approval: Boolean(payload.requireApproval),
+        require_approval: true,
       };
       await this.ctx.storage.put("room_meta", meta);
       await this.ctx.storage.setAlarm(Date.now() + EPHEMERAL_GRACE_MS);
@@ -231,7 +232,7 @@ export class RoomDO extends DurableObject<Env> {
         });
       }
 
-      if (!meta.require_approval || guestId === meta.owner_id) {
+      if (guestId === meta.owner_id) {
         return new Response(JSON.stringify({ status: "approved", room: meta }), {
           headers: { "Content-Type": "application/json" },
         });
@@ -302,7 +303,7 @@ export class RoomDO extends DurableObject<Env> {
         });
       }
 
-      if (!meta.require_approval || guestId === meta.owner_id) {
+      if (guestId === meta.owner_id) {
         return new Response(JSON.stringify({ status: "approved", room: meta }), {
           headers: { "Content-Type": "application/json" },
         });
@@ -405,6 +406,7 @@ export class RoomDO extends DurableObject<Env> {
     }
 
     const meta = await this.ctx.storage.get<RoomMeta>("room_meta");
+    const effectiveRole = meta && meta.owner_id === userId ? "owner" : role;
     if (meta && userId !== meta.owner_id && this.isUserKicked(userId)) {
       const pair = new WebSocketPair();
       const [client, server] = Object.values(pair);
@@ -436,7 +438,7 @@ export class RoomDO extends DurableObject<Env> {
       username,
       displayName,
       avatarUrl,
-      role,
+      role: effectiveRole,
       roomType,
     };
     server.serializeAttachment(attachment);
@@ -1033,6 +1035,7 @@ export class RoomDO extends DurableObject<Env> {
       }
 
       case "SCREEN_SHARE_START": {
+        if (!this.consumeRateLimit(attachment.userId, "general")) return;
         const existing = await this.ctx.storage.get<ScreenShareState>("screen_share");
         if (existing && existing.presenterId !== attachment.userId) {
           this.sendToSocket(ws, {
@@ -1069,6 +1072,7 @@ export class RoomDO extends DurableObject<Env> {
       }
 
       case "CALL_JOIN": {
+        if (!this.consumeRateLimit(attachment.userId, "general")) return;
         const current = await this.getActiveCallParticipants();
         const existingIdx = current.findIndex((p) => p.userId === attachment.userId);
         const participant: CallParticipant = {
@@ -1094,6 +1098,7 @@ export class RoomDO extends DurableObject<Env> {
       }
 
       case "CALL_STATE_UPDATE": {
+        if (!this.consumeRateLimit(attachment.userId, "general")) return;
         const current = await this.getActiveCallParticipants();
         const idx = current.findIndex((p) => p.userId === attachment.userId);
         if (idx === -1) break;
@@ -1119,6 +1124,7 @@ export class RoomDO extends DurableObject<Env> {
       }
 
       case "RTC_SIGNAL": {
+        if (!this.consumeRateLimit(attachment.userId, "rtc")) return;
         const targetUserId =
           typeof event.targetUserId === "string" ? event.targetUserId.trim() : "";
         if (!targetUserId || targetUserId === attachment.userId || !event.signal) {

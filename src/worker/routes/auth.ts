@@ -33,6 +33,10 @@ authRoutes.patch("/auth/guest/profile", async (c) => {
     return c.json({ error: "Display name must be 1-40 characters" }, 400);
   }
 
+  if (!c.env.JWT_SECRET) {
+    return c.json({ error: "Server auth misconfiguration" }, 500);
+  }
+
   const guestId = existing?.sub ?? `guest_${crypto.randomUUID()}`;
   const roomIds = existing?.roomIds ?? [];
   const exp = Math.floor(Date.now() / 1000) + 60 * 60 * 24;

@@ -1042,7 +1042,7 @@ export function RoomChatView({
             isCallVisible
               ? `${mobileCallTab === "chat" ? "flex flex-1 w-full min-w-0" : "hidden"} ${
                   callChatOpen
-                    ? "md:flex md:w-[400px] lg:w-[480px] xl:w-[540px] 2xl:w-[600px] md:opacity-100 md:flex-none md:order-2"
+                    ? "md:flex md:w-[320px] lg:w-[420px] xl:w-[500px] 2xl:w-[580px] md:opacity-100 md:flex-none md:order-2"
                     : "md:flex md:w-0 md:opacity-0 md:pointer-events-none md:flex-none md:order-2"
                 }`
               : "flex flex-1 w-full min-w-0"
@@ -1051,7 +1051,7 @@ export function RoomChatView({
           <div
             className={`relative flex-1 min-h-0 flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               isCallVisible
-                ? `w-full md:w-[400px] lg:w-[480px] xl:w-[540px] 2xl:w-[600px] md:shrink-0 ${
+                ? `w-full md:w-[320px] lg:w-[420px] xl:w-[500px] 2xl:w-[580px] md:shrink-0 ${
                     callChatOpen ? "md:translate-x-0" : "md:translate-x-4"
                   }`
                 : "w-full min-w-0"
@@ -1271,6 +1271,9 @@ export function RoomChatView({
                           />
                         );
                       } else {
+                        const hasFileEmbed = Boolean(
+                          msg.embeds?.some((e) => e.type === "file")
+                        );
                         items.push(
                           <MessageItem
                             key={msg.id}
@@ -1291,10 +1294,10 @@ export function RoomChatView({
                             onJumpToMessage={jumpToMessage}
                             onToggleReaction={toggleReaction}
                             onOpenImage={handleOpenImage}
-                            fileTransfers={fileTransfers}
-                            checkFileAvailable={checkFileAvailable}
-                            onDownloadFile={downloadFile}
-                            onCancelFileTransfer={cancelTransfer}
+                            fileTransfers={hasFileEmbed ? fileTransfers : undefined}
+                            checkFileAvailable={hasFileEmbed ? checkFileAvailable : undefined}
+                            onDownloadFile={hasFileEmbed ? downloadFile : undefined}
+                            onCancelFileTransfer={hasFileEmbed ? cancelTransfer : undefined}
                           />
                         );
                       }

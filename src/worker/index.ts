@@ -8,6 +8,26 @@ export { RoomDO } from "./durable-objects/RoomDO";
 
 const app = new Hono<AppEnv>();
 
+app.use("*", async (c, next) => {
+  await next();
+  if (c.res.status === 101) return;
+  c.res.headers.set("X-Content-Type-Options", "nosniff");
+  c.res.headers.set("X-Frame-Options", "DENY");
+  c.res.headers.set("Referrer-Policy", "no-referrer");
+  c.res.headers.set("Permissions-Policy", "geolocation=(), payment=(), usb=()");
+
+  const reqUrl = new URL(c.req.url);
+  const isLocalDev =
+    reqUrl.hostname === "localhost" ||
+    reqUrl.hostname === "127.0.0.1" ||
+    reqUrl.hostname === "[::1]";
+  const scriptSrc = isLocalDev ? "script-src 'self' 'unsafe-inline'" : "script-src 'self'";
+  c.res.headers.set(
+    "Content-Security-Policy",
+    `default-src 'self'; ${scriptSrc}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' ws: wss: https:; frame-src https:; frame-ancestors 'none'; base-uri 'self'; object-src 'none'`
+  );
+});
+
 app.route("/api", authRoutes);
 app.route("/api/rooms", roomsRoutes);
 

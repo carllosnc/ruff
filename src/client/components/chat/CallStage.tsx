@@ -471,6 +471,9 @@ function ScreenShareInlineStage({
     if (stream) {
       video.play().catch(() => {});
     }
+    return () => {
+      video.srcObject = null;
+    };
   }, [stream]);
 
   useEffect(() => {
@@ -487,8 +490,9 @@ function ScreenShareInlineStage({
 
     const updateSize = () => {
       const rect = wrapper.getBoundingClientRect();
-      const availW = Math.floor(rect.width * 0.78);
-      const availH = Math.floor(rect.height * 0.78);
+      const factor = rect.width < 640 ? 0.96 : 0.78;
+      const availW = Math.floor(rect.width * factor);
+      const availH = Math.floor(rect.height * factor);
       if (availW <= 0 || availH <= 0) return;
 
       const aspect = videoAspect > 0 ? videoAspect : 16 / 9;
@@ -571,8 +575,8 @@ function ScreenShareInlineStage({
           </div>
         )}
 
-        {/* Centered Google Meet-style hover controls */}
-        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1 rounded-full bg-black/70 backdrop-blur-md px-2 py-1.5 border border-white/10 shadow-lg opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-150">
+        {/* Centered Google Meet-style hover controls (always visible on touch/mobile) */}
+        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1 rounded-full bg-black/70 backdrop-blur-md px-2 py-1.5 border border-white/10 shadow-lg opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 transition-opacity duration-150">
           {!isPresenting && hasAudioTrack && (
             <button
               type="button"
@@ -663,6 +667,9 @@ function ParticipantCard({
     if (showVideo && stream) {
       video.play().catch(() => {});
     }
+    return () => {
+      video.srcObject = null;
+    };
   }, [showVideo, stream]);
 
   useEffect(() => {
@@ -672,6 +679,9 @@ function ParticipantCard({
     if (stream) {
       audio.play().catch(() => {});
     }
+    return () => {
+      audio.srcObject = null;
+    };
   }, [isLocal, stream]);
 
   const compact = layoutMode === "strip" || layoutMode === "sidebar";
@@ -737,7 +747,7 @@ function ParticipantCard({
           )}
           <div
             className={`relative rounded-full overflow-hidden border-2 shadow-sm transition-colors ${
-              compact ? "w-11 h-11" : "w-16 h-16 sm:w-20 sm:h-20"
+              compact ? "w-11 h-11" : "w-12 h-12 sm:w-20 sm:h-20"
             } ${
               isSpeaking
                 ? "border-emerald-600 dark:border-emerald-400"
@@ -747,7 +757,7 @@ function ParticipantCard({
             <Avatar
               name={participant.displayName}
               className={`h-full w-full font-bold ${
-                compact ? "text-base" : "text-2xl"
+                compact ? "text-base" : "text-lg sm:text-2xl"
               }`}
               variant={isLocal ? "own" : "guest"}
             />

@@ -33,14 +33,23 @@ export function MembersPanel({
   return (
     <AnimatePresence>
       {open && (
-        <motion.aside
-          key="members-panel"
-          initial={{ opacity: 0, x: 18, scale: 0.97 }}
-          animate={{ opacity: 1, x: 0, scale: 1 }}
-          exit={{ opacity: 0, x: 14, scale: 0.97 }}
-          transition={snappySpring}
-          className="absolute top-[4.25rem] right-3 sm:right-4 z-30 w-60 max-w-[calc(100vw-2rem)] max-h-[calc(100%-5.25rem)] rounded-xl border border-sapphire-700/70 bg-sapphire-850/95 backdrop-blur-md shadow-2xl p-3 overflow-y-auto overscroll-contain"
-        >
+        <>
+          <motion.div
+            key="members-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={onClose}
+            className="sm:hidden fixed inset-0 z-20 bg-slate-950/35 backdrop-blur-[1px]"
+          />
+          <motion.aside
+            key="members-panel"
+            initial={{ opacity: 0, x: 18, scale: 0.97 }}
+            animate={{ opacity: 1, x: 0, scale: 1 }}
+            exit={{ opacity: 0, x: 14, scale: 0.97 }}
+            transition={snappySpring}
+            className="absolute top-[4.25rem] inset-x-3 sm:inset-x-auto sm:right-4 z-30 sm:w-64 max-h-[calc(100%-5.25rem)] rounded-xl border border-sapphire-700/70 bg-sapphire-850/95 backdrop-blur-md shadow-2xl p-3 overflow-y-auto overscroll-contain"
+          >
           <div className="flex items-center justify-between mb-2.5 px-1">
             <h3 className="text-xs font-mono font-medium uppercase tracking-wider text-sapphire-200">
               Members ({members.length})
@@ -96,7 +105,8 @@ export function MembersPanel({
               );
             })}
           </div>
-        </motion.aside>
+          </motion.aside>
+        </>
       )}
     </AnimatePresence>
   );

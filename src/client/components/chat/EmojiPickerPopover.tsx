@@ -77,7 +77,7 @@ export function EmojiPickerPopover({
       exit={{ opacity: 0, y: 6, scale: 0.96 }}
       transition={fastEase}
       onMouseDown={(e) => e.preventDefault()}
-      className="pointer-events-auto absolute bottom-full right-0 mb-2 z-30 w-68 max-h-72 overflow-y-auto overscroll-contain scrollbar-none rounded-2xl border border-sapphire-700/80 bg-sapphire-900/95 backdrop-blur-xl shadow-2xl p-2.5 space-y-2.5"
+      className="pointer-events-auto absolute bottom-full right-0 mb-2 z-30 w-68 max-w-[calc(100vw-2rem)] max-h-72 overflow-y-auto overscroll-contain scrollbar-none rounded-2xl border border-sapphire-700/80 bg-sapphire-900/95 backdrop-blur-xl shadow-2xl p-2.5 space-y-2.5"
     >
       {EMOJI_SECTIONS.map((section) => (
         <div key={section.label}>

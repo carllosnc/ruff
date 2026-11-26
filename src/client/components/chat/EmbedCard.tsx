@@ -59,51 +59,97 @@ function TwitterEmbed({ embedUrl }: { embedUrl: string }) {
 }
 
 const WAVEFORM_BAR_COUNT = 32;
+const MAX_WAVEFORM_CACHE_ENTRIES = 64;
 const FALLBACK_WAVEFORM = Array.from({ length: WAVEFORM_BAR_COUNT }, (_, i) => {
   const wave = Math.sin(i * 0.55) * 0.3 + Math.cos(i * 1.15) * 0.2 + 0.5;
   return Math.max(0.22, Math.min(0.95, wave));
 });
 const waveformCache = new Map<string, number[]>();
 
-async function extractWaveformPeaks(src: string): Promise<number[]> {
-  const cached = waveformCache.get(src);
-  if (cached) return cached;
+function getWaveformCacheKey(src: string): string {
+  // Hash long data URLs into a tiny fixed-length key so 450 KB strings are never retained in cache keys.
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < src.length; i++) {
+    const c = src.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193);
+    h2 = Math.imul(h2 ^ c, 0x85ebca6b);
+  }
+  return `${src.length}:${h1 >>> 0}:${h2 >>> 0}`;
+}
 
-  const res = await fetch(src);
-  const buffer = await res.arrayBuffer();
+function getCachedWaveform(key: string): number[] | undefined {
+  const cached = waveformCache.get(key);
+  if (!cached) return undefined;
+  // Refresh LRU order
+  waveformCache.delete(key);
+  waveformCache.set(key, cached);
+  return cached;
+}
+
+function setCachedWaveform(key: string, peaks: number[]) {
+  if (waveformCache.has(key)) {
+    waveformCache.delete(key);
+  } else if (waveformCache.size >= MAX_WAVEFORM_CACHE_ENTRIES) {
+    const oldestKey = waveformCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      waveformCache.delete(oldestKey);
+    }
+  }
+  waveformCache.set(key, peaks);
+}
+
+let sharedDecodeCtx: AudioContext | null = null;
+function getDecodeAudioContext(): AudioContext | null {
+  if (typeof window === "undefined") return null;
+  if (sharedDecodeCtx && sharedDecodeCtx.state !== "closed") {
+    return sharedDecodeCtx;
+  }
   const AudioCtx =
     window.AudioContext ||
     (window as unknown as { webkitAudioContext?: typeof AudioContext })
       .webkitAudioContext;
-  if (!AudioCtx) return FALLBACK_WAVEFORM;
-
-  const ctx = new AudioCtx();
+  if (!AudioCtx) return null;
   try {
-    const audioBuffer = await ctx.decodeAudioData(buffer);
-    const channel = audioBuffer.getChannelData(0);
-    const blockSize = Math.max(1, Math.floor(channel.length / WAVEFORM_BAR_COUNT));
-    const rawPeaks: number[] = [];
-
-    for (let i = 0; i < WAVEFORM_BAR_COUNT; i++) {
-      const start = i * blockSize;
-      const end = Math.min(channel.length, start + blockSize);
-      let peak = 0;
-      for (let j = start; j < end; j++) {
-        const abs = Math.abs(channel[j]);
-        if (abs > peak) peak = abs;
-      }
-      rawPeaks.push(peak);
-    }
-
-    const maxPeak = Math.max(...rawPeaks, 0.01);
-    const normalized = rawPeaks.map((p) =>
-      Math.max(0.18, Math.min(1, p / maxPeak))
-    );
-    waveformCache.set(src, normalized);
-    return normalized;
-  } finally {
-    ctx.close().catch(() => {});
+    sharedDecodeCtx = new AudioCtx();
+    return sharedDecodeCtx;
+  } catch {
+    return null;
   }
+}
+
+async function extractWaveformPeaks(src: string): Promise<number[]> {
+  const cacheKey = getWaveformCacheKey(src);
+  const cached = getCachedWaveform(cacheKey);
+  if (cached) return cached;
+
+  const ctx = getDecodeAudioContext();
+  if (!ctx) return FALLBACK_WAVEFORM;
+
+  const res = await fetch(src);
+  const buffer = await res.arrayBuffer();
+  const audioBuffer = await ctx.decodeAudioData(buffer);
+  const channel = audioBuffer.getChannelData(0);
+  const blockSize = Math.max(1, Math.floor(channel.length / WAVEFORM_BAR_COUNT));
+  const rawPeaks: number[] = [];
+
+  for (let i = 0; i < WAVEFORM_BAR_COUNT; i++) {
+    const start = i * blockSize;
+    const end = Math.min(channel.length, start + blockSize);
+    let peak = 0;
+    for (let j = start; j < end; j++) {
+      const abs = Math.abs(channel[j]);
+      if (abs > peak) peak = abs;
+    }
+    rawPeaks.push(peak);
+  }
+
+  const maxPeak = Math.max(...rawPeaks, 0.01);
+  const normalized = rawPeaks.map((p) =>
+    Math.max(0.18, Math.min(1, p / maxPeak))
+  );
+  setCachedWaveform(cacheKey, normalized);
+  return normalized;
 }
 
 function VoiceNotePlayer({
@@ -123,7 +169,7 @@ function VoiceNotePlayer({
   );
   const [playbackRate, setPlaybackRate] = useState<1 | 1.5 | 2>(1);
   const [peaks, setPeaks] = useState<number[]>(
-    () => waveformCache.get(src) ?? FALLBACK_WAVEFORM
+    () => getCachedWaveform(getWaveformCacheKey(src)) ?? FALLBACK_WAVEFORM
   );
 
   useEffect(() => {
@@ -361,11 +407,11 @@ export function EmbedCard({ embed, onOpenImage }: EmbedCardProps) {
       : isSoundCloud
       ? "max-w-md w-full h-[166px] rounded-xl border border-sapphire-700/55 bg-sapphire-900/70"
       : isAppleMusic
-      ? `max-w-md w-full ${embed.aspectRatio === "compact" ? "h-[175px]" : "h-[450px]"} rounded-xl border border-sapphire-700/55 bg-transparent`
+      ? `max-w-md w-full ${embed.aspectRatio === "compact" ? "h-[175px]" : "h-[450px] max-h-[65dvh]"} rounded-xl border border-sapphire-700/55 bg-transparent`
       : isTikTok
-      ? "max-w-[340px] w-full h-[580px] rounded-xl border border-sapphire-700/55 bg-black"
+      ? "max-w-[340px] w-full h-[580px] max-h-[68dvh] rounded-xl border border-sapphire-700/55 bg-black"
       : isInstagram
-      ? "max-w-md w-full h-[480px] rounded-xl border border-sapphire-700/55 bg-white"
+      ? "max-w-md w-full h-[480px] max-h-[65dvh] rounded-xl border border-sapphire-700/55 bg-white"
       : embed.aspectRatio === "compact"
       ? "max-w-md w-full h-[152px] rounded-xl border border-sapphire-700/60 bg-sapphire-900/70"
       : "max-w-md w-full h-[352px] rounded-xl border border-sapphire-700/60 bg-sapphire-900/70";
@@ -486,7 +532,7 @@ export function EmbedCard({ embed, onOpenImage }: EmbedCardProps) {
                 src={embed.image}
                 alt="Pasted image full size"
                 onClick={(e) => e.stopPropagation()}
-                className="max-h-[90vh] max-w-[92vw] rounded-xl object-contain shadow-2xl cursor-default"
+                className="max-h-[90dvh] max-w-[92vw] rounded-xl object-contain shadow-2xl cursor-default"
               />
             </div>
           )}

@@ -689,7 +689,7 @@ export function ChatComposer({
       exit={{ opacity: 0, y: 6 }}
       transition={fastEase}
       onSubmit={handleSubmit}
-      className="ruff-composer-bar pointer-events-none relative px-2 sm:px-3 pb-2 sm:pb-2.5 pt-0 w-full max-w-[calc(38rem+1rem)] sm:max-w-[calc(38rem+1.5rem)] mx-auto"
+      className="ruff-composer-bar pointer-events-none relative px-2 sm:px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:pb-2.5 pt-0 w-full max-w-[calc(38rem+1rem)] sm:max-w-[calc(38rem+1.5rem)] mx-auto"
     >
       {/* Floating Formatting Pill when text is highlighted */}
       <AnimatePresence>
@@ -700,7 +700,7 @@ export function ChatComposer({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 4, scale: 0.95 }}
             transition={snappySpring}
-            className="pointer-events-auto absolute -top-9 left-5 z-20 flex items-center gap-0.5 rounded-full border border-sapphire-700/80 bg-sapphire-850/95 backdrop-blur-xl px-1.5 py-1 shadow-xl"
+            className="pointer-events-auto absolute -top-9 left-3 sm:left-5 z-20 max-w-[calc(100%-1.5rem)] overflow-x-auto scrollbar-none flex items-center gap-0.5 rounded-full border border-sapphire-700/80 bg-sapphire-850/95 backdrop-blur-xl px-1.5 py-1 shadow-xl"
           >
             {FORMAT_ACTIONS.slice(0, 6).map((action) => (
               <motion.button
@@ -1117,7 +1117,7 @@ export function ChatComposer({
             {!draft && !isComposing && (
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0.5 top-1/2 -translate-y-1/2 truncate text-sm leading-[1.55] tracking-[-0.006em] text-sapphire-400 select-none"
+                className="pointer-events-none absolute inset-x-0.5 top-1/2 -translate-y-1/2 truncate text-base sm:text-sm leading-[1.55] tracking-[-0.006em] text-sapphire-400 select-none"
               >
                 {isEditing ? "Edit your message..." : "Message..."}
               </div>
@@ -1149,7 +1149,7 @@ export function ChatComposer({
               onBlur={() => setHasSelection(false)}
               onPaste={handlePaste}
               onKeyDown={handleKeyDown}
-              className="relative z-10 w-full min-h-[1.55em] max-h-36 overflow-y-auto scrollbar-none text-sm leading-[1.55] tracking-[-0.006em] text-sapphire-50 caret-sapphire-50 selection:bg-sapphire-500/30 whitespace-pre-wrap [overflow-wrap:anywhere] focus:outline-none"
+              className="relative z-10 w-full min-h-[1.55em] max-h-36 overflow-y-auto scrollbar-none text-base sm:text-sm leading-[1.55] tracking-[-0.006em] text-sapphire-50 caret-sapphire-50 selection:bg-sapphire-500/30 whitespace-pre-wrap [overflow-wrap:anywhere] focus:outline-none"
             />
           </div>
 

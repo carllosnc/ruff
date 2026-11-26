@@ -222,14 +222,26 @@ export function useFileTransfer({
           }
         };
 
+        const cleanupOutgoing = () => {
+          session.cancelled = true;
+          pc.onicecandidate = null;
+          pc.onconnectionstatechange = null;
+          pc.ondatachannel = null;
+          outgoingSessionsRef.current.delete(sessionKey);
+          try {
+            pc.close();
+          } catch {
+            // ignore
+          }
+        };
+
         pc.onconnectionstatechange = () => {
           if (
             pc.connectionState === "failed" ||
             pc.connectionState === "closed" ||
             pc.connectionState === "disconnected"
           ) {
-            session.cancelled = true;
-            outgoingSessionsRef.current.delete(sessionKey);
+            cleanupOutgoing();
           }
         };
 
@@ -237,6 +249,9 @@ export function useFileTransfer({
           const dc = ev.channel;
           dc.binaryType = "arraybuffer";
           dc.bufferedAmountLowThreshold = 256 * 1024;
+          dc.onclose = () => {
+            cleanupOutgoing();
+          };
 
           dc.onopen = async () => {
             try {
@@ -271,11 +286,14 @@ export function useFileTransfer({
 
               if (!session.cancelled && dc.readyState === "open") {
                 dc.send(JSON.stringify({ type: "DONE", fileId }));
+                // Allow the receiver to process DONE and close, then force-close to free RTCPeerConnection.
+                window.setTimeout(cleanupOutgoing, 2000);
               }
             } catch {
               if (dc.readyState === "open") {
                 dc.send(JSON.stringify({ type: "ERROR", message: "Sender read error" }));
               }
+              window.setTimeout(cleanupOutgoing, 500);
             }
           };
         };
@@ -445,12 +463,19 @@ export function useFileTransfer({
         let writeChain = Promise.resolve();
         let lastSpeedTime = performance.now();
         let lastSpeedBytes = 0;
+        let lastUiUpdateTime = 0;
         let currentSpeed = 0;
         let offerTimeout: number | undefined;
 
         const cleanup = () => {
           if (offerTimeout !== undefined) window.clearTimeout(offerTimeout);
           incomingSessionsRef.current.delete(file.id);
+          chunks.length = 0;
+          pc.onicecandidate = null;
+          pc.oniceconnectionstatechange = null;
+          dc.onopen = null;
+          dc.onerror = null;
+          dc.onmessage = null;
           try {
             dc.close();
           } catch {
@@ -601,20 +626,23 @@ export function useFileTransfer({
               lastSpeedBytes = bytesReceived;
             }
 
-            const progress =
-              file.size > 0
-                ? Math.min(99, Math.round((bytesReceived / file.size) * 100))
-                : 100;
+            if (now - lastUiUpdateTime >= 120 || bytesReceived >= file.size) {
+              lastUiUpdateTime = now;
+              const progress =
+                file.size > 0
+                  ? Math.min(99, Math.round((bytesReceived / file.size) * 100))
+                  : 100;
 
-            updateTransfer(file.id, {
-              fileName: file.name,
-              totalBytes: file.size,
-              bytesReceived,
-              progress,
-              speedBps: currentSpeed,
-              status: "transferring",
-              streamingToDisk: Boolean(writableStream),
-            });
+              updateTransfer(file.id, {
+                fileName: file.name,
+                totalBytes: file.size,
+                bytesReceived,
+                progress,
+                speedBps: currentSpeed,
+                status: "transferring",
+                streamingToDisk: Boolean(writableStream),
+              });
+            }
           }
         };
 

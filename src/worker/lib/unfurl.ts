@@ -79,6 +79,7 @@ function isSafePublicUrl(rawUrl: string): URL | null {
     if (
       a === 0 ||
       a === 10 ||
+      (a === 100 && b >= 64 && b <= 127) ||
       a === 127 ||
       (a === 169 && b === 254) ||
       (a === 172 && b >= 16 && b <= 31) ||
@@ -88,12 +89,14 @@ function isSafePublicUrl(rawUrl: string): URL | null {
     }
   }
 
-  // Block private/link-local IPv6 prefixes
+  // Block private/link-local/IPv4-mapped IPv6 prefixes
   const bareHost = host.replace(/^\[|\]$/g, "");
   if (
     bareHost.startsWith("fe80:") ||
     bareHost.startsWith("fc") ||
-    bareHost.startsWith("fd")
+    bareHost.startsWith("fd") ||
+    bareHost.startsWith("::ffff:") ||
+    bareHost.startsWith("0:0:0:0:0:ffff:")
   ) {
     return null;
   }

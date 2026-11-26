@@ -96,7 +96,7 @@ export default function App() {
 
   if (checkingSession) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-sapphire-925 text-sapphire-300 text-sm">
+      <div className="min-h-dvh flex items-center justify-center bg-sapphire-925 text-sapphire-300 text-sm">
         Loading Ruff...
       </div>
     );
