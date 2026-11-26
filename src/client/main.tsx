@@ -41,7 +41,7 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ErrorBoundary>
       <MotionConfig reducedMotion="user">
-        <IconContext.Provider value={{ weight: "duotone", size: 18 }}>
+        <IconContext.Provider value={{ weight: "bold", size: 18 }}>
           <App />
         </IconContext.Provider>
       </MotionConfig>

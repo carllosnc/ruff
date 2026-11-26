@@ -226,9 +226,9 @@ function VoiceNotePlayer({
           className="h-9 w-9 rounded-full bg-gradient-to-b from-slate-700 via-slate-900 to-slate-950 hover:from-slate-600 hover:via-slate-800 hover:to-slate-900 text-white dark:from-white dark:via-zinc-100 dark:to-zinc-300 dark:hover:from-white dark:hover:via-zinc-50 dark:hover:to-zinc-200 dark:text-zinc-900 ring-1 ring-inset ring-white/25 dark:ring-black/10 shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),inset_0_-2px_2px_rgba(0,0,0,0.45),0_4px_8px_-2px_rgba(15,23,42,0.45),0_1px_2px_rgba(15,23,42,0.3)] dark:shadow-[inset_0_1px_1px_rgba(255,255,255,0.9),inset_0_-2px_2px_rgba(0,0,0,0.18),0_4px_8px_-2px_rgba(0,0,0,0.55),0_1px_2px_rgba(0,0,0,0.35)] active:translate-y-[1px] active:scale-[0.96] active:shadow-[inset_0_2px_4px_rgba(0,0,0,0.55),0_1px_2px_rgba(15,23,42,0.25)] dark:active:shadow-[inset_0_2px_4px_rgba(0,0,0,0.25),0_1px_2px_rgba(0,0,0,0.35)] flex items-center justify-center shrink-0 transition-all duration-150 cursor-pointer"
         >
           {playing ? (
-            <Pause size={15} weight="fill" className="drop-shadow-xs" />
+            <Pause size={15} weight="bold" className="drop-shadow-xs" />
           ) : (
-            <Play size={15} weight="fill" className="translate-x-[0.5px] drop-shadow-xs" />
+            <Play size={15} weight="bold" className="translate-x-[0.5px] drop-shadow-xs" />
           )}
         </button>
 

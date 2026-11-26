@@ -109,7 +109,8 @@ export function ChatHeader({
       </div>
 
       {/* Right: Actions */}
-      <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0 sm:justify-self-end">
+      <div className="flex items-center gap-0.5 sm:gap-1 shrink-0 sm:justify-self-end">
+        {/* Media: Call & Screen Share */}
         {onToggleCall && (
           <motion.button
             type="button"
@@ -122,7 +123,7 @@ export function ChatHeader({
               inCall
                 ? "bg-emerald-500/18 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/28 ring-1 ring-inset ring-emerald-500/35"
                 : callCount > 0
-                ? "bg-cobalt-500/15 text-cobalt-600 dark:text-cobalt-300 hover:bg-cobalt-500/25"
+                ? "bg-cobalt-500/15 text-cobalt-600 dark:text-cobalt-300 hover:bg-cobalt-500/25 ring-1 ring-inset ring-cobalt-500/30"
                 : "text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100"
             }`}
           >
@@ -153,14 +154,24 @@ export function ChatHeader({
             aria-label={isPresentingScreen ? "Stop sharing screen" : "Share screen"}
             className={`hidden sm:flex h-8 w-8 rounded-lg items-center justify-center transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-default ${
               isPresentingScreen
-                ? "bg-rose-500/15 text-rose-500 dark:text-rose-400 hover:bg-rose-500/25"
+                ? "bg-rose-500/18 text-rose-600 dark:text-rose-400 hover:bg-rose-500/28 ring-1 ring-inset ring-rose-500/35"
                 : "text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100"
             }`}
           >
-            <Screencast size={18} weight={isPresentingScreen ? "fill" : "bold"} />
+            <Screencast size={18} weight="bold" />
           </motion.button>
         )}
 
+        {(onToggleCall || (canShareScreen && onToggleScreenShare)) && (
+          <div
+            aria-hidden="true"
+            className={`h-4 w-px bg-sapphire-700/70 mx-0.5 sm:mx-1 shrink-0 ${
+              onToggleCall ? "" : "hidden sm:block"
+            }`}
+          />
+        )}
+
+        {/* Room: Files & Members */}
         {onToggleFiles && (
           <motion.button
             type="button"
@@ -168,16 +179,16 @@ export function ChatHeader({
             onClick={onToggleFiles}
             className={`relative h-8 px-2 rounded-lg text-xs flex items-center gap-1.5 cursor-pointer transition-colors ${
               showFiles
-                ? "bg-sapphire-800 text-sapphire-50"
+                ? "bg-cobalt-500/18 text-cobalt-600 dark:text-cobalt-300 hover:bg-cobalt-500/28 ring-1 ring-inset ring-cobalt-500/35"
                 : hasActiveDownload
-                ? "bg-sky-500/15 text-sky-600 dark:text-sky-300 hover:bg-sky-500/25"
+                ? "bg-sky-500/15 text-sky-600 dark:text-sky-300 hover:bg-sky-500/25 ring-1 ring-inset ring-sky-500/30"
                 : "text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100"
             }`}
             title="Toggle Room Files"
             aria-label="Toggle room files"
             aria-expanded={showFiles}
           >
-            <FolderOpen size={18} weight={showFiles ? "fill" : "duotone"} />
+            <FolderOpen size={18} weight="bold" />
             {availableFileCount > 0 && (
               <span className="tabular-nums font-medium">{availableFileCount}</span>
             )}
@@ -193,17 +204,25 @@ export function ChatHeader({
           onClick={onToggleMembers}
           className={`h-8 px-2 rounded-lg text-xs flex items-center gap-1.5 cursor-pointer transition-colors ${
             showMembers
-              ? "bg-sapphire-800 text-sapphire-50"
+              ? "bg-cobalt-500/18 text-cobalt-600 dark:text-cobalt-300 hover:bg-cobalt-500/28 ring-1 ring-inset ring-cobalt-500/35"
               : "text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100"
           }`}
           title="Toggle Member List"
           aria-label="Toggle member list"
           aria-expanded={showMembers}
         >
-          <UsersThree size={18} weight={showMembers ? "fill" : "duotone"} />
+          <UsersThree size={18} weight="bold" />
           <span className="tabular-nums font-medium">{onlineCount}</span>
         </motion.button>
 
+        {(onToggleTheme || onOpenSettings) && (
+          <div
+            aria-hidden="true"
+            className="h-4 w-px bg-sapphire-700/70 mx-0.5 sm:mx-1 shrink-0"
+          />
+        )}
+
+        {/* Preferences: Theme & Settings */}
         {onToggleTheme && (
           <motion.button
             type="button"
@@ -231,16 +250,22 @@ export function ChatHeader({
         )}
 
         {onLeaveGuestRoom && (
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.94 }}
-            onClick={onLeaveGuestRoom}
-            title="Leave room"
-            aria-label="Leave room"
-            className="h-8 w-8 rounded-lg text-sapphire-300 hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-300 flex items-center justify-center cursor-pointer transition-colors"
-          >
-            <SignOut size={18} />
-          </motion.button>
+          <>
+            <div
+              aria-hidden="true"
+              className="h-4 w-px bg-sapphire-700/70 mx-0.5 sm:mx-1 shrink-0"
+            />
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.94 }}
+              onClick={onLeaveGuestRoom}
+              title="Leave room"
+              aria-label="Leave room"
+              className="h-8 w-8 rounded-lg text-sapphire-300 hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-300 flex items-center justify-center cursor-pointer transition-colors"
+            >
+              <SignOut size={18} />
+            </motion.button>
+          </>
         )}
       </div>
     </header>

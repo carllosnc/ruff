@@ -1042,8 +1042,8 @@ export function RoomChatView({
             isCallVisible
               ? `${mobileCallTab === "chat" ? "flex flex-1 w-full min-w-0" : "hidden"} ${
                   callChatOpen
-                    ? "md:flex md:w-[360px] lg:w-[400px] md:opacity-100 md:flex-none md:order-1"
-                    : "md:flex md:w-0 md:opacity-0 md:pointer-events-none md:flex-none md:order-1"
+                    ? "md:flex md:w-[400px] lg:w-[480px] xl:w-[540px] 2xl:w-[600px] md:opacity-100 md:flex-none md:order-2"
+                    : "md:flex md:w-0 md:opacity-0 md:pointer-events-none md:flex-none md:order-2"
                 }`
               : "flex flex-1 w-full min-w-0"
           }`}
@@ -1051,8 +1051,8 @@ export function RoomChatView({
           <div
             className={`relative flex-1 min-h-0 flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               isCallVisible
-                ? `w-full md:w-[360px] lg:w-[400px] md:shrink-0 ${
-                    callChatOpen ? "md:translate-x-0" : "md:-translate-x-4"
+                ? `w-full md:w-[400px] lg:w-[480px] xl:w-[540px] 2xl:w-[600px] md:shrink-0 ${
+                    callChatOpen ? "md:translate-x-0" : "md:translate-x-4"
                   }`
                 : "w-full min-w-0"
             }`}
@@ -1402,15 +1402,15 @@ export function RoomChatView({
           {isCallVisible && (
             <motion.div
               key="call-stage-wrapper"
-              initial={{ opacity: 0, flexGrow: 0.001 }}
-              animate={{ opacity: 1, flexGrow: 1 }}
+              initial={{ opacity: 0, scale: 0.985 }}
+              animate={{ opacity: 1, scale: 1 }}
               exit={{
                 opacity: 0,
                 flexGrow: 0.001,
                 transition: { duration: 0.26, ease: [0.22, 1, 0.36, 1] },
               }}
               transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-              className={`w-full md:w-auto min-w-0 flex-1 md:pt-14 md:flex md:order-2 overflow-hidden ${
+              className={`w-full md:w-auto min-w-0 flex-1 md:pt-14 md:flex md:order-1 overflow-hidden ${
                 mobileCallTab === "call" ? "flex" : "hidden"
               }`}
             >

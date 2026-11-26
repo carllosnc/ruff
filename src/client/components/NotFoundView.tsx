@@ -28,9 +28,9 @@ export function NotFoundView({
 
         <div className="mx-auto mb-3 flex justify-center text-rose-600 dark:text-rose-300">
           {isRoom ? (
-            <ChatSlash size={48} weight="duotone" />
+            <ChatSlash size={48} weight="bold" />
           ) : (
-            <Compass size={48} weight="duotone" />
+            <Compass size={48} weight="bold" />
           )}
         </div>
 

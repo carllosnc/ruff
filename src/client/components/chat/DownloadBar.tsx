@@ -88,7 +88,7 @@ export function DownloadBar({
               }`}
             >
               {isCompleted ? (
-                <CheckCircle size={16} weight="fill" />
+                <CheckCircle size={16} weight="bold" />
               ) : (
                 <DownloadSimple size={15} weight="bold" />
               )}

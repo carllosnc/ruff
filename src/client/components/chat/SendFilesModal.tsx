@@ -44,16 +44,16 @@ interface PreviewEntry {
 function getFileIcon(mimeType: string, name: string) {
   const lower = name.toLowerCase();
   if (mimeType.startsWith("image/")) {
-    return <FileImage size={20} weight="duotone" className="text-sky-400" />;
+    return <FileImage size={20} weight="bold" className="text-sky-400" />;
   }
   if (mimeType.startsWith("video/")) {
-    return <FileVideo size={20} weight="duotone" className="text-violet-400" />;
+    return <FileVideo size={20} weight="bold" className="text-violet-400" />;
   }
   if (mimeType.startsWith("audio/")) {
-    return <FileAudio size={20} weight="duotone" className="text-emerald-400" />;
+    return <FileAudio size={20} weight="bold" className="text-emerald-400" />;
   }
   if (mimeType === "application/pdf" || lower.endsWith(".pdf")) {
-    return <FilePdf size={20} weight="duotone" className="text-rose-400" />;
+    return <FilePdf size={20} weight="bold" className="text-rose-400" />;
   }
   if (
     mimeType.includes("zip") ||
@@ -61,7 +61,7 @@ function getFileIcon(mimeType: string, name: string) {
     mimeType.includes("compressed") ||
     /\.(zip|rar|7z|tar|gz|bz2)$/i.test(lower)
   ) {
-    return <FileArchive size={20} weight="duotone" className="text-amber-400" />;
+    return <FileArchive size={20} weight="bold" className="text-amber-400" />;
   }
   if (
     mimeType.startsWith("text/") ||
@@ -70,9 +70,9 @@ function getFileIcon(mimeType: string, name: string) {
     mimeType.includes("typescript") ||
     /\.(ts|tsx|js|jsx|py|rs|go|md|json|css|html|yml|yaml|sql|sh)$/i.test(lower)
   ) {
-    return <FileCode size={20} weight="duotone" className="text-cyan-400" />;
+    return <FileCode size={20} weight="bold" className="text-cyan-400" />;
   }
-  return <File size={20} weight="duotone" className="text-sapphire-300" />;
+  return <File size={20} weight="bold" className="text-sapphire-300" />;
 }
 
 export function SendFilesModal({
@@ -377,7 +377,7 @@ export function SendFilesModal({
                       : "text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-800/70"
                   }`}
                 >
-                  <Smiley size={18} weight={showEmojiPicker ? "fill" : "bold"} />
+                  <Smiley size={18} weight="bold" />
                 </button>
               </div>
             </div>

@@ -37,19 +37,19 @@ interface FileTransferCardProps {
 function CategoryIcon({ category }: { category: FileCategory }) {
   switch (category) {
     case "image":
-      return <FileImage size={28} weight="duotone" />;
+      return <FileImage size={28} weight="bold" />;
     case "video":
-      return <FileVideo size={28} weight="duotone" />;
+      return <FileVideo size={28} weight="bold" />;
     case "audio":
-      return <FileAudio size={28} weight="duotone" />;
+      return <FileAudio size={28} weight="bold" />;
     case "archive":
-      return <FileZip size={28} weight="duotone" />;
+      return <FileZip size={28} weight="bold" />;
     case "code":
-      return <FileCode size={28} weight="duotone" />;
+      return <FileCode size={28} weight="bold" />;
     case "document":
-      return <FileText size={28} weight="duotone" />;
+      return <FileText size={28} weight="bold" />;
     default:
-      return <File size={28} weight="duotone" />;
+      return <File size={28} weight="bold" />;
   }
 }
 

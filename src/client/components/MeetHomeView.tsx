@@ -180,7 +180,7 @@ export function MeetHomeView({
               <div className="flex items-center gap-2.5 min-w-0">
                 <ShieldCheck
                   size={18}
-                  weight={requireApproval ? "fill" : "duotone"}
+                  weight="bold"
                   className={
                     requireApproval ? "text-cobalt-400 shrink-0" : "text-sapphire-300 shrink-0"
                   }

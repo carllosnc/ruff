@@ -40,7 +40,7 @@ export function PinnedMessageBanner({
               className="flex items-center gap-2.5 min-w-0 flex-1 text-left group cursor-pointer"
             >
               <div className="w-0.5 h-7 rounded-full bg-cobalt-400 shrink-0" />
-              <PushPin size={16} weight="duotone" className="text-cobalt-300 shrink-0" />
+              <PushPin size={16} weight="bold" className="text-cobalt-300 shrink-0" />
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div
                   key={activePinned.id}

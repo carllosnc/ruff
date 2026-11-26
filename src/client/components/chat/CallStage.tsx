@@ -13,9 +13,9 @@ import {
   PhoneDisconnect,
   SpeakerHigh,
   SpeakerSlash,
-  Stop,
   VideoCamera,
   VideoCameraSlash,
+  X,
 } from "@phosphor-icons/react";
 import type { CallParticipant, ScreenShareState } from "../../../shared/types";
 import { fastEase, gentleSpring, popSpring, snappySpring } from "../../lib/motion";
@@ -126,7 +126,7 @@ export function CallStage({
       animate={{ opacity: 1, scale: 1 }}
       transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
       aria-label="Live audio and video call"
-      className="relative flex-1 min-w-0 flex flex-col bg-slate-100/90 dark:bg-sapphire-950/60 border-b md:border-b-0 md:border-l border-sapphire-800/80 overflow-hidden"
+      className="relative flex-1 min-w-0 flex flex-col bg-slate-100/90 dark:bg-sapphire-950/60 border-b md:border-b-0 md:border-r border-sapphire-800/80 overflow-hidden"
     >
       {/* Center Stage: Screen Share + Side Rail OR Uniform Card Grid */}
       <div
@@ -255,11 +255,11 @@ export function CallStage({
             exit={{ opacity: 0, y: 8, scale: 0.96, transition: fastEase }}
             transition={snappySpring}
             onClick={onToggleChat}
-            className="hidden md:flex items-start gap-2.5 max-w-xs text-left rounded-2xl border border-sapphire-700/80 bg-sapphire-900/95 backdrop-blur-xl px-3.5 py-2.5 shadow-xl absolute left-4 bottom-20 z-20 cursor-pointer hover:bg-sapphire-850 transition-colors"
+            className="hidden md:flex items-start gap-2.5 max-w-xs text-left rounded-2xl border border-sapphire-700/80 bg-sapphire-900/95 backdrop-blur-xl px-3.5 py-2.5 shadow-xl absolute right-4 bottom-20 z-20 cursor-pointer hover:bg-sapphire-850 transition-colors"
           >
             <ChatCircleDots
               size={18}
-              weight="fill"
+              weight="bold"
               className="text-cobalt-400 shrink-0 mt-0.5"
             />
             <div className="min-w-0">
@@ -277,7 +277,7 @@ export function CallStage({
       {/* Bottom Floating Controls */}
       <div className="shrink-0 pb-2.5 pt-1 px-4 flex justify-center">
         {inCall ? (
-          <div className="inline-flex items-center gap-1.5 sm:gap-2 rounded-2xl border border-sapphire-700/80 bg-sapphire-900/95 backdrop-blur-xl px-2.5 sm:px-3 py-2 shadow-xl">
+          <div className="inline-flex items-center gap-1.5 sm:gap-2 rounded-2xl bg-sapphire-900/95 backdrop-blur-xl px-2.5 sm:px-3 py-2 shadow-xl">
             <motion.button
               type="button"
               whileTap={{ scale: 0.92 }}
@@ -286,7 +286,7 @@ export function CallStage({
               aria-label={isMuted ? "Unmute microphone" : "Mute microphone"}
               className={`h-10 w-10 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
                 isMuted
-                  ? "bg-rose-600 hover:bg-rose-500 text-white"
+                  ? "bg-rose-500/18 text-rose-600 dark:text-rose-400 hover:bg-rose-500/28 ring-1 ring-inset ring-rose-500/35"
                   : "bg-sapphire-800 hover:bg-sapphire-700 text-sapphire-100"
               }`}
             >
@@ -305,12 +305,12 @@ export function CallStage({
               aria-label={isCameraOn ? "Turn off camera" : "Turn on camera"}
               className={`h-10 w-10 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
                 isCameraOn
-                  ? "bg-cobalt-500 hover:bg-cobalt-400 text-white"
+                  ? "bg-cobalt-500/20 text-cobalt-600 dark:text-cobalt-400 hover:bg-cobalt-500/30 ring-1 ring-inset ring-cobalt-500/40"
                   : "bg-sapphire-800 hover:bg-sapphire-700 text-sapphire-100"
               }`}
             >
               {isCameraOn ? (
-                <VideoCamera size={19} weight="fill" />
+                <VideoCamera size={19} weight="bold" />
               ) : (
                 <VideoCameraSlash size={19} weight="bold" />
               )}
@@ -338,11 +338,11 @@ export function CallStage({
                 }
                 className={`h-10 w-10 rounded-xl flex items-center justify-center transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-default ${
                   isPresentingScreen
-                    ? "bg-emerald-600 hover:bg-emerald-500 text-white"
+                    ? "bg-emerald-500/18 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/28 ring-1 ring-inset ring-emerald-500/35"
                     : "bg-sapphire-800 hover:bg-sapphire-700 text-sapphire-100"
                 }`}
               >
-                <Monitor size={19} weight={isPresentingScreen ? "fill" : "bold"} />
+                <Monitor size={19} weight="bold" />
               </motion.button>
             )}
 
@@ -356,7 +356,7 @@ export function CallStage({
                 aria-label={chatOpen ? "Hide chat" : "Show chat"}
                 className={`hidden md:flex relative h-10 w-10 rounded-xl items-center justify-center transition-colors cursor-pointer ${
                   chatOpen
-                    ? "bg-cobalt-500/20 text-cobalt-500 dark:text-cobalt-400 ring-1 ring-inset ring-cobalt-500/40"
+                    ? "bg-cobalt-500/20 text-cobalt-600 dark:text-cobalt-400 hover:bg-cobalt-500/30 ring-1 ring-inset ring-cobalt-500/40"
                     : "bg-sapphire-800 hover:bg-sapphire-700 text-sapphire-100"
                 }`}
               >
@@ -368,7 +368,7 @@ export function CallStage({
                   transition={snappySpring}
                   className="flex items-center justify-center"
                 >
-                  <ChatCircleDots size={19} weight={chatOpen ? "fill" : "bold"} />
+                  <ChatCircleDots size={19} weight="bold" />
                 </motion.span>
                 {!chatOpen && chatUnreadCount > 0 && (
                   <motion.span
@@ -419,11 +419,11 @@ export function CallStage({
                 aria-label={chatOpen ? "Hide chat" : "Show chat"}
                 className={`hidden md:flex relative h-10 w-10 rounded-xl items-center justify-center shadow-lg transition-colors cursor-pointer ${
                   chatOpen
-                    ? "bg-cobalt-500 text-white"
+                    ? "bg-cobalt-500/20 text-cobalt-600 dark:text-cobalt-400 hover:bg-cobalt-500/30 ring-1 ring-inset ring-cobalt-500/40 backdrop-blur-xl"
                     : "bg-sapphire-900/95 border border-sapphire-700/80 text-sapphire-100 hover:bg-sapphire-800"
                 }`}
               >
-                <ChatCircleDots size={19} weight={chatOpen ? "fill" : "bold"} />
+                <ChatCircleDots size={19} weight="bold" />
                 {!chatOpen && chatUnreadCount > 0 && (
                   <span className="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-cobalt-500 border-2 border-sapphire-900 text-[10px] font-bold tabular-nums text-white leading-none flex items-center justify-center shadow-sm">
                     {chatUnreadCount > 99 ? "99+" : chatUnreadCount}
@@ -611,7 +611,7 @@ function ScreenShareInlineStage({
               aria-label="Stop sharing screen"
               className="h-8 w-8 rounded-full bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center transition-colors cursor-pointer"
             >
-              <Stop size={14} weight="fill" />
+              <X size={15} weight="bold" />
             </button>
           )}
         </div>

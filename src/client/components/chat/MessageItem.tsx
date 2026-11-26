@@ -305,7 +305,7 @@ export const MessageItem = memo(function MessageItem({
                 {message.user_name}
               </span>
               {message.pinned_at && (
-                <PushPin size={12} weight="fill" className="text-cobalt-300 self-center" />
+                <PushPin size={12} weight="bold" className="text-cobalt-300 self-center" />
               )}
             </div>
           )}
@@ -353,7 +353,7 @@ export const MessageItem = memo(function MessageItem({
               {!isFirstInGroup && message.pinned_at && (
                 <PushPin
                   size={12}
-                  weight="fill"
+                  weight="bold"
                   className="inline-block ml-1.5 text-cobalt-300 align-middle"
                 />
               )}

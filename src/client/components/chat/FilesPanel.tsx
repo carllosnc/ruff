@@ -40,19 +40,19 @@ interface FilesPanelProps {
 function SmallCategoryIcon({ category }: { category: FileCategory }) {
   switch (category) {
     case "image":
-      return <FileImage size={24} weight="duotone" />;
+      return <FileImage size={24} weight="bold" />;
     case "video":
-      return <FileVideo size={24} weight="duotone" />;
+      return <FileVideo size={24} weight="bold" />;
     case "audio":
-      return <FileAudio size={24} weight="duotone" />;
+      return <FileAudio size={24} weight="bold" />;
     case "archive":
-      return <FileZip size={24} weight="duotone" />;
+      return <FileZip size={24} weight="bold" />;
     case "code":
-      return <FileCode size={24} weight="duotone" />;
+      return <FileCode size={24} weight="bold" />;
     case "document":
-      return <FileText size={24} weight="duotone" />;
+      return <FileText size={24} weight="bold" />;
     default:
-      return <File size={24} weight="duotone" />;
+      return <File size={24} weight="bold" />;
   }
 }
 

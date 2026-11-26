@@ -6,7 +6,7 @@ import {
   ArrowsOutSimple,
   SpeakerHigh,
   SpeakerSlash,
-  Stop,
+  X,
 } from "@phosphor-icons/react";
 import type { ScreenShareState } from "../../../shared/types";
 
@@ -257,7 +257,7 @@ export function ScreenShareStage({
       className={
         isFullscreen
           ? "fixed inset-0 z-50 bg-black flex flex-col"
-          : "fixed z-40 rounded-xl border border-zinc-800 bg-black shadow-2xl overflow-hidden select-none"
+          : "fixed z-40 rounded-xl border-[3px] border-zinc-800 bg-black shadow-2xl overflow-hidden select-none"
       }
     >
       {/* Draggable Stage Header Bar */}
@@ -288,9 +288,9 @@ export function ScreenShareStage({
               className="h-7 w-7 rounded-md text-zinc-300 hover:text-white hover:bg-zinc-800 flex items-center justify-center transition-colors cursor-pointer"
             >
               {isMuted ? (
-                <SpeakerSlash size={16} weight="regular" />
+                <SpeakerSlash size={16} weight="bold" />
               ) : (
-                <SpeakerHigh size={16} weight="regular" />
+                <SpeakerHigh size={16} weight="bold" />
               )}
             </button>
           )}
@@ -303,7 +303,7 @@ export function ScreenShareStage({
               aria-label="Resize window"
               className="h-7 w-7 rounded-md text-zinc-300 hover:text-white hover:bg-zinc-800 flex items-center justify-center transition-colors cursor-pointer"
             >
-              <ArrowsOutSimple size={16} weight="regular" />
+              <ArrowsOutSimple size={16} weight="bold" />
             </button>
           )}
 
@@ -316,9 +316,9 @@ export function ScreenShareStage({
               className="h-7 w-7 rounded-md text-zinc-300 hover:text-white hover:bg-zinc-800 flex items-center justify-center transition-colors cursor-pointer"
             >
               {isFullscreen ? (
-                <ArrowsIn size={16} weight="regular" />
+                <ArrowsIn size={16} weight="bold" />
               ) : (
-                <ArrowsOut size={16} weight="regular" />
+                <ArrowsOut size={16} weight="bold" />
               )}
             </button>
           )}
@@ -329,10 +329,9 @@ export function ScreenShareStage({
               onClick={onStop}
               title={isPresenting ? "Stop sharing" : "Stop presenter's screen share"}
               aria-label={isPresenting ? "Stop sharing" : "Stop presenter's screen share"}
-              className="h-6.5 px-2 rounded-md bg-rose-500 hover:bg-rose-400 text-white text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer ml-1"
+              className="h-7 w-7 rounded-md bg-rose-500 hover:bg-rose-400 text-white flex items-center justify-center transition-colors cursor-pointer ml-0.5"
             >
-              <Stop size={11} weight="fill" />
-              Stop
+              <X size={15} weight="bold" />
             </button>
           )}
         </div>
