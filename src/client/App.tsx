@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import type { GuestSession, Room, User } from "../shared/types";
 import { api } from "./lib/api";
 import { getInviteCodeFromLocation, isNotFoundRoute } from "./lib/invite";
@@ -6,11 +6,20 @@ import { usePreferences } from "./lib/preferences";
 import { applyTheme, useTheme } from "./lib/theme";
 import { useToast } from "./hooks/useToast";
 import { MeetHomeView } from "./components/MeetHomeView";
-import { GuestJoinView } from "./components/GuestJoinView";
-import { NotFoundView } from "./components/NotFoundView";
-import { RoomChatView } from "./components/RoomChatView";
-import { FloatingSettings } from "./components/FloatingSettings";
 import { ToastPill } from "./components/ui/Toast";
+
+const GuestJoinView = lazy(() =>
+  import("./components/GuestJoinView").then((m) => ({ default: m.GuestJoinView }))
+);
+const NotFoundView = lazy(() =>
+  import("./components/NotFoundView").then((m) => ({ default: m.NotFoundView }))
+);
+const RoomChatView = lazy(() =>
+  import("./components/RoomChatView").then((m) => ({ default: m.RoomChatView }))
+);
+const FloatingSettings = lazy(() =>
+  import("./components/FloatingSettings").then((m) => ({ default: m.FloatingSettings }))
+);
 
 export default function App() {
   const { theme, setTheme } = useTheme();
@@ -203,15 +212,27 @@ export default function App() {
 
   return (
     <>
-      {content}
-      <FloatingSettings
-        open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        displayName={currentDisplayName}
-        preferences={preferences}
-        onUpdatePreferences={updatePreferences}
-        onSaveName={handleSaveName}
-      />
+      <Suspense
+        fallback={
+          <div className="min-h-dvh flex items-center justify-center bg-sapphire-925 text-sapphire-300 text-sm">
+            Loading Ruff...
+          </div>
+        }
+      >
+        {content}
+      </Suspense>
+      {settingsOpen && (
+        <Suspense fallback={null}>
+          <FloatingSettings
+            open={settingsOpen}
+            onClose={() => setSettingsOpen(false)}
+            displayName={currentDisplayName}
+            preferences={preferences}
+            onUpdatePreferences={updatePreferences}
+            onSaveName={handleSaveName}
+          />
+        </Suspense>
+      )}
       <div className="pointer-events-none fixed inset-x-0 top-4 z-50 flex justify-center px-4">
         <ToastPill message={toast} />
       </div>

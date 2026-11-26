@@ -1,4 +1,6 @@
 import {
+  Suspense,
+  lazy,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -31,7 +33,6 @@ import { compressClipboardImage } from "../lib/imagePaste";
 import { fastEase, gentleSpring, popSpring, snappySpring } from "../lib/motion";
 import { playMessageChime } from "../lib/preferences";
 import type { ThemeMode } from "../lib/theme";
-import { InviteMembersModal } from "./Modals";
 import { MessageContextMenu } from "./MessageContextMenu";
 import { ToastPill } from "./ui/Toast";
 import { ChatHeader } from "./chat/ChatHeader";
@@ -43,13 +44,32 @@ import { SystemMessage } from "./chat/SystemMessage";
 import { TypingIndicator } from "./chat/TypingIndicator";
 import { SelectionActionBar } from "./chat/SelectionActionBar";
 import { ChatComposer } from "./chat/ChatComposer";
-import { MembersPanel, type RoomMemberItem } from "./chat/MembersPanel";
-import { FilesPanel } from "./chat/FilesPanel";
+import type { RoomMemberItem } from "./chat/MembersPanel";
 import { DownloadBar } from "./chat/DownloadBar";
-import { ImageCarouselModal, type ChatImageItem } from "./chat/ImageCarouselModal";
-import { SendFilesModal } from "./chat/SendFilesModal";
-import { CallStage, type CallChatPreview } from "./chat/CallStage";
-import { ScreenShareStage } from "./chat/ScreenShareStage";
+import type { ChatImageItem } from "./chat/ImageCarouselModal";
+import type { CallChatPreview } from "./chat/CallStage";
+
+const InviteMembersModal = lazy(() =>
+  import("./Modals").then((m) => ({ default: m.InviteMembersModal }))
+);
+const MembersPanel = lazy(() =>
+  import("./chat/MembersPanel").then((m) => ({ default: m.MembersPanel }))
+);
+const FilesPanel = lazy(() =>
+  import("./chat/FilesPanel").then((m) => ({ default: m.FilesPanel }))
+);
+const ImageCarouselModal = lazy(() =>
+  import("./chat/ImageCarouselModal").then((m) => ({ default: m.ImageCarouselModal }))
+);
+const SendFilesModal = lazy(() =>
+  import("./chat/SendFilesModal").then((m) => ({ default: m.SendFilesModal }))
+);
+const CallStage = lazy(() =>
+  import("./chat/CallStage").then((m) => ({ default: m.CallStage }))
+);
+const ScreenShareStage = lazy(() =>
+  import("./chat/ScreenShareStage").then((m) => ({ default: m.ScreenShareStage }))
+);
 
 interface Props {
   room: Room;
@@ -1059,21 +1079,23 @@ export function RoomChatView({
           >
           <AnimatePresence>
             {!isCallVisible && screenShare && (
-              <ScreenShareStage
-                key={screenShare.presenterId}
-                screenShare={screenShare}
-                stream={screenShareStream}
-                isPresenting={isPresenting}
-                isHost={currentUser.id === effectiveOwnerId}
-                hasPinnedBanner={pinnedMessages.length > 0}
-                onStop={() => {
-                  if (isPresenting) {
-                    stopSharing();
-                  } else {
-                    forceStopSharing();
-                  }
-                }}
-              />
+              <Suspense fallback={null}>
+                <ScreenShareStage
+                  key={screenShare.presenterId}
+                  screenShare={screenShare}
+                  stream={screenShareStream}
+                  isPresenting={isPresenting}
+                  isHost={currentUser.id === effectiveOwnerId}
+                  hasPinnedBanner={pinnedMessages.length > 0}
+                  onStop={() => {
+                    if (isPresenting) {
+                      stopSharing();
+                    } else {
+                      forceStopSharing();
+                    }
+                  }}
+                />
+              </Suspense>
             )}
           </AnimatePresence>
 
@@ -1417,78 +1439,82 @@ export function RoomChatView({
                 mobileCallTab === "call" ? "flex" : "hidden"
               }`}
             >
-              <CallStage
-                participants={callParticipants}
-                currentUserId={currentUser.id}
-                inCall={inCall}
-                isMuted={isMuted}
-                isCameraOn={isCameraOn}
-                localStream={callLocalStream}
-                remoteStreams={callRemoteStreams}
-                speakingMap={speakingMap}
-                screenShare={screenShare}
-                screenShareStream={screenShareStream}
-                isPresentingScreen={isPresenting}
-                canShareScreen={canShareScreen}
-                otherPresenterName={
-                  screenShare && screenShare.presenterId !== currentUser.id
-                    ? screenShare.presenterName
-                    : null
-                }
-                isHost={currentUser.id === effectiveOwnerId}
-                chatOpen={callChatOpen}
-                chatUnreadCount={callChatUnread}
-                chatPreview={callChatPreview}
-                onJoinCall={() => void startCall()}
-                onLeaveCall={endCall}
-                onToggleMute={() => void toggleMute()}
-                onToggleCamera={() => void toggleCamera()}
-                onToggleScreenShare={() => {
-                  if (isPresenting) {
-                    stopSharing();
-                  } else {
-                    void startSharing();
+              <Suspense fallback={null}>
+                <CallStage
+                  participants={callParticipants}
+                  currentUserId={currentUser.id}
+                  inCall={inCall}
+                  isMuted={isMuted}
+                  isCameraOn={isCameraOn}
+                  localStream={callLocalStream}
+                  remoteStreams={callRemoteStreams}
+                  speakingMap={speakingMap}
+                  screenShare={screenShare}
+                  screenShareStream={screenShareStream}
+                  isPresentingScreen={isPresenting}
+                  canShareScreen={canShareScreen}
+                  otherPresenterName={
+                    screenShare && screenShare.presenterId !== currentUser.id
+                      ? screenShare.presenterName
+                      : null
                   }
-                }}
-                onStopScreenShare={() => {
-                  if (isPresenting) {
-                    stopSharing();
-                  } else {
-                    forceStopSharing();
-                  }
-                }}
-                onToggleChat={() => setCallChatOpen((v) => !v)}
-              />
+                  isHost={currentUser.id === effectiveOwnerId}
+                  chatOpen={callChatOpen}
+                  chatUnreadCount={callChatUnread}
+                  chatPreview={callChatPreview}
+                  onJoinCall={() => void startCall()}
+                  onLeaveCall={endCall}
+                  onToggleMute={() => void toggleMute()}
+                  onToggleCamera={() => void toggleCamera()}
+                  onToggleScreenShare={() => {
+                    if (isPresenting) {
+                      stopSharing();
+                    } else {
+                      void startSharing();
+                    }
+                  }}
+                  onStopScreenShare={() => {
+                    if (isPresenting) {
+                      stopSharing();
+                    } else {
+                      forceStopSharing();
+                    }
+                  }}
+                  onToggleChat={() => setCallChatOpen((v) => !v)}
+                />
+              </Suspense>
             </motion.div>
           )}
         </AnimatePresence>
 
-        <MembersPanel
-          open={showMembers}
-          members={mergedMembers}
-          onlineUserIds={onlineSet}
-          currentUserId={currentUser.id}
-          isHost={isHost}
-          onRemoveMember={(member) => {
-            const name = member.display_name ?? member.username ?? "Member";
-            removeMember(member.id);
-            showToast(`Removed ${name} from the room`);
-          }}
-          onClose={() => setShowMembers(false)}
-        />
+        <Suspense fallback={null}>
+          <MembersPanel
+            open={showMembers}
+            members={mergedMembers}
+            onlineUserIds={onlineSet}
+            currentUserId={currentUser.id}
+            isHost={isHost}
+            onRemoveMember={(member) => {
+              const name = member.display_name ?? member.username ?? "Member";
+              removeMember(member.id);
+              showToast(`Removed ${name} from the room`);
+            }}
+            onClose={() => setShowMembers(false)}
+          />
 
-        <FilesPanel
-          open={showFiles}
-          files={roomFiles}
-          transfers={fileTransfers}
-          queueState={downloadQueueState}
-          checkFileAvailable={checkFileAvailable}
-          onDownloadFile={downloadFile}
-          onDownloadAll={downloadAll}
-          onCancelTransfer={cancelTransfer}
-          onCancelAll={cancelAllDownloads}
-          onClose={() => setShowFiles(false)}
-        />
+          <FilesPanel
+            open={showFiles}
+            files={roomFiles}
+            transfers={fileTransfers}
+            queueState={downloadQueueState}
+            checkFileAvailable={checkFileAvailable}
+            onDownloadFile={downloadFile}
+            onDownloadAll={downloadAll}
+            onCancelTransfer={cancelTransfer}
+            onCancelAll={cancelAllDownloads}
+            onClose={() => setShowFiles(false)}
+          />
+        </Suspense>
 
         {!showFiles && (
           <DownloadBar
@@ -1587,32 +1613,36 @@ export function RoomChatView({
 
       <AnimatePresence>
         {showInviteModal && (
-          <InviteMembersModal
-            key="invite-modal"
-            room={room}
-            friends={friends}
-            existingMemberIds={memberIdsSet}
-            isGuest={isGuest}
-            onInviteFriend={async () => {}}
-            onClose={() => setShowInviteModal(false)}
-          />
+          <Suspense fallback={null}>
+            <InviteMembersModal
+              key="invite-modal"
+              room={room}
+              friends={friends}
+              existingMemberIds={memberIdsSet}
+              isGuest={isGuest}
+              onInviteFriend={async () => {}}
+              onClose={() => setShowInviteModal(false)}
+            />
+          </Suspense>
         )}
       </AnimatePresence>
 
-      <ImageCarouselModal
-        images={chatImages}
-        activeIndex={activeImageIndex}
-        onChangeIndex={setActiveImageIndex}
-        onClose={() => setActiveImageIndex(null)}
-      />
+      <Suspense fallback={null}>
+        <ImageCarouselModal
+          images={chatImages}
+          activeIndex={activeImageIndex}
+          onChangeIndex={setActiveImageIndex}
+          onClose={() => setActiveImageIndex(null)}
+        />
 
-      <SendFilesModal
-        files={pendingFiles}
-        onAddFiles={handleAddPendingFiles}
-        onRemoveFile={handleRemovePendingFile}
-        onClose={handleClearPendingFiles}
-        onSend={handleSendPendingFiles}
-      />
+        <SendFilesModal
+          files={pendingFiles}
+          onAddFiles={handleAddPendingFiles}
+          onRemoveFile={handleRemovePendingFile}
+          onClose={handleClearPendingFiles}
+          onSend={handleSendPendingFiles}
+        />
+      </Suspense>
     </div>
   );
 }

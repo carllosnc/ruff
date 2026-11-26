@@ -508,6 +508,7 @@ export function EmbedCard({ embed, onOpenImage }: EmbedCardProps) {
               src={embed.image}
               alt={isDataUrl ? "Pasted image" : "Embedded image"}
               loading="lazy"
+              decoding="async"
               onError={() => setMediaError(true)}
               className="max-h-72 max-w-full object-contain block"
             />

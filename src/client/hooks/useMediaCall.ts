@@ -493,7 +493,21 @@ export function useMediaCall({
     sendOfferToPeer,
   ]);
 
-  // Voice activity detection (speaking ring indicator)
+  const vadCtxRef = useRef<AudioContext | null>(null);
+  const vadAnalysersRef = useRef<
+    Map<
+      string,
+      {
+        stream: MediaStream;
+        trackId: string;
+        analyser: AnalyserNode;
+        source: MediaStreamAudioSourceNode;
+        data: Uint8Array<ArrayBuffer>;
+      }
+    >
+  >(new Map());
+
+  // Voice activity detection (speaking ring indicator) — keep one AudioContext per call
   useEffect(() => {
     if (!inCall || typeof window === "undefined") {
       setSpeakingMap({});
@@ -515,35 +529,7 @@ export function useMediaCall({
     } catch {
       return;
     }
-
-    const analysers = new Map<
-      string,
-      { analyser: AnalyserNode; source: MediaStreamAudioSourceNode; data: Uint8Array<ArrayBuffer> }
-    >();
-
-    const attachStream = (userId: string, stream: MediaStream | null) => {
-      if (!stream || stream.getAudioTracks().length === 0) return;
-      try {
-        const source = ctx.createMediaStreamSource(stream);
-        const analyser = ctx.createAnalyser();
-        analyser.fftSize = 256;
-        source.connect(analyser);
-        analysers.set(userId, {
-          analyser,
-          source,
-          data: new Uint8Array(analyser.fftSize),
-        });
-      } catch {
-        // Ignore streams that cannot be analysed
-      }
-    };
-
-    if (!isMuted) {
-      attachStream(currentUserId, localStream);
-    }
-    for (const [peerId, stream] of Object.entries(remoteStreams)) {
-      attachStream(peerId, stream);
-    }
+    vadCtxRef.current = ctx;
 
     let lastBroadcastSpeaking = false;
     let lastLocalVoiceAt = 0;
@@ -551,7 +537,7 @@ export function useMediaCall({
     const interval = window.setInterval(() => {
       const now = Date.now();
       const next: Record<string, boolean> = {};
-      for (const [uid, entry] of analysers.entries()) {
+      for (const [uid, entry] of vadAnalysersRef.current.entries()) {
         if (uid === currentUserId && isMutedRef.current) {
           next[uid] = false;
           continue;
@@ -598,17 +584,68 @@ export function useMediaCall({
       if (lastBroadcastSpeaking && inCallRef.current) {
         updateCallState({ speaking: false });
       }
-      for (const entry of analysers.values()) {
+      for (const entry of vadAnalysersRef.current.values()) {
         try {
           entry.source.disconnect();
         } catch {
           // ignore
         }
       }
-      analysers.clear();
+      vadAnalysersRef.current.clear();
+      vadCtxRef.current = null;
       ctx.close().catch(() => {});
     };
-  }, [currentUserId, inCall, isMuted, localStream, remoteStreams, updateCallState]);
+  }, [currentUserId, inCall, updateCallState]);
+
+  // Incrementally sync VAD analyser nodes without recreating AudioContext
+  useEffect(() => {
+    const ctx = vadCtxRef.current;
+    if (!inCall || !ctx || ctx.state === "closed") return;
+
+    const desired = new Map<string, MediaStream>();
+    if (!isMuted && localStream && localStream.getAudioTracks().length > 0) {
+      desired.set(currentUserId, localStream);
+    }
+    for (const [peerId, stream] of Object.entries(remoteStreams)) {
+      if (stream.getAudioTracks().length > 0) {
+        desired.set(peerId, stream);
+      }
+    }
+
+    for (const [uid, entry] of Array.from(vadAnalysersRef.current.entries())) {
+      const targetStream = desired.get(uid);
+      const targetTrackId = targetStream?.getAudioTracks()[0]?.id ?? "";
+      if (!targetStream || targetStream !== entry.stream || targetTrackId !== entry.trackId) {
+        try {
+          entry.source.disconnect();
+        } catch {
+          // ignore
+        }
+        vadAnalysersRef.current.delete(uid);
+      }
+    }
+
+    for (const [uid, stream] of desired.entries()) {
+      if (vadAnalysersRef.current.has(uid)) continue;
+      const trackId = stream.getAudioTracks()[0]?.id ?? "";
+      if (!trackId) continue;
+      try {
+        const source = ctx.createMediaStreamSource(stream);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 256;
+        source.connect(analyser);
+        vadAnalysersRef.current.set(uid, {
+          stream,
+          trackId,
+          analyser,
+          source,
+          data: new Uint8Array(analyser.fftSize),
+        });
+      } catch {
+        // Ignore streams that cannot be analysed
+      }
+    }
+  }, [currentUserId, inCall, isMuted, localStream, remoteStreams]);
 
   // Clean up on unmount
   useEffect(() => {

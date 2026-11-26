@@ -66,6 +66,9 @@ interface SavePickerWindow extends Window {
   showSaveFilePicker?: (options?: {
     suggestedName?: string;
   }) => Promise<FileSystemFileHandle>;
+  showDirectoryPicker?: (options?: {
+    mode?: "read" | "readwrite";
+  }) => Promise<FileSystemDirectoryHandle>;
 }
 
 function triggerBlobDownload(blob: Blob, fileName: string) {
@@ -377,7 +380,12 @@ export function useFileTransfer({
   );
 
   const downloadFileInternal = useCallback(
-    async (item: RoomFileItem, allowSavePicker: boolean): Promise<boolean> => {
+    async (
+      item: RoomFileItem,
+      allowSavePicker: boolean,
+      targetDirHandle?: FileSystemDirectoryHandle | null,
+      usedNames?: Set<string>
+    ): Promise<boolean> => {
       const { file, senderId } = item;
 
       // Local fast-path: if the current user still has this file in memory, save directly
@@ -415,17 +423,38 @@ export function useFileTransfer({
 
       let writableStream: FileSystemWritableFileStream | null = null;
       const pickerWin = window as SavePickerWindow;
-      const canUsePicker = allowSavePicker && typeof pickerWin.showSaveFilePicker === "function";
 
-      if (canUsePicker) {
+      if (targetDirHandle) {
         try {
-          const handle = await pickerWin.showSaveFilePicker!({ suggestedName: file.name });
-          writableStream = await handle.createWritable();
-        } catch (err) {
-          if (err instanceof DOMException && err.name === "AbortError") {
-            return false;
+          const baseName = file.name.replace(/[<>:"/\\|?*\x00-\x1f]/g, "_") || "download";
+          let candidateName = baseName;
+          if (usedNames) {
+            let suffix = 1;
+            const dotIdx = baseName.lastIndexOf(".");
+            const stem = dotIdx > 0 ? baseName.slice(0, dotIdx) : baseName;
+            const ext = dotIdx > 0 ? baseName.slice(dotIdx) : "";
+            while (usedNames.has(candidateName)) {
+              candidateName = `${stem} (${suffix++})${ext}`;
+            }
+            usedNames.add(candidateName);
           }
+          const handle = await targetDirHandle.getFileHandle(candidateName, { create: true });
+          writableStream = await handle.createWritable();
+        } catch {
           writableStream = null;
+        }
+      } else {
+        const canUsePicker = allowSavePicker && typeof pickerWin.showSaveFilePicker === "function";
+        if (canUsePicker) {
+          try {
+            const handle = await pickerWin.showSaveFilePicker!({ suggestedName: file.name });
+            writableStream = await handle.createWritable();
+          } catch (err) {
+            if (err instanceof DOMException && err.name === "AbortError") {
+              return false;
+            }
+            writableStream = null;
+          }
         }
       }
 
@@ -680,6 +709,22 @@ export function useFileTransfer({
         window.clearTimeout(queueCompleteTimerRef.current);
       }
 
+      // Stream all remote files directly to a chosen directory when supported, avoiding 500 MB RAM buffers.
+      let targetDirHandle: FileSystemDirectoryHandle | null = null;
+      const hasRemoteItems = items.some((it) => it.senderId !== currentUserId);
+      const pickerWin = window as SavePickerWindow;
+      if (hasRemoteItems && typeof pickerWin.showDirectoryPicker === "function") {
+        try {
+          targetDirHandle = await pickerWin.showDirectoryPicker({ mode: "readwrite" });
+        } catch (err) {
+          if (err instanceof DOMException && err.name === "AbortError") {
+            return;
+          }
+          targetDirHandle = null;
+        }
+      }
+      const usedNames = new Set<string>();
+
       setQueueState({
         active: true,
         completedCount: 0,
@@ -705,7 +750,7 @@ export function useFileTransfer({
           overallProgress: Math.round((completed / items.length) * 100),
         }));
 
-        const ok = await downloadFileInternal(item, false);
+        const ok = await downloadFileInternal(item, false, targetDirHandle, usedNames);
         if (ok) completed += 1;
       }
 

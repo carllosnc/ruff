@@ -11,6 +11,8 @@ import type {
   WsServerEvent,
 } from "../../shared/types";
 
+const MAX_LIVE_MESSAGES = 300;
+
 interface TypingUser {
   userId: string;
   displayName: string;
@@ -157,7 +159,14 @@ export function useRoomSocket(
             });
             break;
           case "NEW_MESSAGE":
-            setMessages((prev) => [...prev, event.message]);
+            setMessages((prev) => {
+              const next = [...prev, event.message];
+              if (next.length > MAX_LIVE_MESSAGES) {
+                setHasMore(true);
+                return next.slice(next.length - MAX_LIVE_MESSAGES);
+              }
+              return next;
+            });
             setTypingUsers((prev) =>
               prev.filter((u) => u.userId !== event.message.user_id)
             );
