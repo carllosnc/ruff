@@ -1165,7 +1165,7 @@ export function ChatComposer({
                 aria-label="Attach P2P files"
                 className={`hidden @[430px]:flex h-8.5 w-8.5 rounded-xl transition-colors cursor-pointer items-center justify-center disabled:opacity-45 disabled:cursor-default ${
                   pendingFiles.length > 0
-                    ? "bg-sky-500/18 text-sky-600 dark:text-sky-400 ring-1 ring-inset ring-sky-500/35"
+                    ? "bg-blue-500/18 text-blue-600 dark:text-blue-400 ring-1 ring-inset ring-blue-500/35"
                     : "text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-700/65"
                 }`}
               >
