@@ -22,9 +22,26 @@ app.use("*", async (c, next) => {
     reqUrl.hostname === "127.0.0.1" ||
     reqUrl.hostname === "[::1]";
   const scriptSrc = isLocalDev ? "script-src 'self' 'unsafe-inline'" : "script-src 'self'";
+  const frameSrc = [
+    "https://www.youtube.com",
+    "https://www.youtube-nocookie.com",
+    "https://open.spotify.com",
+    "https://widget.deezer.com",
+    "https://platform.twitter.com",
+    "https://player.vimeo.com",
+    "https://clips.twitch.tv",
+    "https://player.twitch.tv",
+    "https://www.loom.com",
+    "https://w.soundcloud.com",
+    "https://embed.music.apple.com",
+    "https://www.tiktok.com",
+    "https://www.instagram.com",
+    "https://www.figma.com",
+    "https://codepen.io",
+  ].join(" ");
   c.res.headers.set(
     "Content-Security-Policy",
-    `default-src 'self'; ${scriptSrc}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' ws: wss: https:; frame-src https:; frame-ancestors 'none'; base-uri 'self'; object-src 'none'`
+    `default-src 'self'; ${scriptSrc}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' ws: wss: https:; frame-src ${frameSrc}; frame-ancestors 'none'; base-uri 'self'; object-src 'none'`
   );
 });
 
