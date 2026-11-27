@@ -374,19 +374,48 @@ export function PdfPresentationStage({
     window.addEventListener("pointerup", onUp);
   };
 
-  const handleStartResize = (e: React.PointerEvent<HTMLDivElement>) => {
+  type ResizeEdge = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
+
+  const handleStartResize = (
+    e: React.PointerEvent<HTMLDivElement>,
+    edge: ResizeEdge
+  ) => {
     if (variant !== "floating" || isFullscreen) return;
     e.preventDefault();
     e.stopPropagation();
 
     const startX = e.clientX;
-    const origW = width;
-    const maxW = getViewportMaxWidth();
+    const startY = e.clientY;
+    const startWidth = width;
+    const startPosX = position.x;
+    const startPosY = position.y;
+    const maxAllowed = getViewportMaxWidth();
+    const aspect = Math.max(0.6, Math.min(2.2, pageAspect));
 
     const onMove = (ev: PointerEvent) => {
-      const nextW = Math.max(MIN_WIDTH, Math.min(maxW, origW + (ev.clientX - startX)));
-      setWidth(nextW);
-      setPosition((prev) => clampPosition(prev.x, prev.y, nextW));
+      const dx = ev.clientX - startX;
+      const dy = ev.clientY - startY;
+
+      let deltaW = 0;
+      if (edge === "e") deltaW = dx;
+      else if (edge === "w") deltaW = -dx;
+      else if (edge === "s") deltaW = dy * aspect;
+      else if (edge === "n") deltaW = -dy * aspect;
+      else if (edge === "se") deltaW = Math.abs(dx) >= Math.abs(dy) ? dx : dy * aspect;
+      else if (edge === "sw") deltaW = Math.abs(dx) >= Math.abs(dy) ? -dx : dy * aspect;
+      else if (edge === "ne") deltaW = Math.abs(dx) >= Math.abs(dy) ? dx : -dy * aspect;
+      else if (edge === "nw") deltaW = Math.abs(dx) >= Math.abs(dy) ? -dx : -dy * aspect;
+
+      const nextWidth = Math.max(MIN_WIDTH, Math.min(maxAllowed, startWidth + deltaW));
+      const actualDeltaW = nextWidth - startWidth;
+      const actualDeltaH = actualDeltaW / aspect;
+
+      const nextX = edge.includes("w") ? startPosX - actualDeltaW : startPosX;
+      const nextY = edge.includes("n") ? startPosY - actualDeltaH : startPosY;
+
+      const clamped = clampPosition(nextX, nextY, nextWidth);
+      setWidth(nextWidth);
+      setPosition(clamped);
     };
     const onUp = () => {
       window.removeEventListener("pointermove", onMove);
@@ -683,13 +712,42 @@ export function PdfPresentationStage({
         {renderFloatingPill(false)}
       </div>
 
-      {/* Bottom-right resize handle in floating mode */}
+      {/* Invisible full-border & corner resize hit areas in floating mode */}
       {!isFullscreen && (
-        <div
-          onPointerDown={handleStartResize}
-          title="Drag to resize"
-          className="absolute bottom-0 right-0 w-4 h-4 cursor-nwse-resize z-30"
-        />
+        <>
+          <div
+            onPointerDown={(e) => handleStartResize(e, "n")}
+            className="hidden sm:block absolute top-0 left-3 right-3 h-1.5 cursor-ns-resize touch-none z-20"
+          />
+          <div
+            onPointerDown={(e) => handleStartResize(e, "s")}
+            className="hidden sm:block absolute bottom-0 left-3 right-3 h-1.5 cursor-ns-resize touch-none z-20"
+          />
+          <div
+            onPointerDown={(e) => handleStartResize(e, "w")}
+            className="hidden sm:block absolute left-0 top-3 bottom-3 w-1.5 cursor-ew-resize touch-none z-20"
+          />
+          <div
+            onPointerDown={(e) => handleStartResize(e, "e")}
+            className="hidden sm:block absolute right-0 top-3 bottom-3 w-1.5 cursor-ew-resize touch-none z-20"
+          />
+          <div
+            onPointerDown={(e) => handleStartResize(e, "nw")}
+            className="hidden sm:block absolute top-0 left-0 h-3 w-3 cursor-nwse-resize touch-none z-30"
+          />
+          <div
+            onPointerDown={(e) => handleStartResize(e, "ne")}
+            className="hidden sm:block absolute top-0 right-0 h-3 w-3 cursor-nesw-resize touch-none z-30"
+          />
+          <div
+            onPointerDown={(e) => handleStartResize(e, "sw")}
+            className="hidden sm:block absolute bottom-0 left-0 h-3 w-3 cursor-nesw-resize touch-none z-30"
+          />
+          <div
+            onPointerDown={(e) => handleStartResize(e, "se")}
+            className="hidden sm:block absolute bottom-0 right-0 h-3 w-3 cursor-nwse-resize touch-none z-30"
+          />
+        </>
       )}
     </motion.div>
   );
