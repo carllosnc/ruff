@@ -93,6 +93,10 @@ export function SendFilesModal({
   const captionInputRef = useRef<HTMLTextAreaElement | null>(null);
   const emojiButtonRef = useRef<HTMLButtonElement | null>(null);
   const wasOpenRef = useRef(false);
+  const previewCacheRef = useRef<
+    Map<File, { key: string; isImage: boolean; objectUrl: string | null }>
+  >(new Map());
+  const nextKeyIdRef = useRef(0);
 
   // Sync initial caption & reset options only when modal transitions from closed -> open
   useEffect(() => {
@@ -108,28 +112,52 @@ export function SendFilesModal({
     wasOpenRef.current = isOpen;
   }, [isOpen, initialCaption]);
 
-  // Create & revoke object URLs for image previews
+  // Reuse stable keys & object URLs per File instance to avoid flicker on removal
   const previews = useMemo<PreviewEntry[]>(() => {
-    return files.map((file, idx) => {
-      const isImage = file.type.startsWith("image/");
+    const cache = previewCacheRef.current;
+    const activeFiles = new Set(files);
+
+    for (const [cachedFile, cachedEntry] of cache.entries()) {
+      if (!activeFiles.has(cachedFile)) {
+        if (cachedEntry.objectUrl) {
+          URL.revokeObjectURL(cachedEntry.objectUrl);
+        }
+        cache.delete(cachedFile);
+      }
+    }
+
+    return files.map((file) => {
+      let cached = cache.get(file);
+      if (!cached) {
+        const isImage = file.type.startsWith("image/");
+        nextKeyIdRef.current += 1;
+        cached = {
+          key: `preview-${nextKeyIdRef.current}`,
+          isImage,
+          objectUrl: isImage ? URL.createObjectURL(file) : null,
+        };
+        cache.set(file, cached);
+      }
       return {
-        key: `${file.name}-${file.size}-${file.lastModified}-${idx}`,
+        key: cached.key,
         file,
-        isImage,
-        objectUrl: isImage ? URL.createObjectURL(file) : null,
+        isImage: cached.isImage,
+        objectUrl: cached.objectUrl,
       };
     });
   }, [files]);
 
   useEffect(() => {
+    const cache = previewCacheRef.current;
     return () => {
-      for (const entry of previews) {
+      for (const entry of cache.values()) {
         if (entry.objectUrl) {
           URL.revokeObjectURL(entry.objectUrl);
         }
       }
+      cache.clear();
     };
-  }, [previews]);
+  }, []);
 
   const imageCount = useMemo(
     () => previews.filter((p) => p.isImage).length,
@@ -216,10 +244,14 @@ export function SendFilesModal({
             role="dialog"
             aria-modal="true"
             aria-label={titleText}
+            layout
             initial={{ opacity: 0, scale: 0.96, y: 8 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 8 }}
-            transition={snappySpring}
+            transition={{
+              ...snappySpring,
+              layout: { duration: 0.22, ease: [0.2, 0, 0, 1] },
+            }}
             onClick={(e) => e.stopPropagation()}
             className="relative w-full max-w-[420px] max-h-[86dvh] rounded-2xl border border-sapphire-700/80 bg-sapphire-900 shadow-2xl flex flex-col overflow-hidden"
           >
@@ -236,7 +268,10 @@ export function SendFilesModal({
             />
 
             {/* Header */}
-            <div className="flex items-center justify-between gap-3 px-4 pt-3.5 pb-2.5 shrink-0">
+            <motion.div
+              layout="position"
+              className="flex items-center justify-between gap-3 px-4 pt-3.5 pb-2.5 shrink-0"
+            >
               <h2 className="text-[15px] font-semibold text-sapphire-50 tracking-tight truncate">
                 {titleText}
               </h2>
@@ -249,79 +284,109 @@ export function SendFilesModal({
               >
                 <X size={16} weight="bold" />
               </button>
-            </div>
+            </motion.div>
 
             {/* Scrollable Preview Area */}
-            <div className="flex-1 min-h-0 overflow-y-auto px-4 py-1 space-y-2">
-              {previews.map((entry, idx) => {
-                const showAsImage = entry.isImage && !sendAsDocuments && entry.objectUrl;
-                if (showAsImage && entry.objectUrl) {
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain border-y border-sapphire-700/35 px-4 py-2.5 space-y-2.5">
+              <AnimatePresence initial={false} mode="popLayout">
+                {previews.map((entry, idx) => {
+                  const showAsImage = entry.isImage && !sendAsDocuments && entry.objectUrl;
+                  if (showAsImage && entry.objectUrl) {
+                    return (
+                      <motion.div
+                        key={entry.key}
+                        layout="position"
+                        initial={{ opacity: 0, scale: 0.96 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{
+                          opacity: 0,
+                          scale: 0.92,
+                          transition: { duration: 0.15, ease: "easeOut" },
+                        }}
+                        transition={{
+                          layout: { duration: 0.2, ease: [0.2, 0, 0, 1] },
+                          opacity: { duration: 0.16 },
+                          scale: { duration: 0.18 },
+                        }}
+                        className="group relative rounded-xl overflow-hidden border border-black/15 dark:border-sapphire-700/65 bg-black"
+                      >
+                        <img
+                          src={entry.objectUrl}
+                          alt={entry.file.name}
+                          className={`w-full object-contain bg-black ${
+                            previews.length === 1 ? "max-h-56" : "max-h-36"
+                          }`}
+                        />
+                        <motion.button
+                          type="button"
+                          disabled={sending}
+                          whileTap={{ scale: 0.9 }}
+                          onClick={() => onRemoveFile(idx)}
+                          aria-label={`Remove ${entry.file.name}`}
+                          title={`Remove ${entry.file.name}`}
+                          className="absolute top-2 right-2 h-7 w-7 rounded-full bg-zinc-800/85 hover:bg-zinc-700/95 ring-1 ring-white/15 text-white backdrop-blur-xs flex items-center justify-center transition-colors cursor-pointer disabled:opacity-45"
+                        >
+                          <X size={14} weight="bold" />
+                        </motion.button>
+                        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/35 to-transparent px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px] text-white/90">
+                          <span className="truncate font-medium">{entry.file.name}</span>
+                          <span className="font-mono tabular-nums text-white/75 shrink-0">
+                            {formatFileSize(entry.file.size)}
+                          </span>
+                        </div>
+                      </motion.div>
+                    );
+                  }
+
                   return (
-                    <div
+                    <motion.div
                       key={entry.key}
-                      className="group relative rounded-xl overflow-hidden border border-sapphire-700/65 bg-sapphire-950/60"
+                      layout="position"
+                      initial={{ opacity: 0, scale: 0.96 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{
+                        opacity: 0,
+                        scale: 0.92,
+                        transition: { duration: 0.15, ease: "easeOut" },
+                      }}
+                      transition={{
+                        layout: { duration: 0.2, ease: [0.2, 0, 0, 1] },
+                        opacity: { duration: 0.16 },
+                        scale: { duration: 0.18 },
+                      }}
+                      className="flex items-center gap-3 rounded-xl border border-sapphire-700/60 bg-sapphire-950/55 px-3 py-2"
                     >
-                      <img
-                        src={entry.objectUrl}
-                        alt={entry.file.name}
-                        className={`w-full object-contain bg-sapphire-950/40 ${
-                          previews.length === 1 ? "max-h-72" : "max-h-52"
-                        }`}
-                      />
-                      <button
+                      <div className="h-9 w-9 rounded-lg bg-sapphire-800/90 border border-sapphire-700/60 flex items-center justify-center shrink-0">
+                        {getFileIcon(entry.file.type, entry.file.name)}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-medium text-sapphire-50 truncate">
+                          {entry.file.name}
+                        </p>
+                        <p className="text-[11px] font-mono tabular-nums text-sapphire-300">
+                          {formatFileSize(entry.file.size)}
+                        </p>
+                      </div>
+                      <motion.button
                         type="button"
                         disabled={sending}
+                        whileTap={{ scale: 0.9 }}
                         onClick={() => onRemoveFile(idx)}
                         aria-label={`Remove ${entry.file.name}`}
                         title={`Remove ${entry.file.name}`}
-                        className="absolute top-2 right-2 h-7 w-7 rounded-full bg-black/60 hover:bg-black/80 text-white backdrop-blur-xs flex items-center justify-center transition-colors cursor-pointer disabled:opacity-45"
+                        className="h-7 w-7 rounded-lg bg-zinc-800/80 hover:bg-zinc-700/90 text-zinc-100 flex items-center justify-center transition-colors cursor-pointer shrink-0 disabled:opacity-45"
                       >
                         <X size={14} weight="bold" />
-                      </button>
-                      <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/65 via-black/25 to-transparent px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px] text-white/90">
-                        <span className="truncate font-medium">{entry.file.name}</span>
-                        <span className="font-mono tabular-nums text-white/75 shrink-0">
-                          {formatFileSize(entry.file.size)}
-                        </span>
-                      </div>
-                    </div>
+                      </motion.button>
+                    </motion.div>
                   );
-                }
-
-                return (
-                  <div
-                    key={entry.key}
-                    className="flex items-center gap-3 rounded-xl border border-sapphire-700/60 bg-sapphire-950/55 px-3 py-2"
-                  >
-                    <div className="h-9 w-9 rounded-lg bg-sapphire-800/90 border border-sapphire-700/60 flex items-center justify-center shrink-0">
-                      {getFileIcon(entry.file.type, entry.file.name)}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-medium text-sapphire-50 truncate">
-                        {entry.file.name}
-                      </p>
-                      <p className="text-[11px] font-mono tabular-nums text-sapphire-300">
-                        {formatFileSize(entry.file.size)}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={sending}
-                      onClick={() => onRemoveFile(idx)}
-                      aria-label={`Remove ${entry.file.name}`}
-                      title={`Remove ${entry.file.name}`}
-                      className="h-7 w-7 rounded-lg text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-800 flex items-center justify-center transition-colors cursor-pointer shrink-0 disabled:opacity-45"
-                    >
-                      <X size={14} weight="bold" />
-                    </button>
-                  </div>
-                );
-              })}
+                })}
+              </AnimatePresence>
             </div>
 
             {/* Telegram-style Actions */}
             {hasImages && (
-              <div className="px-4 pt-2.5 pb-1 shrink-0">
+              <motion.div layout="position" className="px-4 pt-2.5 pb-1 shrink-0">
                 <label className="inline-flex items-center gap-2.5 cursor-pointer select-none group">
                   <input
                     type="checkbox"
@@ -337,11 +402,11 @@ export function SendFilesModal({
                     (original quality via P2P)
                   </span>
                 </label>
-              </div>
+              </motion.div>
             )}
 
             {/* Caption Input */}
-            <div className="relative px-4 pt-2.5 pb-1 shrink-0">
+            <motion.div layout="position" className="relative px-4 pt-2.5 pb-1 shrink-0">
               <AnimatePresence>
                 {showEmojiPicker && (
                   <EmojiPickerPopover
@@ -380,10 +445,13 @@ export function SendFilesModal({
                   <Smiley size={18} weight="bold" />
                 </button>
               </div>
-            </div>
+            </motion.div>
 
             {/* Footer */}
-            <div className="flex items-center justify-between gap-2 px-4 py-3 shrink-0">
+            <motion.div
+              layout="position"
+              className="flex items-center justify-between gap-2 px-4 py-3 shrink-0"
+            >
               <button
                 type="button"
                 disabled={sending || files.length >= MAX_FILES_PER_MESSAGE}
@@ -413,7 +481,7 @@ export function SendFilesModal({
                   <span>Send</span>
                 </button>
               </div>
-            </div>
+            </motion.div>
           </motion.div>
         </motion.div>
       )}
