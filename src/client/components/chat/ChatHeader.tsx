@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   DotsThreeVertical,
+  FilePdf,
   FolderOpen,
   GearSix,
   Moon,
@@ -31,6 +32,7 @@ interface ChatHeaderProps {
   hasActiveDownload?: boolean;
   canShareScreen?: boolean;
   isPresentingScreen?: boolean;
+  isPresentingPdf?: boolean;
   otherPresenterName?: string | null;
   inCall?: boolean;
   callCount?: number;
@@ -38,6 +40,7 @@ interface ChatHeaderProps {
   onToggleTheme?: () => void;
   onToggleCall?: () => void;
   onToggleScreenShare?: () => void;
+  onTogglePdfPresentation?: () => void;
   onOpenInvite: () => void;
   onToggleMembers: () => void;
   onToggleFiles?: () => void;
@@ -58,6 +61,7 @@ export function ChatHeader({
   hasActiveDownload = false,
   canShareScreen = false,
   isPresentingScreen = false,
+  isPresentingPdf = false,
   otherPresenterName = null,
   inCall = false,
   callCount = 0,
@@ -65,6 +69,7 @@ export function ChatHeader({
   onToggleTheme,
   onToggleCall,
   onToggleScreenShare,
+  onTogglePdfPresentation,
   onOpenInvite,
   onToggleMembers,
   onToggleFiles,
@@ -169,10 +174,16 @@ export function ChatHeader({
             type="button"
             whileTap={{ scale: 0.94 }}
             onClick={onToggleScreenShare}
-            disabled={status !== "connected" || (Boolean(otherPresenterName) && !isPresentingScreen)}
+            disabled={
+              status !== "connected" ||
+              (Boolean(otherPresenterName) && !isPresentingScreen) ||
+              isPresentingPdf
+            }
             title={
               isPresentingScreen
                 ? "Stop sharing screen"
+                : isPresentingPdf
+                ? "Stop PDF presentation first"
                 : otherPresenterName
                 ? `${otherPresenterName} is sharing`
                 : "Share screen"
@@ -185,6 +196,36 @@ export function ChatHeader({
             }`}
           >
             <Screencast size={18} weight="bold" />
+          </motion.button>
+        )}
+
+        {onTogglePdfPresentation && (
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.94 }}
+            onClick={onTogglePdfPresentation}
+            disabled={
+              status !== "connected" ||
+              (Boolean(otherPresenterName) && !isPresentingPdf) ||
+              isPresentingScreen
+            }
+            title={
+              isPresentingPdf
+                ? "Stop PDF presentation"
+                : isPresentingScreen
+                ? "Stop screen share first"
+                : otherPresenterName
+                ? `${otherPresenterName} is presenting`
+                : "Present PDF"
+            }
+            aria-label={isPresentingPdf ? "Stop PDF presentation" : "Present PDF"}
+            className={`hidden sm:flex h-8 w-8 rounded-lg items-center justify-center transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-default ${
+              isPresentingPdf
+                ? "bg-rose-500/18 text-rose-600 dark:text-rose-400 hover:bg-rose-500/28 ring-1 ring-inset ring-rose-500/35"
+                : "text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100"
+            }`}
+          >
+            <FilePdf size={18} weight="bold" />
           </motion.button>
         )}
 
@@ -333,6 +374,25 @@ export function ChatHeader({
                     >
                       <UserPlus size={16} weight="bold" />
                       <span>Invite to room</span>
+                    </button>
+                  )}
+
+                  {onTogglePdfPresentation && (
+                    <button
+                      type="button"
+                      disabled={
+                        status !== "connected" ||
+                        (Boolean(otherPresenterName) && !isPresentingPdf) ||
+                        isPresentingScreen
+                      }
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        onTogglePdfPresentation();
+                      }}
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-sapphire-100 hover:bg-sapphire-800/80 transition-colors cursor-pointer text-left disabled:opacity-45"
+                    >
+                      <FilePdf size={16} weight="bold" className={isPresentingPdf ? "text-rose-400" : ""} />
+                      <span>{isPresentingPdf ? "Stop PDF" : "Present PDF"}</span>
                     </button>
                   )}
 
