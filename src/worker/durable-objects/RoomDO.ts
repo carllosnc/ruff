@@ -5,6 +5,7 @@ import type {
   ChatMessage,
   MessageEmbed,
   OnlineMember,
+  PdfPresentationState,
   ReactionGroup,
   ReplyPreview,
   RtcChannel,
@@ -50,7 +51,7 @@ interface RoomMeta {
 }
 
 const RATE_LIMITS = {
-  message: { capacity: 5, refillPerSec: 1 },
+  message: { capacity: 15, refillPerSec: 1.5 },
   reaction: { capacity: 15, refillPerSec: 1.5 },
   search: { capacity: 5, refillPerSec: 0.5 },
   general: { capacity: 20, refillPerSec: 2 },
@@ -465,6 +466,8 @@ export class RoomDO extends DurableObject<Env> {
 
     const initialHistory = this.getRecentMessages(50);
     const activeScreenShare = await this.ctx.storage.get<ScreenShareState>("screen_share");
+    const activePdfPresentation =
+      await this.ctx.storage.get<PdfPresentationState>("pdf_presentation");
     const callParticipants = await this.getActiveCallParticipants();
     const initPayload: WsServerEvent = {
       type: "INIT",
@@ -475,6 +478,7 @@ export class RoomDO extends DurableObject<Env> {
       ownerId: meta?.owner_id ?? "",
       ...(pendingJoinRequests ? { pendingJoinRequests } : {}),
       screenShare: activeScreenShare ?? null,
+      pdfPresentation: activePdfPresentation ?? null,
       callParticipants,
     };
     server.send(JSON.stringify(initPayload));
@@ -1024,6 +1028,15 @@ export class RoomDO extends DurableObject<Env> {
             stoppedByHost: true,
           });
         }
+        const activePdf = await this.ctx.storage.get<PdfPresentationState>("pdf_presentation");
+        if (activePdf && activePdf.presenterId === targetUserId) {
+          await this.ctx.storage.delete("pdf_presentation");
+          this.broadcast({
+            type: "PDF_PRESENTATION_STOPPED",
+            presenterId: targetUserId,
+            stoppedByHost: true,
+          });
+        }
         await this.removeCallParticipant(targetUserId);
         this.broadcast({
           type: "USER_LEFT",
@@ -1036,6 +1049,14 @@ export class RoomDO extends DurableObject<Env> {
 
       case "SCREEN_SHARE_START": {
         if (!this.consumeRateLimit(attachment.userId, "general")) return;
+        const activePdf = await this.ctx.storage.get<PdfPresentationState>("pdf_presentation");
+        if (activePdf) {
+          this.sendToSocket(ws, {
+            type: "ERROR",
+            error: `${activePdf.presenterName} is currently presenting a PDF.`,
+          });
+          return;
+        }
         const existing = await this.ctx.storage.get<ScreenShareState>("screen_share");
         if (existing && existing.presenterId !== attachment.userId) {
           this.sendToSocket(ws, {
@@ -1065,6 +1086,118 @@ export class RoomDO extends DurableObject<Env> {
         await this.ctx.storage.delete("screen_share");
         this.broadcast({
           type: "SCREEN_SHARE_STOPPED",
+          presenterId: existing.presenterId,
+          stoppedByHost: isHost && existing.presenterId !== attachment.userId,
+        });
+        break;
+      }
+
+      case "PDF_PRESENTATION_START": {
+        if (!this.consumeRateLimit(attachment.userId, "general")) return;
+        const existingShare = await this.ctx.storage.get<ScreenShareState>("screen_share");
+        if (existingShare) {
+          this.sendToSocket(ws, {
+            type: "ERROR",
+            error: `${existingShare.presenterName} is already sharing their screen.`,
+          });
+          return;
+        }
+        const existingPdf = await this.ctx.storage.get<PdfPresentationState>("pdf_presentation");
+        if (existingPdf && existingPdf.presenterId !== attachment.userId) {
+          this.sendToSocket(ws, {
+            type: "ERROR",
+            error: `${existingPdf.presenterName} is already presenting a PDF.`,
+          });
+          return;
+        }
+        const id = typeof event.id === "string" ? event.id.trim().slice(0, 80) : "";
+        const fileName =
+          typeof event.fileName === "string"
+            ? event.fileName.trim().slice(0, 255)
+            : "presentation.pdf";
+        const fileSize =
+          typeof event.fileSize === "number" && Number.isFinite(event.fileSize) && event.fileSize > 0
+            ? Math.round(event.fileSize)
+            : 0;
+        const totalPages =
+          typeof event.totalPages === "number" &&
+          Number.isInteger(event.totalPages) &&
+          event.totalPages >= 1 &&
+          event.totalPages <= 2000
+            ? event.totalPages
+            : 0;
+        if (!id || !fileSize || !totalPages) {
+          this.sendToSocket(ws, {
+            type: "ERROR",
+            error: "Invalid PDF presentation metadata.",
+          });
+          return;
+        }
+        const presentation: PdfPresentationState = {
+          id,
+          presenterId: attachment.userId,
+          presenterName: attachment.displayName,
+          fileName: fileName || "presentation.pdf",
+          fileSize,
+          totalPages,
+          currentPage: 1,
+          startedAt: Date.now(),
+        };
+        await this.ctx.storage.put("pdf_presentation", presentation);
+        this.broadcast({ type: "PDF_PRESENTATION_STARTED", presentation });
+        break;
+      }
+
+      case "PDF_PRESENTATION_PAGE": {
+        if (!this.consumeRateLimit(attachment.userId, "rtc")) return;
+        const existing = await this.ctx.storage.get<PdfPresentationState>("pdf_presentation");
+        if (!existing || existing.presenterId !== attachment.userId) return;
+        const rawPage = typeof event.page === "number" ? Math.round(event.page) : 1;
+        const page = Math.max(1, Math.min(existing.totalPages, rawPage));
+        if (page === existing.currentPage) return;
+        await this.ctx.storage.put("pdf_presentation", {
+          ...existing,
+          currentPage: page,
+        });
+        this.broadcast({ type: "PDF_PRESENTATION_PAGE_UPDATED", page });
+        break;
+      }
+
+      case "PDF_PRESENTATION_POINTER": {
+        if (!this.consumeRateLimit(attachment.userId, "rtc")) return;
+        const existing = await this.ctx.storage.get<PdfPresentationState>("pdf_presentation");
+        if (!existing || existing.presenterId !== attachment.userId) return;
+        const x = typeof event.x === "number" && Number.isFinite(event.x)
+          ? Math.max(0, Math.min(1, event.x))
+          : 0.5;
+        const y = typeof event.y === "number" && Number.isFinite(event.y)
+          ? Math.max(0, Math.min(1, event.y))
+          : 0.5;
+        const active = Boolean(event.active);
+        this.broadcast(
+          {
+            type: "PDF_PRESENTATION_POINTER_UPDATED",
+            presenterId: attachment.userId,
+            x,
+            y,
+            active,
+          },
+          ws
+        );
+        break;
+      }
+
+      case "PDF_PRESENTATION_STOP": {
+        const existing = await this.ctx.storage.get<PdfPresentationState>("pdf_presentation");
+        if (!existing) return;
+        const meta = await this.ctx.storage.get<RoomMeta>("room_meta");
+        const isHost = Boolean(meta && meta.owner_id === attachment.userId);
+        if (existing.presenterId !== attachment.userId && !isHost) {
+          return;
+        }
+        await this.ctx.storage.delete("pdf_presentation");
+        this.broadcast({
+          type: "PDF_PRESENTATION_STOPPED",
           presenterId: existing.presenterId,
           stoppedByHost: isHost && existing.presenterId !== attachment.userId,
         });
@@ -1135,6 +1268,8 @@ export class RoomDO extends DurableObject<Env> {
             ? "call"
             : event.channel === "file"
             ? "file"
+            : event.channel === "pdf"
+            ? "pdf"
             : "screen";
         for (const sock of this.ctx.getWebSockets()) {
           const att = sock.deserializeAttachment() as SocketAttachment | null;
@@ -1195,6 +1330,14 @@ export class RoomDO extends DurableObject<Env> {
           presenterId: attachment.userId,
         });
       }
+      const activePdf = await this.ctx.storage.get<PdfPresentationState>("pdf_presentation");
+      if (activePdf && activePdf.presenterId === attachment.userId) {
+        await this.ctx.storage.delete("pdf_presentation");
+        this.broadcast({
+          type: "PDF_PRESENTATION_STOPPED",
+          presenterId: attachment.userId,
+        });
+      }
       await this.removeCallParticipant(attachment.userId);
       this.broadcast({ type: "USER_LEFT", userId: attachment.userId });
     }
@@ -1211,6 +1354,7 @@ export class RoomDO extends DurableObject<Env> {
     this.sql.exec("DELETE FROM reactions; DELETE FROM messages; DELETE FROM join_requests; DELETE FROM kicked_users;");
     await this.ctx.storage.delete("room_meta");
     await this.ctx.storage.delete("screen_share");
+    await this.ctx.storage.delete("pdf_presentation");
     await this.ctx.storage.delete("call_participants");
   }
 
