@@ -33,8 +33,71 @@ function getAuthorColorClass(userId: string): string {
   return AUTHOR_COLORS[Math.abs(hash) % AUTHOR_COLORS.length];
 }
 
+export interface AlbumImageItem {
+  messageId: string;
+  src: string;
+}
+
+interface AlbumGridProps {
+  images: AlbumImageItem[];
+  onOpenImage?: (messageId: string, src: string) => void;
+}
+
+function AlbumGrid({ images, onOpenImage }: AlbumGridProps) {
+  const MAX_VISIBLE = 4;
+  const visibleImages = images.slice(0, MAX_VISIBLE);
+  const extraCount = images.length - visibleImages.length;
+  const count = visibleImages.length;
+
+  const getTileClass = (index: number) => {
+    if (count === 2) return "aspect-[4/3]";
+    if (count === 3) {
+      return index === 0 ? "row-span-2 h-full min-h-[140px]" : "aspect-square";
+    }
+    return "aspect-square";
+  };
+
+  return (
+    <div className="grid grid-cols-2 gap-1 rounded-xl overflow-hidden bg-black/90 ring-1 ring-black/10 dark:ring-white/10 w-64 sm:w-72 max-w-full">
+      {visibleImages.map((img, index) => {
+        const showOverflow = extraCount > 0 && index === MAX_VISIBLE - 1;
+        return (
+          <button
+            key={img.messageId}
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenImage?.(img.messageId, img.src);
+            }}
+            title={showOverflow ? `View all ${images.length} images` : "Click to enlarge"}
+            className={`group/tile relative overflow-hidden bg-black cursor-zoom-in focus:outline-none focus-visible:ring-2 focus-visible:ring-cobalt-400 ${getTileClass(
+              index
+            )}`}
+          >
+            <img
+              src={img.src}
+              alt={`Album image ${index + 1}`}
+              loading="lazy"
+              decoding="async"
+              className="w-full h-full object-cover transition-transform duration-200 group-hover/tile:scale-[1.03]"
+            />
+            {showOverflow && (
+              <div className="absolute inset-0 bg-black/55 backdrop-blur-[1px] flex items-center justify-center transition-colors group-hover/tile:bg-black/45">
+                <span className="text-xl font-bold tracking-tight text-white tabular-nums drop-shadow-sm">
+                  +{extraCount}
+                </span>
+              </div>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 interface MessageItemProps {
   message: ChatMessage;
+  albumImages?: AlbumImageItem[];
   currentUserId: string;
   isFirstMessage: boolean;
   isFirstInGroup: boolean;
@@ -59,6 +122,7 @@ interface MessageItemProps {
 
 export const MessageItem = memo(function MessageItem({
   message,
+  albumImages,
   currentUserId,
   isFirstMessage,
   isFirstInGroup,
@@ -106,6 +170,8 @@ export const MessageItem = memo(function MessageItem({
     !message.reply_to &&
     !message.forwarded_from &&
     Boolean(message.embeds && message.embeds.length > 0);
+
+  const hasAlbum = Boolean(albumImages && albumImages.length > 1);
 
   const hasWideEmbed = Boolean(
     message.embeds?.some(
@@ -287,7 +353,7 @@ export const MessageItem = memo(function MessageItem({
           isHighlighted
             ? "bg-cobalt-500/20 ring-1 ring-inset ring-cobalt-400/60"
             : isOwn
-            ? "bg-gradient-to-r from-[#bfdbfe] via-[#99f6e4] to-[#a7f3d0] dark:from-[#183d7a] dark:via-[#145075] dark:to-[#106665]"
+            ? "bg-gradient-to-r from-[#dbeafe] via-[#bfdbfe] to-[#bae6fd] dark:from-[#183d7a] dark:via-[#1b4992] dark:to-[#1d56ad]"
             : "bg-zinc-200/85 dark:bg-zinc-800"
         } ${
           isSelected ? "ring-2 ring-cobalt-500 dark:ring-cobalt-400 shadow-xs" : ""
@@ -303,7 +369,7 @@ export const MessageItem = memo(function MessageItem({
               <span
                 className={`text-[0.9375rem] font-semibold tracking-[-0.01em] leading-none ${
                   isOwn
-                    ? "text-teal-900 dark:text-teal-200"
+                    ? "text-blue-950 dark:text-sky-200"
                     : getAuthorColorClass(message.user_id)
                 }`}
               >
@@ -371,10 +437,16 @@ export const MessageItem = memo(function MessageItem({
           )}
 
           {/* Link / Image / P2P File Embeds */}
-          {message.embeds && message.embeds.length > 0 && (
+          {(hasAlbum || (message.embeds && message.embeds.length > 0)) && (
             <div className={`flex flex-col gap-2 ${isEmbedOnlyFollowUp ? "" : "mt-2"}`}>
-              {message.embeds.map((embed) =>
-                embed.type === "file" && embed.file ? (
+              {hasAlbum && albumImages && (
+                <AlbumGrid images={albumImages} onOpenImage={onOpenImage} />
+              )}
+              {message.embeds?.map((embed) => {
+                if (hasAlbum && embed.type === "image") {
+                  return null;
+                }
+                return embed.type === "file" && embed.file ? (
                   <FileTransferCard
                     key={embed.file.id}
                     file={embed.file}
@@ -406,8 +478,8 @@ export const MessageItem = memo(function MessageItem({
                         : undefined
                     }
                   />
-                )
-              )}
+                );
+              })}
             </div>
           )}
 
