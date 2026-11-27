@@ -22,6 +22,7 @@ import { MAX_FILES_PER_MESSAGE } from "../../shared/p2pFile";
 import { useRoomSocket } from "../hooks/useRoomSocket";
 import { useMediaCall } from "../hooks/useMediaCall";
 import { useScreenShare } from "../hooks/useScreenShare";
+import { usePdfPresentation } from "../hooks/usePdfPresentation";
 import { useFileTransfer } from "../hooks/useFileTransfer";
 import { useToast } from "../hooks/useToast";
 import { api } from "../lib/api";
@@ -39,7 +40,7 @@ import { ChatHeader } from "./chat/ChatHeader";
 import { JoinRequestToasts } from "./chat/JoinRequestToasts";
 import { PinnedMessageBanner } from "./chat/PinnedMessageBanner";
 import { DateSeparator } from "./chat/DateSeparator";
-import { MessageItem } from "./chat/MessageItem";
+import { MessageItem, type AlbumImageItem } from "./chat/MessageItem";
 import { SystemMessage } from "./chat/SystemMessage";
 import { TypingIndicator } from "./chat/TypingIndicator";
 import { SelectionActionBar } from "./chat/SelectionActionBar";
@@ -69,6 +70,11 @@ const CallStage = lazy(() =>
 );
 const ScreenShareStage = lazy(() =>
   import("./chat/ScreenShareStage").then((m) => ({ default: m.ScreenShareStage }))
+);
+const PdfPresentationStage = lazy(() =>
+  import("./chat/PdfPresentationStage").then((m) => ({
+    default: m.PdfPresentationStage,
+  }))
 );
 
 interface Props {
@@ -165,6 +171,8 @@ export function RoomChatView({
     pendingJoinRequests,
     typingUsers,
     screenShare,
+    pdfPresentation,
+    pdfPointer,
     callParticipants,
     status,
     sendMessage,
@@ -178,6 +186,10 @@ export function RoomChatView({
     removeMember,
     startScreenShare,
     stopScreenShare,
+    startPdfPresentation,
+    setPdfPresentationPage,
+    sendPdfPointer,
+    stopPdfPresentation,
     joinCall,
     leaveCall,
     updateCallState,
@@ -239,14 +251,14 @@ export function RoomChatView({
   const callChatPreviewTimerRef = useRef<number | undefined>(undefined);
   const prevScreenShareActiveRef = useRef(false);
 
-  // Auto-collapse chat on desktop when screen sharing starts during a call
+  // Auto-collapse chat on desktop when screen sharing or PDF presentation starts during a call
   useEffect(() => {
-    const active = Boolean(screenShare);
+    const active = Boolean(screenShare || pdfPresentation);
     if (isCallVisible && active && !prevScreenShareActiveRef.current) {
       setCallChatOpen(false);
     }
     prevScreenShareActiveRef.current = active;
-  }, [isCallVisible, screenShare]);
+  }, [isCallVisible, pdfPresentation, screenShare]);
 
   // Reset call chat UI state when call ends
   useEffect(() => {
@@ -332,6 +344,45 @@ export function RoomChatView({
     subscribeRtcSignal,
     onError: showToast,
   });
+
+  const {
+    pdfBuffer,
+    downloadProgress: pdfDownloadProgress,
+    isPresenting: isPresentingPdf,
+    startPresentation: startPdfFromFile,
+    stopPresentation: stopPdf,
+    changePage: changePdfPage,
+    updatePointer: updatePdfPointer,
+  } = usePdfPresentation({
+    currentUserId: currentUser.id,
+    onlineMembers,
+    pdfPresentation,
+    connected: status === "connected",
+    startPdfPresentation,
+    setPdfPresentationPage,
+    sendPdfPointer,
+    stopPdfPresentation,
+    sendRtcSignal,
+    subscribeRtcSignal,
+    onError: showToast,
+  });
+
+  const pdfFileInputRef = useRef<HTMLInputElement | null>(null);
+  const handleTogglePdfPresentation = useCallback(() => {
+    if (isPresentingPdf) {
+      stopPdf();
+      return;
+    }
+    if (screenShare) {
+      showToast(`${screenShare.presenterName} is currently sharing their screen.`);
+      return;
+    }
+    if (pdfPresentation && pdfPresentation.presenterId !== currentUser.id) {
+      showToast(`${pdfPresentation.presenterName} is already presenting a PDF.`);
+      return;
+    }
+    pdfFileInputRef.current?.click();
+  }, [currentUser.id, isPresentingPdf, pdfPresentation, screenShare, showToast, stopPdf]);
 
   const [showMembers, setShowMembers] = useState(false);
   const [showFiles, setShowFiles] = useState(false);
@@ -792,6 +843,7 @@ export function RoomChatView({
           p2pFiles.length > 0 ? p2pFiles : undefined
         );
         for (let i = 1; i < compressedImages.length; i++) {
+          await new Promise((resolve) => window.setTimeout(resolve, 60));
           handleSend("", compressedImages[i], null, null, undefined);
         }
         setPendingFiles([]);
@@ -952,6 +1004,19 @@ export function RoomChatView({
         handleAddPendingFiles(Array.from(e.dataTransfer.files));
       }}
     >
+      <input
+        ref={pdfFileInputRef}
+        type="file"
+        accept="application/pdf,.pdf"
+        className="hidden"
+        onChange={(e) => {
+          const picked = e.target.files?.[0];
+          if (picked) {
+            void startPdfFromFile(picked);
+          }
+          e.target.value = "";
+        }}
+      />
       <div className="absolute inset-x-0 top-0 z-20">
         <ChatHeader
           roomName={room.name}
@@ -966,9 +1031,12 @@ export function RoomChatView({
           hasActiveDownload={hasActiveDownload}
           canShareScreen={canShareScreen}
           isPresentingScreen={isPresenting}
+          isPresentingPdf={isPresentingPdf}
           otherPresenterName={
             screenShare && screenShare.presenterId !== currentUser.id
               ? screenShare.presenterName
+              : pdfPresentation && pdfPresentation.presenterId !== currentUser.id
+              ? pdfPresentation.presenterName
               : null
           }
           inCall={inCall}
@@ -987,6 +1055,7 @@ export function RoomChatView({
               void startSharing();
             }
           }}
+          onTogglePdfPresentation={handleTogglePdfPresentation}
           onOpenInvite={() => setShowInviteModal(true)}
           onToggleMembers={() => {
             setShowFiles(false);
@@ -1094,6 +1163,24 @@ export function RoomChatView({
                       forceStopSharing();
                     }
                   }}
+                />
+              </Suspense>
+            )}
+            {!isCallVisible && !screenShare && pdfPresentation && (
+              <Suspense fallback={null}>
+                <PdfPresentationStage
+                  key={pdfPresentation.id}
+                  presentation={pdfPresentation}
+                  pdfBuffer={pdfBuffer}
+                  downloadProgress={pdfDownloadProgress}
+                  isPresenting={isPresentingPdf}
+                  isHost={currentUser.id === effectiveOwnerId}
+                  hasPinnedBanner={pinnedMessages.length > 0}
+                  pointer={pdfPointer}
+                  variant="floating"
+                  onPageChange={changePdfPage}
+                  onPointerChange={updatePdfPointer}
+                  onStop={stopPdf}
                 />
               </Suspense>
             )}
@@ -1238,61 +1325,129 @@ export function RoomChatView({
                     )}
                   </div>
                   <AnimatePresence initial={false}>
-                    {messages.flatMap((msg, idx) => {
-                      const prev = messages[idx - 1];
-                      const next = messages[idx + 1];
-
-                      const currDateKey = getDateKey(msg.created_at);
-                      const prevDateKey = prev ? getDateKey(prev.created_at) : null;
-                      const nextDateKey = next ? getDateKey(next.created_at) : null;
-                      const showDateSeparator = !prev || currDateKey !== prevDateKey;
-                      const nextHasDateSeparator = Boolean(next && currDateKey !== nextDateKey);
-
+                    {(() => {
+                      const items: React.ReactNode[] = [];
                       const GROUP_WINDOW_MS = 5 * 60 * 1000;
-                      const currMs = new Date(msg.created_at).getTime();
-                      const groupedWithPrev =
-                        Boolean(prev) &&
-                        prev.kind !== "system" &&
-                        msg.kind !== "system" &&
-                        !showDateSeparator &&
-                        prev.user_id === msg.user_id &&
-                        currMs - new Date(prev.created_at).getTime() <= GROUP_WINDOW_MS;
-                      const groupedWithNext =
-                        Boolean(next) &&
-                        next.kind !== "system" &&
-                        msg.kind !== "system" &&
-                        !nextHasDateSeparator &&
-                        next.user_id === msg.user_id &&
-                        new Date(next.created_at).getTime() - currMs <= GROUP_WINDOW_MS;
+                      const ALBUM_WINDOW_MS = 60 * 1000;
+                      const MAX_ALBUM_IMAGES = 10;
 
-                      const isFirstInGroup = !groupedWithPrev;
-                      const isLastInGroup = !groupedWithNext;
-
-                      const tailStart = Math.max(0, messages.length - 8);
-                      const enterDelay =
-                        !initialEntranceDoneRef.current && idx >= tailStart
-                          ? (idx - tailStart) * 0.022
-                          : 0;
-
-                      const items = [];
-                      if (showDateSeparator) {
-                        items.push(
-                          <DateSeparator
-                            key={`date-${currDateKey}`}
-                            label={formatDateSeparator(msg.created_at)}
-                          />
+                      const getPrimaryImageSrc = (m: ChatMessage): string | null => {
+                        if (m.kind === "system" || !m.embeds || m.embeds.length === 0) {
+                          return null;
+                        }
+                        const hasOtherMedia = m.embeds.some(
+                          (e) =>
+                            e.type === "video" ||
+                            e.type === "audio" ||
+                            e.type === "iframe" ||
+                            e.type === "link"
                         );
-                      }
-                      if (msg.kind === "system") {
-                        items.push(
-                          <SystemMessage
-                            key={msg.id}
-                            content={msg.content}
-                            createdAt={msg.created_at}
-                            variant={msg.systemVariant}
-                          />
-                        );
-                      } else {
+                        if (hasOtherMedia) return null;
+                        const img = m.embeds.find((e) => e.type === "image" && e.image);
+                        return img?.image ?? null;
+                      };
+
+                      const getFollowUpImageSrc = (m: ChatMessage): string | null => {
+                        if (
+                          m.kind === "system" ||
+                          m.content.trim() !== "" ||
+                          m.parent_id ||
+                          m.forwarded_from ||
+                          m.reactions.length > 0 ||
+                          m.embeds?.length !== 1 ||
+                          m.embeds[0].type !== "image" ||
+                          !m.embeds[0].image
+                        ) {
+                          return null;
+                        }
+                        return m.embeds[0].image;
+                      };
+
+                      for (let idx = 0; idx < messages.length; idx++) {
+                        const msg = messages[idx];
+                        const prev = messages[idx - 1];
+                        const currDateKey = getDateKey(msg.created_at);
+                        const prevDateKey = prev ? getDateKey(prev.created_at) : null;
+                        const showDateSeparator = !prev || currDateKey !== prevDateKey;
+
+                        if (showDateSeparator) {
+                          items.push(
+                            <DateSeparator
+                              key={`date-${currDateKey}`}
+                              label={formatDateSeparator(msg.created_at)}
+                            />
+                          );
+                        }
+
+                        if (msg.kind === "system") {
+                          items.push(
+                            <SystemMessage
+                              key={msg.id}
+                              content={msg.content}
+                              createdAt={msg.created_at}
+                              variant={msg.systemVariant}
+                            />
+                          );
+                          continue;
+                        }
+
+                        const albumImages: AlbumImageItem[] = [];
+                        let albumEndIdx = idx;
+                        const firstImageSrc = getPrimaryImageSrc(msg);
+                        if (firstImageSrc) {
+                          albumImages.push({ messageId: msg.id, src: firstImageSrc });
+                          for (
+                            let j = idx + 1;
+                            j < messages.length && albumImages.length < MAX_ALBUM_IMAGES;
+                            j++
+                          ) {
+                            const candidate = messages[j];
+                            const prevInAlbum = messages[j - 1];
+                            if (
+                              candidate.user_id !== msg.user_id ||
+                              getDateKey(candidate.created_at) !== currDateKey ||
+                              new Date(candidate.created_at).getTime() -
+                                new Date(prevInAlbum.created_at).getTime() >
+                                ALBUM_WINDOW_MS
+                            ) {
+                              break;
+                            }
+                            const followUpSrc = getFollowUpImageSrc(candidate);
+                            if (!followUpSrc) break;
+                            albumImages.push({ messageId: candidate.id, src: followUpSrc });
+                            albumEndIdx = j;
+                          }
+                        }
+
+                        const next = messages[albumEndIdx + 1];
+                        const nextDateKey = next ? getDateKey(next.created_at) : null;
+                        const nextHasDateSeparator = Boolean(next && currDateKey !== nextDateKey);
+
+                        const currMs = new Date(msg.created_at).getTime();
+                        const groupedWithPrev =
+                          Boolean(prev) &&
+                          prev.kind !== "system" &&
+                          !showDateSeparator &&
+                          prev.user_id === msg.user_id &&
+                          currMs - new Date(prev.created_at).getTime() <= GROUP_WINDOW_MS;
+                        const groupedWithNext =
+                          Boolean(next) &&
+                          next.kind !== "system" &&
+                          !nextHasDateSeparator &&
+                          next.user_id === msg.user_id &&
+                          new Date(next.created_at).getTime() -
+                            new Date(messages[albumEndIdx].created_at).getTime() <=
+                            GROUP_WINDOW_MS;
+
+                        const isFirstInGroup = !groupedWithPrev;
+                        const isLastInGroup = !groupedWithNext;
+
+                        const tailStart = Math.max(0, messages.length - 8);
+                        const enterDelay =
+                          !initialEntranceDoneRef.current && idx >= tailStart
+                            ? (idx - tailStart) * 0.022
+                            : 0;
+
                         const hasFileEmbed = Boolean(
                           msg.embeds?.some((e) => e.type === "file")
                         );
@@ -1300,6 +1455,7 @@ export function RoomChatView({
                           <MessageItem
                             key={msg.id}
                             message={msg}
+                            albumImages={albumImages.length > 1 ? albumImages : undefined}
                             currentUserId={currentUser.id}
                             isFirstMessage={idx === 0 || showDateSeparator}
                             isFirstInGroup={isFirstInGroup}
@@ -1322,9 +1478,11 @@ export function RoomChatView({
                             onCancelFileTransfer={hasFileEmbed ? cancelTransfer : undefined}
                           />
                         );
+
+                        idx = albumEndIdx;
                       }
                       return items;
-                    })}
+                    })()}
                   </AnimatePresence>
                 </motion.div>
               )}
@@ -1453,9 +1611,16 @@ export function RoomChatView({
                   screenShareStream={screenShareStream}
                   isPresentingScreen={isPresenting}
                   canShareScreen={canShareScreen}
+                  pdfPresentation={pdfPresentation}
+                  pdfBuffer={pdfBuffer}
+                  pdfDownloadProgress={pdfDownloadProgress}
+                  pdfPointer={pdfPointer}
+                  isPresentingPdf={isPresentingPdf}
                   otherPresenterName={
                     screenShare && screenShare.presenterId !== currentUser.id
                       ? screenShare.presenterName
+                      : pdfPresentation && pdfPresentation.presenterId !== currentUser.id
+                      ? pdfPresentation.presenterName
                       : null
                   }
                   isHost={currentUser.id === effectiveOwnerId}
@@ -1480,6 +1645,10 @@ export function RoomChatView({
                       forceStopSharing();
                     }
                   }}
+                  onTogglePdfPresentation={handleTogglePdfPresentation}
+                  onStopPdfPresentation={stopPdf}
+                  onPdfPageChange={changePdfPage}
+                  onPdfPointerChange={updatePdfPointer}
                   onToggleChat={() => setCallChatOpen((v) => !v)}
                 />
               </Suspense>
