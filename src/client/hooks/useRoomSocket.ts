@@ -4,6 +4,8 @@ import type {
   ChatMessage,
   JoinRequest,
   OnlineMember,
+  PdfPointerPosition,
+  PdfPresentationState,
   RtcChannel,
   RtcSignalPayload,
   ScreenShareState,
@@ -43,6 +45,8 @@ export function useRoomSocket(
   const [pendingJoinRequests, setPendingJoinRequests] = useState<JoinRequest[]>([]);
   const [typingUsers, setTypingUsers] = useState<TypingUser[]>([]);
   const [screenShare, setScreenShare] = useState<ScreenShareState | null>(null);
+  const [pdfPresentation, setPdfPresentation] = useState<PdfPresentationState | null>(null);
+  const [pdfPointer, setPdfPointer] = useState<PdfPointerPosition | null>(null);
   const [callParticipants, setCallParticipants] = useState<CallParticipant[]>([]);
   const [status, setStatus] = useState<"connecting" | "connected" | "disconnected">("disconnected");
   const [searchState, setSearchState] = useState<RoomSearchState>({
@@ -86,6 +90,8 @@ export function useRoomSocket(
     setOwnerId("");
     setTypingUsers([]);
     setScreenShare(null);
+    setPdfPresentation(null);
+    setPdfPointer(null);
     setSearchState({ query: "", results: [], total: 0, loading: false });
     activeSearchReqRef.current = "";
 
@@ -129,6 +135,8 @@ export function useRoomSocket(
             setOwnerId(event.ownerId ?? "");
             setPendingJoinRequests(event.pendingJoinRequests ?? []);
             setScreenShare(event.screenShare ?? null);
+            setPdfPresentation(event.pdfPresentation ?? null);
+            setPdfPointer(null);
             setCallParticipants(event.callParticipants ?? []);
             break;
           case "OLDER_MESSAGES":
@@ -397,6 +405,28 @@ export function useRoomSocket(
               onErrorRef.current?.("Screen share was stopped by the host.");
             }
             break;
+          case "PDF_PRESENTATION_STARTED":
+            setPdfPresentation(event.presentation);
+            setPdfPointer(null);
+            break;
+          case "PDF_PRESENTATION_PAGE_UPDATED":
+            setPdfPresentation((prev) =>
+              prev ? { ...prev, currentPage: event.page } : prev
+            );
+            setPdfPointer(null);
+            break;
+          case "PDF_PRESENTATION_POINTER_UPDATED":
+            setPdfPointer(
+              event.active ? { x: event.x, y: event.y, active: true } : null
+            );
+            break;
+          case "PDF_PRESENTATION_STOPPED":
+            setPdfPresentation(null);
+            setPdfPointer(null);
+            if (event.stoppedByHost && event.presenterId === currentUserId) {
+              onErrorRef.current?.("PDF presentation was stopped by the host.");
+            }
+            break;
           case "CALL_PARTICIPANTS_UPDATED":
             setCallParticipants(event.participants);
             break;
@@ -406,6 +436,8 @@ export function useRoomSocket(
                 ? "call"
                 : event.channel === "file"
                 ? "file"
+                : event.channel === "pdf"
+                ? "pdf"
                 : "screen";
             for (const listener of rtcSignalListenersRef.current) {
               listener(event.fromUserId, event.signal, channel);
@@ -564,6 +596,37 @@ export function useRoomSocket(
     sendEvent({ type: "SCREEN_SHARE_STOP" });
   }, [sendEvent]);
 
+  const startPdfPresentation = useCallback(
+    (id: string, fileName: string, fileSize: number, totalPages: number) => {
+      sendEvent({
+        type: "PDF_PRESENTATION_START",
+        id,
+        fileName,
+        fileSize,
+        totalPages,
+      });
+    },
+    [sendEvent]
+  );
+
+  const setPdfPresentationPage = useCallback(
+    (page: number) => {
+      sendEvent({ type: "PDF_PRESENTATION_PAGE", page });
+    },
+    [sendEvent]
+  );
+
+  const sendPdfPointer = useCallback(
+    (x: number, y: number, active: boolean) => {
+      sendEvent({ type: "PDF_PRESENTATION_POINTER", x, y, active });
+    },
+    [sendEvent]
+  );
+
+  const stopPdfPresentation = useCallback(() => {
+    sendEvent({ type: "PDF_PRESENTATION_STOP" });
+  }, [sendEvent]);
+
   const joinCall = useCallback(
     (muted = false, cameraOn = false) => {
       sendEvent({ type: "CALL_JOIN", muted, cameraOn });
@@ -659,6 +722,8 @@ export function useRoomSocket(
     pendingJoinRequests,
     typingUsers,
     screenShare,
+    pdfPresentation,
+    pdfPointer,
     callParticipants,
     status,
     searchState,
@@ -673,6 +738,10 @@ export function useRoomSocket(
     removeMember,
     startScreenShare,
     stopScreenShare,
+    startPdfPresentation,
+    setPdfPresentationPage,
+    sendPdfPointer,
+    stopPdfPresentation,
     joinCall,
     leaveCall,
     updateCallState,
