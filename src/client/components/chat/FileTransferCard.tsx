@@ -97,7 +97,7 @@ export function FileTransferCard({
             isCompleted
               ? "text-emerald-600"
               : isActive
-              ? "text-sky-600"
+              ? "text-blue-600"
               : isUnavailable
               ? "text-zinc-400"
               : "text-zinc-700"
@@ -114,7 +114,7 @@ export function FileTransferCard({
             <span>{formatFileSize(file.size)}</span>
             <span className="text-zinc-300">•</span>
             {isTransferring ? (
-              <span className="text-sky-700 font-medium flex items-center gap-1">
+              <span className="text-blue-700 font-medium flex items-center gap-1">
                 {progress}%
                 {transfer?.speedBps ? ` · ${formatTransferSpeed(transfer.speedBps)}` : ""}
                 {transfer?.streamingToDisk && (
@@ -124,7 +124,7 @@ export function FileTransferCard({
                 )}
               </span>
             ) : isConnecting ? (
-              <span className="text-sky-700 font-medium animate-pulse">Connecting…</span>
+              <span className="text-blue-700 font-medium animate-pulse">Connecting…</span>
             ) : isCompleted ? (
               <span className="text-emerald-700 font-medium">Saved</span>
             ) : isError ? (
@@ -220,7 +220,7 @@ export function FileTransferCard({
                 onClick={onDownload}
                 title={`Download ${file.name}`}
                 aria-label={`Download ${file.name}`}
-                className="h-8 w-8 rounded-full bg-sky-600 hover:bg-sky-700 text-white flex items-center justify-center transition-colors cursor-pointer shadow-xs"
+                className="h-8 w-8 rounded-full bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center transition-colors cursor-pointer shadow-xs"
               >
                 <DownloadSimple size={16} weight="bold" />
               </motion.button>
@@ -245,8 +245,8 @@ export function FileTransferCard({
                 isCompleted
                   ? "bg-emerald-600"
                   : isConnecting
-                  ? "bg-sky-600/75 animate-pulse"
-                  : "bg-sky-600"
+                  ? "bg-blue-600/75 animate-pulse"
+                  : "bg-blue-600"
               }`}
               initial={{ width: 0 }}
               animate={{ width: isConnecting ? "35%" : `${progress}%` }}
