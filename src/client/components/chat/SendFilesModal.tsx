@@ -44,7 +44,7 @@ interface PreviewEntry {
 function getFileIcon(mimeType: string, name: string) {
   const lower = name.toLowerCase();
   if (mimeType.startsWith("image/")) {
-    return <FileImage size={20} weight="bold" className="text-sky-400" />;
+    return <FileImage size={20} weight="bold" className="text-blue-400" />;
   }
   if (mimeType.startsWith("video/")) {
     return <FileVideo size={20} weight="bold" className="text-violet-400" />;
