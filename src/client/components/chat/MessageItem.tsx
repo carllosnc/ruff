@@ -369,7 +369,7 @@ export const MessageItem = memo(function MessageItem({
               <span
                 className={`text-[0.9375rem] font-semibold tracking-[-0.01em] leading-none ${
                   isOwn
-                    ? "text-blue-950 dark:text-sky-200"
+                    ? "text-blue-950 dark:text-blue-200"
                     : getAuthorColorClass(message.user_id)
                 }`}
               >
@@ -517,7 +517,7 @@ export const MessageItem = memo(function MessageItem({
                       }}
                       className={`px-2 py-1 rounded-lg text-sm flex items-center gap-1.5 cursor-pointer transition-colors ${
                         reacted
-                          ? "bg-sky-500/20 hover:bg-sky-500/30 text-sky-900 dark:bg-sky-400/25 dark:hover:bg-sky-400/35 dark:text-sky-100"
+                          ? "bg-blue-500/20 hover:bg-blue-500/30 text-blue-900 dark:bg-blue-400/25 dark:hover:bg-blue-400/35 dark:text-blue-100"
                           : "bg-white/85 hover:bg-white text-slate-900 dark:bg-white/[0.14] dark:hover:bg-white/[0.22] dark:text-slate-100"
                       }`}
                     >
