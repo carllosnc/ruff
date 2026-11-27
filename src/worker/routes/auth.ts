@@ -3,6 +3,7 @@ import { deleteCookie, setCookie } from "hono/cookie";
 import { sign } from "hono/jwt";
 import type { AppEnv } from "../env";
 import { GUEST_COOKIE_NAME, getGuestSession } from "../middleware/auth";
+import { rateLimit } from "../middleware/rateLimit";
 
 export const authRoutes = new Hono<AppEnv>();
 
@@ -21,7 +22,10 @@ authRoutes.get("/auth/guest", async (c) => {
   });
 });
 
-authRoutes.patch("/auth/guest/profile", async (c) => {
+authRoutes.patch(
+  "/auth/guest/profile",
+  rateLimit({ bucket: "auth_profile", capacity: 10, refillPerSec: 10 / 60 }),
+  async (c) => {
   const body = await c.req
     .json<{ displayName?: string }>()
     .catch(() => ({} as { displayName?: string }));
@@ -71,7 +75,11 @@ authRoutes.patch("/auth/guest/profile", async (c) => {
   });
 });
 
-authRoutes.post("/auth/guest/logout", (c) => {
-  deleteCookie(c, GUEST_COOKIE_NAME, { path: "/" });
-  return c.json({ ok: true });
-});
+authRoutes.post(
+  "/auth/guest/logout",
+  rateLimit({ bucket: "auth_logout", capacity: 10, refillPerSec: 10 / 60 }),
+  (c) => {
+    deleteCookie(c, GUEST_COOKIE_NAME, { path: "/" });
+    return c.json({ ok: true });
+  }
+);
