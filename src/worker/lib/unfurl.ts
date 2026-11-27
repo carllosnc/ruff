@@ -3,6 +3,7 @@ import type { MessageEmbed } from "../../shared/types";
 const URL_RE = /https?:\/\/[^\s<]+/g;
 const MAX_EMBEDS_PER_MESSAGE = 2;
 const FETCH_TIMEOUT_MS = 5000;
+const MAX_HTML_BYTES = 256 * 1024;
 const CACHE_TTL_SECONDS = 3600;
 
 function trimTrailingPunctuation(url: string): string {
@@ -45,9 +46,10 @@ export function extractUrls(text: string, limit = MAX_EMBEDS_PER_MESSAGE): strin
 }
 
 /**
- * Blocks localhost, private networks, and non-http(s) URLs to prevent SSRF.
+ * Blocks localhost, private networks, embedded credentials, non-canonical IPs,
+ * and non-http(s) URLs to prevent SSRF.
  */
-function isSafePublicUrl(rawUrl: string): URL | null {
+export function isSafePublicUrl(rawUrl: string): URL | null {
   let parsed: URL;
   try {
     parsed = new URL(rawUrl);
@@ -58,6 +60,9 @@ function isSafePublicUrl(rawUrl: string): URL | null {
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     return null;
   }
+  if (parsed.username || parsed.password) {
+    return null;
+  }
 
   const host = parsed.hostname.toLowerCase();
   if (
@@ -66,16 +71,31 @@ function isSafePublicUrl(rawUrl: string): URL | null {
     host.endsWith(".localhost") ||
     host.endsWith(".local") ||
     host.endsWith(".internal") ||
+    host === "::" ||
+    host === "[::]" ||
     host === "::1" ||
     host === "[::1]"
   ) {
     return null;
   }
 
-  // Block private/reserved IPv4 ranges
+  // Reject single-number / hex / octal IPv4 representations (e.g. 2130706433, 0x7f000001)
+  if (/^(?:\d+|0x[0-9a-f]+)$/i.test(host)) {
+    return null;
+  }
+
+  // Block private/reserved IPv4 ranges and non-canonical octets (leading zeros)
   const ipv4Match = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
   if (ipv4Match) {
-    const [, a, b] = ipv4Match.map(Number);
+    const octets = ipv4Match.slice(1);
+    if (octets.some((o) => o.length > 1 && o.startsWith("0"))) {
+      return null;
+    }
+    const nums = octets.map(Number);
+    if (nums.some((n) => n < 0 || n > 255)) {
+      return null;
+    }
+    const [a, b, c] = nums;
     if (
       a === 0 ||
       a === 10 ||
@@ -83,15 +103,24 @@ function isSafePublicUrl(rawUrl: string): URL | null {
       a === 127 ||
       (a === 169 && b === 254) ||
       (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168)
+      (a === 192 && b === 0 && (c === 0 || c === 2)) ||
+      (a === 192 && b === 168) ||
+      (a === 198 && (b === 18 || b === 19)) ||
+      (a === 198 && b === 51 && c === 100) ||
+      (a === 203 && b === 0 && c === 113) ||
+      a >= 224
     ) {
       return null;
     }
   }
 
-  // Block private/link-local/IPv4-mapped IPv6 prefixes
+  // Block private/link-local/unspecified/loopback/IPv4-mapped IPv6 prefixes
   const bareHost = host.replace(/^\[|\]$/g, "");
   if (
+    bareHost === "::" ||
+    bareHost === "::1" ||
+    bareHost === "0:0:0:0:0:0:0:0" ||
+    bareHost === "0:0:0:0:0:0:0:1" ||
     bareHost.startsWith("fe80:") ||
     bareHost.startsWith("fc") ||
     bareHost.startsWith("fd") ||
@@ -128,6 +157,52 @@ function isValidHexColor(value: string | null | undefined): string | null {
   if (!value) return null;
   const trimmed = value.trim();
   return /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(trimmed) ? trimmed : null;
+}
+
+export async function readBoundedHtmlResponse(
+  response: Response,
+  maxBytes: number
+): Promise<Response> {
+  if (!response.body) {
+    return new Response("", { status: response.status, headers: response.headers });
+  }
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  try {
+    while (totalBytes < maxBytes) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value || value.byteLength === 0) continue;
+
+      const remaining = maxBytes - totalBytes;
+      if (value.byteLength > remaining) {
+        chunks.push(value.subarray(0, remaining));
+        totalBytes += remaining;
+        await reader.cancel().catch(() => undefined);
+        break;
+      }
+
+      chunks.push(value);
+      totalBytes += value.byteLength;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const combined = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    combined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  return new Response(combined, {
+    status: response.status,
+    headers: response.headers,
+  });
 }
 
 async function getCachedEmbed(url: string): Promise<MessageEmbed | null | undefined> {
@@ -580,7 +655,8 @@ export async function unfurlUrl(rawUrl: string): Promise<MessageEmbed | null> {
     });
 
   try {
-    await rewriter.transform(response).text();
+    const boundedResponse = await readBoundedHtmlResponse(response, MAX_HTML_BYTES);
+    await rewriter.transform(boundedResponse).text();
   } catch {
     return null;
   }
