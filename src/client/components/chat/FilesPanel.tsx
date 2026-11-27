@@ -139,9 +139,10 @@ export function FilesPanel({
                     ? "No available files to download"
                     : `Download all ${availableFiles.length} available files`
                 }
-                className="h-7 w-7 rounded-full bg-sky-600 hover:bg-sky-700 text-white flex items-center justify-center transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-default shadow-xs"
+                className="h-6 px-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-default shadow-xs whitespace-nowrap"
               >
-                <DownloadSimple size={15} weight="bold" />
+                <DownloadSimple size={12} weight="bold" />
+                <span>Download all</span>
               </motion.button>
               <motion.button
                 type="button"
@@ -168,7 +169,7 @@ export function FilesPanel({
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Filter files..."
-                  className="w-full h-8 pl-8 pr-2.5 rounded-lg bg-sapphire-950/60 border border-sapphire-700/70 text-base sm:text-xs text-sapphire-100 placeholder:text-sapphire-400 focus:outline-none focus:border-sky-500/70"
+                  className="w-full h-8 pl-8 pr-2.5 rounded-lg bg-sapphire-950/60 border border-sapphire-700/70 text-base sm:text-xs text-sapphire-100 placeholder:text-sapphire-400 focus:outline-none focus:border-blue-500/70"
                 />
               </div>
             </div>
@@ -212,7 +213,7 @@ export function FilesPanel({
                             : isCompleted
                             ? "text-emerald-600 dark:text-emerald-400"
                             : isActive
-                            ? "text-sky-600 dark:text-sky-400"
+                            ? "text-blue-600 dark:text-blue-400"
                             : "text-sapphire-200"
                         }`}
                       >
@@ -257,7 +258,7 @@ export function FilesPanel({
                           className={`h-7 w-7 rounded-full flex items-center justify-center cursor-pointer shrink-0 transition-colors shadow-xs ${
                             isCompleted
                               ? "bg-emerald-600 hover:bg-emerald-700 text-white dark:bg-emerald-500 dark:hover:bg-emerald-400 dark:text-zinc-950"
-                              : "bg-sky-600 hover:bg-sky-700 text-white"
+                              : "bg-blue-600 hover:bg-blue-700 text-white"
                           }`}
                         >
                           {isCompleted ? (
@@ -271,7 +272,7 @@ export function FilesPanel({
                     {isActive && (
                       <div className="mt-1.5 h-1 w-full rounded-full bg-sapphire-800/80 overflow-hidden">
                         <motion.div
-                          className="h-full rounded-full bg-sky-500 dark:bg-sky-400"
+                          className="h-full rounded-full bg-blue-500 dark:bg-blue-400"
                           initial={{ width: 0 }}
                           animate={{
                             width: status === "connecting" ? "30%" : `${t?.progress ?? 0}%`,
