@@ -132,7 +132,7 @@ export function ChatHeader({
             onClick={onOpenInvite}
             title="Invite to room"
             aria-label="Invite to room"
-            className="hidden sm:flex h-7 w-7 rounded-lg bg-cobalt-500/15 hover:bg-cobalt-500/25 text-sky-600 dark:text-cobalt-300 items-center justify-center cursor-pointer transition-colors shrink-0"
+            className="hidden sm:flex h-7 w-7 rounded-lg bg-cobalt-500/15 hover:bg-cobalt-500/25 text-blue-600 dark:text-cobalt-300 items-center justify-center cursor-pointer transition-colors shrink-0"
           >
             <UserPlus size={15} weight="bold" />
           </motion.button>
@@ -150,7 +150,7 @@ export function ChatHeader({
             disabled={status !== "connected"}
             title={inCall ? "Leave call" : "Join audio/video call"}
             aria-label={inCall ? "Leave call" : "Join audio/video call"}
-            className={`h-8 px-2 rounded-lg text-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-default ${
+            className={`h-9 px-2.5 rounded-lg text-sm flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-default ${
               inCall
                 ? "bg-emerald-500/18 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/28 ring-1 ring-inset ring-emerald-500/35"
                 : callCount > 0
@@ -159,9 +159,9 @@ export function ChatHeader({
             }`}
           >
             {inCall ? (
-              <PhoneDisconnect size={17} weight="bold" />
+              <PhoneDisconnect size={21} weight="bold" />
             ) : (
-              <PhoneCall size={17} weight="bold" />
+              <PhoneCall size={21} weight="bold" />
             )}
             {callCount > 0 && (
               <span className="tabular-nums font-medium">{callCount}</span>
@@ -189,13 +189,13 @@ export function ChatHeader({
                 : "Share screen"
             }
             aria-label={isPresentingScreen ? "Stop sharing screen" : "Share screen"}
-            className={`hidden sm:flex h-8 w-8 rounded-lg items-center justify-center transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-default ${
+            className={`hidden sm:flex h-9 w-9 rounded-lg items-center justify-center transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-default ${
               isPresentingScreen
                 ? "bg-rose-500/18 text-rose-600 dark:text-rose-400 hover:bg-rose-500/28 ring-1 ring-inset ring-rose-500/35"
                 : "text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100"
             }`}
           >
-            <Screencast size={18} weight="bold" />
+            <Screencast size={22} weight="bold" />
           </motion.button>
         )}
 
@@ -219,20 +219,20 @@ export function ChatHeader({
                 : "Present PDF"
             }
             aria-label={isPresentingPdf ? "Stop PDF presentation" : "Present PDF"}
-            className={`hidden sm:flex h-8 w-8 rounded-lg items-center justify-center transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-default ${
+            className={`hidden sm:flex h-9 w-9 rounded-lg items-center justify-center transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-default ${
               isPresentingPdf
                 ? "bg-rose-500/18 text-rose-600 dark:text-rose-400 hover:bg-rose-500/28 ring-1 ring-inset ring-rose-500/35"
                 : "text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100"
             }`}
           >
-            <FilePdf size={18} weight="bold" />
+            <FilePdf size={22} weight="bold" />
           </motion.button>
         )}
 
         {(onToggleCall || (canShareScreen && onToggleScreenShare)) && (
           <div
             aria-hidden="true"
-            className={`h-4 w-px bg-sapphire-700/70 mx-0.5 sm:mx-1 shrink-0 ${
+            className={`h-5 w-px bg-sapphire-700/70 mx-0.5 sm:mx-1 shrink-0 ${
               onToggleCall ? "" : "hidden sm:block"
             }`}
           />
@@ -244,23 +244,23 @@ export function ChatHeader({
             type="button"
             whileTap={{ scale: 0.94 }}
             onClick={onToggleFiles}
-            className={`relative h-8 px-2 rounded-lg text-xs flex items-center gap-1.5 cursor-pointer transition-colors ${
+            className={`relative h-9 px-2.5 rounded-lg text-sm flex items-center gap-1.5 cursor-pointer transition-colors ${
               showFiles
                 ? "bg-cobalt-500/18 text-cobalt-600 dark:text-cobalt-300 hover:bg-cobalt-500/28 ring-1 ring-inset ring-cobalt-500/35"
                 : hasActiveDownload
-                ? "bg-sky-500/15 text-sky-600 dark:text-sky-300 hover:bg-sky-500/25 ring-1 ring-inset ring-sky-500/30"
+                ? "bg-blue-500/15 text-blue-600 dark:text-blue-300 hover:bg-blue-500/25 ring-1 ring-inset ring-blue-500/30"
                 : "text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100"
             }`}
             title="Toggle Room Files"
             aria-label="Toggle room files"
             aria-expanded={showFiles}
           >
-            <FolderOpen size={18} weight="bold" />
+            <FolderOpen size={22} weight="bold" />
             {availableFileCount > 0 && (
               <span className="tabular-nums font-medium">{availableFileCount}</span>
             )}
             {hasActiveDownload && (
-              <span className="h-1.5 w-1.5 rounded-full bg-sky-500 dark:bg-sky-400 animate-pulse" />
+              <span className="h-1.5 w-1.5 rounded-full bg-blue-500 dark:bg-blue-400 animate-pulse" />
             )}
           </motion.button>
         )}
@@ -269,7 +269,7 @@ export function ChatHeader({
           type="button"
           whileTap={{ scale: 0.94 }}
           onClick={onToggleMembers}
-          className={`h-8 px-2 rounded-lg text-xs flex items-center gap-1.5 cursor-pointer transition-colors ${
+          className={`h-9 px-2.5 rounded-lg text-sm flex items-center gap-1.5 cursor-pointer transition-colors ${
             showMembers
               ? "bg-cobalt-500/18 text-cobalt-600 dark:text-cobalt-300 hover:bg-cobalt-500/28 ring-1 ring-inset ring-cobalt-500/35"
               : "text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100"
@@ -278,14 +278,14 @@ export function ChatHeader({
           aria-label="Toggle member list"
           aria-expanded={showMembers}
         >
-          <UsersThree size={18} weight="bold" />
+          <UsersThree size={22} weight="bold" />
           <span className="tabular-nums font-medium">{onlineCount}</span>
         </motion.button>
 
         {(onToggleTheme || onOpenSettings) && (
           <div
             aria-hidden="true"
-            className="hidden sm:block h-4 w-px bg-sapphire-700/70 mx-1 shrink-0"
+            className="hidden sm:block h-5 w-px bg-sapphire-700/70 mx-1 shrink-0"
           />
         )}
 
@@ -297,9 +297,9 @@ export function ChatHeader({
             onClick={onToggleTheme}
             title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
             aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-            className="hidden sm:flex h-8 w-8 rounded-lg text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100 items-center justify-center cursor-pointer transition-colors"
+            className="hidden sm:flex h-9 w-9 rounded-lg text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100 items-center justify-center cursor-pointer transition-colors"
           >
-            {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+            {theme === "dark" ? <Sun size={22} /> : <Moon size={22} />}
           </motion.button>
         )}
 
@@ -310,9 +310,9 @@ export function ChatHeader({
             onClick={onOpenSettings}
             title="Settings"
             aria-label="Open settings"
-            className="hidden sm:flex h-8 w-8 rounded-lg text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100 items-center justify-center cursor-pointer transition-colors"
+            className="hidden sm:flex h-9 w-9 rounded-lg text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100 items-center justify-center cursor-pointer transition-colors"
           >
-            <GearSix size={18} />
+            <GearSix size={22} />
           </motion.button>
         )}
 
@@ -320,7 +320,7 @@ export function ChatHeader({
           <>
             <div
               aria-hidden="true"
-              className="hidden sm:block h-4 w-px bg-sapphire-700/70 mx-1 shrink-0"
+              className="hidden sm:block h-5 w-px bg-sapphire-700/70 mx-1 shrink-0"
             />
             <motion.button
               type="button"
@@ -328,9 +328,9 @@ export function ChatHeader({
               onClick={onLeaveGuestRoom}
               title="Leave room"
               aria-label="Leave room"
-              className="hidden sm:flex h-8 w-8 rounded-lg text-sapphire-300 hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-300 items-center justify-center cursor-pointer transition-colors"
+              className="hidden sm:flex h-9 w-9 rounded-lg text-sapphire-300 hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-300 items-center justify-center cursor-pointer transition-colors"
             >
-              <SignOut size={18} />
+              <SignOut size={22} />
             </motion.button>
           </>
         )}
@@ -345,13 +345,13 @@ export function ChatHeader({
               title="More options"
               aria-label="More options"
               aria-expanded={mobileMenuOpen}
-              className={`h-8 w-8 rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
+              className={`h-9 w-9 rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
                 mobileMenuOpen
                   ? "bg-sapphire-800 text-sapphire-100"
                   : "text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100"
               }`}
             >
-              <DotsThreeVertical size={19} weight="bold" />
+              <DotsThreeVertical size={22} weight="bold" />
             </motion.button>
 
             <AnimatePresence>
