@@ -31,6 +31,8 @@ interface TokenBucketState {
 }
 
 const MAX_SOCKETS_PER_USER = 5;
+const MAX_PENDING_JOIN_REQUESTS = 50;
+const MAX_SEARCH_QUERY_CHARS = 120;
 const MAX_WS_PAYLOAD_CHARS = 512_000;
 const MAX_IMAGE_DATA_URL_CHARS = 450_000;
 const IMAGE_DATA_URL_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
@@ -59,6 +61,24 @@ const RATE_LIMITS = {
 } as const;
 
 type RateLimitKind = keyof typeof RATE_LIMITS;
+
+function isValidRtcSignal(signal: unknown): boolean {
+  if (!signal || typeof signal !== "object" || Array.isArray(signal)) {
+    return false;
+  }
+  const s = signal as Record<string, unknown>;
+  if (s.kind === "offer" || s.kind === "answer") {
+    return typeof s.sdp === "string" && s.sdp.length > 0;
+  }
+  if (s.kind === "ice") {
+    if (!s.candidate || typeof s.candidate !== "object" || Array.isArray(s.candidate)) {
+      return false;
+    }
+    const cand = s.candidate as Record<string, unknown>;
+    return typeof cand.candidate === "string";
+  }
+  return false;
+}
 
 interface RawMessageRow {
   [key: string]: SqlStorageValue;
@@ -162,6 +182,14 @@ export class RoomDO extends DurableObject<Env> {
 
     // Initialize ephemeral room metadata
     if (request.method === "POST" && url.pathname === "/init") {
+      const existingMeta = await this.ctx.storage.get<RoomMeta>("room_meta");
+      if (existingMeta) {
+        return new Response(JSON.stringify({ error: "Room already initialized" }), {
+          status: 409,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+
       const payload = (await request.json().catch(() => null)) as {
         name?: string;
         inviteCode?: string;
@@ -250,6 +278,23 @@ export class RoomDO extends DurableObject<Env> {
         return new Response(JSON.stringify({ status: "approved", room: meta }), {
           headers: { "Content-Type": "application/json" },
         });
+      }
+
+      if (!existing) {
+        const pendingCountRow = this.sql
+          .exec<{ [key: string]: SqlStorageValue; cnt: number }>(
+            "SELECT COUNT(*) AS cnt FROM join_requests WHERE status = 'pending'"
+          )
+          .toArray()[0];
+        if (Number(pendingCountRow?.cnt ?? 0) >= MAX_PENDING_JOIN_REQUESTS) {
+          return new Response(
+            JSON.stringify({ error: "Too many pending join requests for this room" }),
+            {
+              status: 429,
+              headers: { "Content-Type": "application/json" },
+            }
+          );
+        }
       }
 
       const now = Date.now();
@@ -907,6 +952,13 @@ export class RoomDO extends DurableObject<Env> {
           });
           return;
         }
+        if (query.length > MAX_SEARCH_QUERY_CHARS) {
+          this.sendToSocket(ws, {
+            type: "ERROR",
+            error: `Search query must be at most ${MAX_SEARCH_QUERY_CHARS} characters`,
+          });
+          return;
+        }
         const { results, total } = this.searchMessages(query, 30);
         this.sendToSocket(ws, {
           type: "SEARCH_RESULTS",
@@ -1260,7 +1312,7 @@ export class RoomDO extends DurableObject<Env> {
         if (!this.consumeRateLimit(attachment.userId, "rtc")) return;
         const targetUserId =
           typeof event.targetUserId === "string" ? event.targetUserId.trim() : "";
-        if (!targetUserId || targetUserId === attachment.userId || !event.signal) {
+        if (!targetUserId || targetUserId === attachment.userId || !isValidRtcSignal(event.signal)) {
           return;
         }
         const channel: RtcChannel =
