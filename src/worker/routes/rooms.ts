@@ -3,6 +3,7 @@ import { setCookie } from "hono/cookie";
 import { sign } from "hono/jwt";
 import type { AppEnv } from "../env";
 import { GUEST_COOKIE_NAME, getGuestSession } from "../middleware/auth";
+import { rateLimit } from "../middleware/rateLimit";
 import type { GuestSession, PublicRoomInfo, Room } from "../../shared/types";
 
 export const roomsRoutes = new Hono<AppEnv>();
@@ -67,7 +68,10 @@ interface DoRoomInfoResponse {
 }
 
 // Instant ephemeral room creation (no login, no DB)
-roomsRoutes.post("/instant", async (c) => {
+roomsRoutes.post(
+  "/instant",
+  rateLimit({ bucket: "rooms_create", capacity: 5, refillPerSec: 5 / 60 }),
+  async (c) => {
   const body = await c.req
     .json<{ name?: string; displayName?: string; requireApproval?: boolean }>()
     .catch(() => ({} as { name?: string; displayName?: string; requireApproval?: boolean }));
@@ -122,7 +126,10 @@ roomsRoutes.post("/instant", async (c) => {
 });
 
 // Public room metadata lookup by invite code
-roomsRoutes.get("/invite/:inviteCode", async (c) => {
+roomsRoutes.get(
+  "/invite/:inviteCode",
+  rateLimit({ bucket: "rooms_lookup", capacity: 20, refillPerSec: 20 / 60 }),
+  async (c) => {
   const inviteCode = c.req.param("inviteCode").trim().toUpperCase();
   if (!inviteCode) {
     return c.json({ error: "Invite code is required" }, 400);
@@ -154,7 +161,10 @@ roomsRoutes.get("/invite/:inviteCode", async (c) => {
 });
 
 // Guest join without login
-roomsRoutes.post("/join/:inviteCode/guest", async (c) => {
+roomsRoutes.post(
+  "/join/:inviteCode/guest",
+  rateLimit({ bucket: "rooms_join", capacity: 10, refillPerSec: 10 / 60 }),
+  async (c) => {
   const inviteCode = c.req.param("inviteCode").trim().toUpperCase();
   const body = await c.req
     .json<{ displayName?: string }>()
@@ -240,7 +250,10 @@ roomsRoutes.post("/join/:inviteCode/guest", async (c) => {
 });
 
 // Poll approval status for a pending guest knock
-roomsRoutes.get("/join/:inviteCode/status", async (c) => {
+roomsRoutes.get(
+  "/join/:inviteCode/status",
+  rateLimit({ bucket: "rooms_status", capacity: 45, refillPerSec: 45 / 60 }),
+  async (c) => {
   const inviteCode = c.req.param("inviteCode").trim().toUpperCase();
   const existingGuest = await getGuestSession(c);
   if (!existingGuest?.sub) {
