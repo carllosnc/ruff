@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowsIn,
@@ -6,6 +6,7 @@ import {
   ArrowsOut,
   ArrowsOutSimple,
   ChatCircleDots,
+  FilePdf,
   Microphone,
   MicrophoneSlash,
   Monitor,
@@ -17,9 +18,18 @@ import {
   VideoCameraSlash,
   X,
 } from "@phosphor-icons/react";
-import type { CallParticipant, ScreenShareState } from "../../../shared/types";
+import type {
+  CallParticipant,
+  PdfPointerPosition,
+  PdfPresentationState,
+  ScreenShareState,
+} from "../../../shared/types";
 import { fastEase, gentleSpring, popSpring, snappySpring } from "../../lib/motion";
 import { Avatar } from "../ui/Avatar";
+
+const PdfPresentationStage = lazy(() =>
+  import("./PdfPresentationStage").then((m) => ({ default: m.PdfPresentationStage }))
+);
 
 export interface CallChatPreview {
   id: string;
@@ -40,6 +50,11 @@ interface CallStageProps {
   screenShareStream?: MediaStream | null;
   isPresentingScreen?: boolean;
   canShareScreen?: boolean;
+  pdfPresentation?: PdfPresentationState | null;
+  pdfBuffer?: ArrayBuffer | null;
+  pdfDownloadProgress?: number;
+  pdfPointer?: PdfPointerPosition | null;
+  isPresentingPdf?: boolean;
   otherPresenterName?: string | null;
   isHost?: boolean;
   chatOpen?: boolean;
@@ -51,6 +66,10 @@ interface CallStageProps {
   onToggleCamera: () => void;
   onToggleScreenShare?: () => void;
   onStopScreenShare?: () => void;
+  onTogglePdfPresentation?: () => void;
+  onStopPdfPresentation?: () => void;
+  onPdfPageChange?: (page: number) => void;
+  onPdfPointerChange?: (x: number, y: number, active: boolean) => void;
   onToggleChat?: () => void;
 }
 
@@ -67,6 +86,11 @@ export function CallStage({
   screenShareStream = null,
   isPresentingScreen = false,
   canShareScreen = false,
+  pdfPresentation = null,
+  pdfBuffer = null,
+  pdfDownloadProgress = 0,
+  pdfPointer = null,
+  isPresentingPdf = false,
   otherPresenterName = null,
   isHost = false,
   chatOpen = true,
@@ -78,6 +102,10 @@ export function CallStage({
   onToggleCamera,
   onToggleScreenShare,
   onStopScreenShare,
+  onTogglePdfPresentation,
+  onStopPdfPresentation,
+  onPdfPageChange,
+  onPdfPointerChange,
   onToggleChat,
 }: CallStageProps) {
   const [expandedUserId, setExpandedUserId] = useState<string | null>(null);
@@ -99,6 +127,8 @@ export function CallStage({
   });
 
   const hasScreenShare = Boolean(screenShare);
+  const hasPdfPresentation = Boolean(pdfPresentation);
+  const hasStageMedia = hasScreenShare || hasPdfPresentation;
 
   useEffect(() => {
     if (
@@ -128,22 +158,39 @@ export function CallStage({
       aria-label="Live audio and video call"
       className="relative flex-1 min-w-0 flex flex-col bg-slate-100/90 dark:bg-sapphire-950/60 border-b md:border-b-0 md:border-r border-sapphire-800/80 overflow-hidden"
     >
-      {/* Center Stage: Screen Share + Side Rail OR Uniform Card Grid */}
+      {/* Center Stage: Screen Share / PDF Presentation + Side Rail OR Uniform Card Grid */}
       <div
         className={`flex-1 min-h-0 flex flex-col overflow-hidden ${
-          hasScreenShare ? "p-2 sm:p-2.5 gap-2" : "p-3 sm:p-4 gap-3"
+          hasStageMedia ? "p-2 sm:p-2.5 gap-2" : "p-3 sm:p-4 gap-3"
         }`}
       >
-        {hasScreenShare && screenShare ? (
+        {hasStageMedia && (screenShare || pdfPresentation) ? (
           <div className="flex-1 min-h-0 flex flex-col md:flex-row gap-2 sm:gap-2.5 overflow-hidden">
-            {/* Screen Share Main Stage */}
-            <ScreenShareInlineStage
-              screenShare={screenShare}
-              stream={screenShareStream}
-              isPresenting={isPresentingScreen}
-              isHost={isHost}
-              onStop={onStopScreenShare}
-            />
+            {/* Screen Share or PDF Main Stage */}
+            {hasScreenShare && screenShare ? (
+              <ScreenShareInlineStage
+                screenShare={screenShare}
+                stream={screenShareStream}
+                isPresenting={isPresentingScreen}
+                isHost={isHost}
+                onStop={onStopScreenShare}
+              />
+            ) : pdfPresentation ? (
+              <Suspense fallback={null}>
+                <PdfPresentationStage
+                  presentation={pdfPresentation}
+                  pdfBuffer={pdfBuffer}
+                  downloadProgress={pdfDownloadProgress}
+                  isPresenting={isPresentingPdf}
+                  isHost={isHost}
+                  pointer={pdfPointer}
+                  variant="inline"
+                  onPageChange={(p) => onPdfPageChange?.(p)}
+                  onPointerChange={(x, y, active) => onPdfPointerChange?.(x, y, active)}
+                  onStop={() => onStopPdfPresentation?.()}
+                />
+              </Suspense>
+            ) : null}
 
             {/* Participants Side Rail (right on desktop, horizontal strip on mobile) */}
             {enriched.length > 0 && (
@@ -343,6 +390,34 @@ export function CallStage({
                 }`}
               >
                 <Monitor size={19} weight="bold" />
+              </motion.button>
+            )}
+
+            {onTogglePdfPresentation && (
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.92 }}
+                onClick={onTogglePdfPresentation}
+                disabled={
+                  (Boolean(otherPresenterName) && !isPresentingPdf) || isPresentingScreen
+                }
+                title={
+                  isPresentingPdf
+                    ? "Stop PDF presentation"
+                    : isPresentingScreen
+                    ? "Stop screen share first"
+                    : otherPresenterName
+                    ? `${otherPresenterName} is presenting`
+                    : "Present PDF"
+                }
+                aria-label={isPresentingPdf ? "Stop PDF presentation" : "Present PDF"}
+                className={`h-10 w-10 rounded-xl flex items-center justify-center transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-default ${
+                  isPresentingPdf
+                    ? "bg-emerald-500/18 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/28 ring-1 ring-inset ring-emerald-500/35"
+                    : "bg-sapphire-800 hover:bg-sapphire-700 text-sapphire-100"
+                }`}
+              >
+                <FilePdf size={19} weight="bold" />
               </motion.button>
             )}
 
