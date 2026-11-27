@@ -23,12 +23,12 @@
   --color-sapphire-100: #f4f4f5;
   --color-sapphire-50: #fafafa;
 
-  --color-cobalt-600: #0369a1;
-  --color-cobalt-500: #0284c7;
-  --color-cobalt-400: #0ea5e9;
-  --color-cobalt-300: #38bdf8;
-  --color-cobalt-200: #7dd3fc;
-  --color-cobalt-100: #e0f2fe;
+  --color-cobalt-600: #1d4ed8;
+  --color-cobalt-500: #2563eb;
+  --color-cobalt-400: #3b82f6;
+  --color-cobalt-300: #60a5fa;
+  --color-cobalt-200: #93c5fd;
+  --color-cobalt-100: #dbeafe;
 }
 
 html.theme-switching *,
@@ -65,10 +65,10 @@ html.light {
   --color-sapphire-100: #18181b;
   --color-sapphire-50: #09090b;
 
-  --color-cobalt-600: #0369a1;
-  --color-cobalt-300: #0284c7;
-  --color-cobalt-200: #0369a1;
-  --color-cobalt-100: #0c4a6e;
+  --color-cobalt-600: #1d4ed8;
+  --color-cobalt-300: #2563eb;
+  --color-cobalt-200: #1d4ed8;
+  --color-cobalt-100: #1e3a8a;
 }
 
 /* Inverted Composer / Selection Bar: full black in Light mode, crisp light zinc in Dark mode */
@@ -96,9 +96,9 @@ html.light .ruff-composer-bar {
   --color-sapphire-100: #f4f4f5;
   --color-sapphire-50: #fafafa;
 
-  --color-cobalt-300: #38bdf8;
-  --color-cobalt-200: #7dd3fc;
-  --color-cobalt-100: #e0f2fe;
+  --color-cobalt-300: #60a5fa;
+  --color-cobalt-200: #93c5fd;
+  --color-cobalt-100: #dbeafe;
 }
 
 html:not(.light) .ruff-composer-bar {
@@ -124,10 +124,10 @@ html:not(.light) .ruff-composer-bar {
   --color-sapphire-100: #f4f4f5;
   --color-sapphire-50: #fafafa;
 
-  --color-cobalt-600: #0284c7;
-  --color-cobalt-300: #38bdf8;
-  --color-cobalt-200: #7dd3fc;
-  --color-cobalt-100: #e0f2fe;
+  --color-cobalt-600: #2563eb;
+  --color-cobalt-300: #60a5fa;
+  --color-cobalt-200: #93c5fd;
+  --color-cobalt-100: #dbeafe;
 }
 
 body {
