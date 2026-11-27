@@ -105,7 +105,7 @@ export function DownloadBar({
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-semibold text-sapphire-100 truncate">{title}</p>
                 {isQueueActive && (
-                  <span className="text-[11px] font-mono tabular-nums text-sky-600 dark:text-sky-400 shrink-0">
+                  <span className="text-[11px] font-mono tabular-nums text-blue-600 dark:text-blue-400 shrink-0">
                     {Math.min(queueState.completedCount + 1, queueState.totalCount)}/
                     {queueState.totalCount}
                   </span>
@@ -145,7 +145,7 @@ export function DownloadBar({
                 isCompleted
                   ? "bg-emerald-600 dark:bg-emerald-400"
                   : isConnecting
-                  ? "bg-sky-600/75 dark:bg-sky-400/75 animate-pulse"
+                  ? "bg-blue-600/75 dark:bg-blue-400/75 animate-pulse"
                   : "bg-zinc-900 dark:bg-zinc-100"
               }`}
               initial={{ width: 0 }}
