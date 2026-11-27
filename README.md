@@ -84,5 +84,6 @@ scripts/
 
 ## Additional Docs
 
+- [API Documentation](./docs/api.md)
 - [CHANGELOG.md](./CHANGELOG.md)
 - [SECURITY.md](./SECURITY.md)
