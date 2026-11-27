@@ -153,6 +153,23 @@ export interface ScreenShareState {
   startedAt: number;
 }
 
+export interface PdfPresentationState {
+  id: string;
+  presenterId: string;
+  presenterName: string;
+  fileName: string;
+  fileSize: number;
+  totalPages: number;
+  currentPage: number;
+  startedAt: number;
+}
+
+export interface PdfPointerPosition {
+  x: number;
+  y: number;
+  active: boolean;
+}
+
 export interface CallParticipant {
   userId: string;
   displayName: string;
@@ -169,12 +186,12 @@ export interface RtcIceCandidate {
   usernameFragment?: string | null;
 }
 
-export type RtcChannel = "screen" | "call" | "file";
+export type RtcChannel = "screen" | "call" | "file" | "pdf";
 
 export type RtcSignalPayload =
-  | { kind: "offer"; sdp: string; fileId?: string; transferId?: string }
-  | { kind: "answer"; sdp: string; fileId?: string; transferId?: string }
-  | { kind: "ice"; candidate: RtcIceCandidate; fileId?: string; transferId?: string };
+  | { kind: "offer"; sdp: string; fileId?: string; transferId?: string; presentationId?: string }
+  | { kind: "answer"; sdp: string; fileId?: string; transferId?: string; presentationId?: string }
+  | { kind: "ice"; candidate: RtcIceCandidate; fileId?: string; transferId?: string; presentationId?: string };
 
 // Client -> RoomDO WebSocket messages
 export type WsClientEvent =
@@ -201,6 +218,16 @@ export type WsClientEvent =
   | { type: "REMOVE_MEMBER"; userId: string }
   | { type: "SCREEN_SHARE_START" }
   | { type: "SCREEN_SHARE_STOP" }
+  | {
+      type: "PDF_PRESENTATION_START";
+      id: string;
+      fileName: string;
+      fileSize: number;
+      totalPages: number;
+    }
+  | { type: "PDF_PRESENTATION_PAGE"; page: number }
+  | { type: "PDF_PRESENTATION_POINTER"; x: number; y: number; active: boolean }
+  | { type: "PDF_PRESENTATION_STOP" }
   | { type: "CALL_JOIN"; muted?: boolean; cameraOn?: boolean }
   | { type: "CALL_LEAVE" }
   | { type: "CALL_STATE_UPDATE"; muted?: boolean; cameraOn?: boolean; speaking?: boolean }
@@ -218,6 +245,7 @@ export type WsServerEvent =
       ownerId?: string;
       pendingJoinRequests?: JoinRequest[];
       screenShare?: ScreenShareState | null;
+      pdfPresentation?: PdfPresentationState | null;
       callParticipants?: CallParticipant[];
     }
   | {
@@ -253,6 +281,16 @@ export type WsServerEvent =
   | { type: "JOIN_REQUEST_RESOLVED"; requestId: string; approved: boolean }
   | { type: "SCREEN_SHARE_STARTED"; screenShare: ScreenShareState }
   | { type: "SCREEN_SHARE_STOPPED"; presenterId: string; stoppedByHost?: boolean }
+  | { type: "PDF_PRESENTATION_STARTED"; presentation: PdfPresentationState }
+  | { type: "PDF_PRESENTATION_PAGE_UPDATED"; page: number }
+  | {
+      type: "PDF_PRESENTATION_POINTER_UPDATED";
+      presenterId: string;
+      x: number;
+      y: number;
+      active: boolean;
+    }
+  | { type: "PDF_PRESENTATION_STOPPED"; presenterId: string; stoppedByHost?: boolean }
   | { type: "CALL_PARTICIPANTS_UPDATED"; participants: CallParticipant[] }
   | { type: "RTC_SIGNAL"; fromUserId: string; signal: RtcSignalPayload; channel?: RtcChannel }
   | { type: "ERROR"; error: string; code?: "RATE_LIMIT" };
