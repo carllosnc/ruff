@@ -141,14 +141,13 @@ export function MessageContextMenu({
                     initial={{ opacity: 0, scale: 0.5, y: 4 }}
                     animate={{ opacity: 1, scale: 1, y: 0 }}
                     transition={{ ...popSpring, delay: idx * 0.022 }}
-                    whileTap={{ scale: 0.92 }}
                     onClick={() => {
                       onToggleReaction(emoji, reacted);
                       onClose();
                     }}
                     className={`h-8 w-8 rounded-full flex items-center justify-center text-lg transition-colors cursor-pointer ${
                       reacted
-                        ? "bg-cobalt-500/25 ring-1 ring-inset ring-cobalt-400/70"
+                        ? "bg-sapphire-700/80 ring-1 ring-inset ring-sapphire-400/50"
                         : "hover:bg-sapphire-800/80"
                     }`}
                     title={`React with ${emoji}`}
@@ -159,7 +158,6 @@ export function MessageContextMenu({
               })}
               <motion.button
                 type="button"
-                whileTap={{ scale: 0.9 }}
                 onClick={() => setExpanded((v) => !v)}
                 className="h-7 w-7 ml-0.5 rounded-full bg-sapphire-800/80 hover:bg-sapphire-750 text-sapphire-200 flex items-center justify-center transition-colors cursor-pointer"
                 title={expanded ? "Fewer reactions" : "More reactions"}
@@ -226,7 +224,6 @@ export function MessageContextMenu({
         >
           <motion.button
             type="button"
-            whileTap={{ scale: 0.97 }}
             onClick={() => {
               onReply();
               onClose();
@@ -240,7 +237,6 @@ export function MessageContextMenu({
           {canEdit && (
             <motion.button
               type="button"
-              whileTap={{ scale: 0.97 }}
               onClick={() => {
                 onEdit();
                 onClose();
@@ -254,7 +250,6 @@ export function MessageContextMenu({
 
           <motion.button
             type="button"
-            whileTap={{ scale: 0.97 }}
             onClick={() => {
               onPin();
               onClose();
@@ -276,7 +271,6 @@ export function MessageContextMenu({
 
           <motion.button
             type="button"
-            whileTap={{ scale: 0.97 }}
             onClick={() => {
               onCopy();
               onClose();
@@ -290,7 +284,6 @@ export function MessageContextMenu({
           {canDelete && (
             <motion.button
               type="button"
-              whileTap={{ scale: 0.97 }}
               onClick={() => {
                 onDelete();
                 onClose();
@@ -304,7 +297,6 @@ export function MessageContextMenu({
 
           <motion.button
             type="button"
-            whileTap={{ scale: 0.97 }}
             onClick={() => {
               onSelect();
               onClose();
