@@ -33,7 +33,7 @@ export function PinnedMessageBanner({
           transition={fastEase}
           className="shrink-0 overflow-hidden border-b border-sapphire-700/50 bg-sapphire-900/70 backdrop-blur-xl"
         >
-          <div className="px-5 py-2 flex items-center justify-between gap-3">
+          <div className="px-3 sm:px-5 py-2 flex items-center justify-between gap-3">
             <button
               type="button"
               onClick={() => onSelectPinned(activePinned.id)}
@@ -70,9 +70,8 @@ export function PinnedMessageBanner({
             </button>
             <motion.button
               type="button"
-              whileTap={{ scale: 0.9 }}
               onClick={() => onUnpin(activePinned.id)}
-              className="p-1.5 rounded-md text-sapphire-400 hover:text-sapphire-100 hover:bg-sapphire-800 transition cursor-pointer shrink-0"
+              className="h-7 w-7 rounded-full text-sapphire-400 hover:text-sapphire-100 hover:bg-sapphire-800 flex items-center justify-center transition cursor-pointer shrink-0"
               title="Unpin message"
               aria-label="Unpin message"
             >
