@@ -689,7 +689,7 @@ export function ChatComposer({
       exit={{ opacity: 0, y: 6 }}
       transition={fastEase}
       onSubmit={handleSubmit}
-      className="ruff-composer-bar pointer-events-none relative px-2 sm:px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:pb-2.5 pt-0 w-full max-w-[calc(38rem+1rem)] sm:max-w-[calc(38rem+1.5rem)] mx-auto"
+      className="ruff-composer-bar pointer-events-none relative px-3 sm:px-5 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:pb-2.5 pt-0 w-full max-w-[calc(38rem+1.5rem)] sm:max-w-[calc(38rem+2.5rem)] mx-auto"
     >
       {/* Floating Formatting Pill when text is highlighted */}
       <AnimatePresence>
@@ -706,8 +706,6 @@ export function ChatComposer({
               <motion.button
                 key={action.id}
                 type="button"
-                whileTap={{ scale: 0.88 }}
-                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => applyFormat(action)}
                 title={`${action.label} (${action.shortcut})`}
                 aria-label={action.label}
@@ -820,10 +818,10 @@ export function ChatComposer({
         </AnimatePresence>
 
         <div
-          className={`@container pointer-events-auto rounded-[20px] border bg-sapphire-850 [background-image:var(--composer-surface)] shadow-[var(--shadow-composer)] transition-colors overflow-hidden ${
+          className={`@container pointer-events-auto rounded-[20px] border bg-sapphire-850 shadow-[var(--shadow-composer)] transition-colors overflow-hidden ${
             isEditing
               ? "border-amber-500/70"
-              : "border-zinc-700/90 dark:border-zinc-600/80"
+              : "border-zinc-300 dark:border-zinc-700/85"
           }`}
         >
         {/* Reply / Edit Context Banner */}
@@ -835,7 +833,7 @@ export function ChatComposer({
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
               transition={fastEase}
-              className="overflow-hidden border-b border-zinc-700 bg-sapphire-950/90"
+              className="overflow-hidden border-b border-sapphire-800 bg-sapphire-950/90"
             >
               <div className="flex items-center justify-between gap-2.5 px-3 py-2">
                 <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -851,9 +849,8 @@ export function ChatComposer({
                 </div>
                 <motion.button
                   type="button"
-                  whileTap={{ scale: 0.9 }}
                   onClick={handleCancelEdit}
-                  className="p-1 rounded-md text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-700/70 transition cursor-pointer shrink-0"
+                  className="h-7 w-7 rounded-full text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-700/70 flex items-center justify-center transition cursor-pointer shrink-0"
                   title="Cancel edit (Esc)"
                   aria-label="Cancel edit"
                 >
@@ -868,7 +865,7 @@ export function ChatComposer({
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
               transition={fastEase}
-              className="overflow-hidden border-b border-zinc-700 bg-sapphire-950/90"
+              className="overflow-hidden border-b border-sapphire-800 bg-sapphire-950/90"
             >
               <div className="flex items-center justify-between gap-2.5 px-3 py-2">
                 <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -884,9 +881,8 @@ export function ChatComposer({
                 </div>
                 <motion.button
                   type="button"
-                  whileTap={{ scale: 0.9 }}
                   onClick={onCancelReply}
-                  className="p-1 rounded-md text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-700/70 transition cursor-pointer shrink-0"
+                  className="h-7 w-7 rounded-full text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-700/70 flex items-center justify-center transition cursor-pointer shrink-0"
                   title="Cancel reply"
                   aria-label="Cancel reply"
                 >
@@ -906,7 +902,7 @@ export function ChatComposer({
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
               transition={fastEase}
-              className="overflow-hidden border-b border-zinc-700 bg-sapphire-950/85"
+              className="overflow-hidden border-b border-sapphire-800 bg-sapphire-950/85"
             >
               <div className="flex items-center justify-between gap-2 px-3 py-2">
                 <div className="flex items-center gap-2 min-w-0 whitespace-nowrap">
@@ -925,21 +921,19 @@ export function ChatComposer({
                 <div className="flex items-center gap-1.5 shrink-0">
                   <motion.button
                     type="button"
-                    whileTap={{ scale: 0.92 }}
                     onClick={() => stopRecording(true)}
                     title="Discard recording"
                     aria-label="Discard recording"
-                    className="h-7 w-7 rounded-lg text-sapphire-300 hover:text-rose-400 hover:bg-rose-500/15 flex items-center justify-center transition cursor-pointer"
+                    className="h-7 w-7 rounded-full text-sapphire-300 hover:text-rose-400 hover:bg-rose-500/15 flex items-center justify-center transition cursor-pointer"
                   >
                     <Trash size={15} weight="bold" />
                   </motion.button>
                   <motion.button
                     type="button"
-                    whileTap={{ scale: 0.92 }}
                     onClick={() => stopRecording(false)}
                     title="Stop recording"
                     aria-label="Stop recording"
-                    className="h-7 px-2.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white flex items-center gap-1.5 shadow-xs transition cursor-pointer"
+                    className="h-7 px-3 rounded-full bg-red-700 hover:bg-red-800 text-xs font-semibold text-white flex items-center gap-1.5 shadow-xs transition cursor-pointer"
                   >
                     <Stop size={13} weight="bold" />
                     Stop
@@ -957,9 +951,9 @@ export function ChatComposer({
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
               transition={fastEase}
-              className="overflow-hidden border-b border-zinc-700 bg-sapphire-950/80"
+              className="overflow-hidden border-b border-sapphire-800 bg-sapphire-950/80"
             >
-              <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+              <div className="flex items-center justify-between gap-3 px-3 py-2.5">
                 {pendingImage ? (
                   <div className="flex items-center gap-3 min-w-0">
                     <img
@@ -984,7 +978,6 @@ export function ChatComposer({
                     />
                     <motion.button
                       type="button"
-                      whileTap={{ scale: 0.9 }}
                       onClick={togglePreviewPlay}
                       aria-label={isPreviewPlaying ? "Pause voice note" : "Play voice note"}
                       className="h-8 w-8 rounded-full bg-cobalt-500 hover:bg-cobalt-400 text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer"
@@ -1005,7 +998,7 @@ export function ChatComposer({
                     </div>
                   </div>
                 ) : (
-                  <span className="text-xs font-medium text-rose-400">{pasteError}</span>
+                  <span className="text-xs font-medium text-rose-600 dark:text-rose-400">{pasteError}</span>
                 )}
                 <button
                   type="button"
@@ -1016,7 +1009,7 @@ export function ChatComposer({
                     setPasteError(null);
                   }}
                   aria-label="Remove attachment"
-                  className="p-1 rounded-md text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-700/70 transition cursor-pointer shrink-0"
+                  className="h-7 w-7 rounded-full text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-700/70 flex items-center justify-center transition cursor-pointer shrink-0"
                 >
                   <X size={16} weight="bold" />
                 </button>
@@ -1034,19 +1027,18 @@ export function ChatComposer({
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
               transition={fastEase}
-              className="overflow-hidden border-b border-zinc-700 bg-sapphire-900/50"
+              className="overflow-hidden border-b border-sapphire-800 bg-sapphire-900/50"
             >
-              <div className="flex flex-wrap items-center gap-1 px-2.5 py-1.5">
+              <div className="flex flex-wrap items-center gap-1 px-3 py-1.5">
                 {FORMAT_ACTIONS.map((action) => (
                   <motion.button
                     key={action.id}
                     type="button"
-                    whileTap={{ scale: 0.9 }}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => applyFormat(action)}
                     title={`${action.label} (${action.shortcut})`}
                     aria-label={action.label}
-                    className="p-1.5 rounded-md text-sapphire-200 hover:text-sapphire-50 hover:bg-sapphire-700/70 transition-colors cursor-pointer"
+                    className="h-7 w-7 rounded-full text-sapphire-200 hover:text-sapphire-50 hover:bg-sapphire-700/70 flex items-center justify-center transition-colors cursor-pointer"
                   >
                     <FormatIcon id={action.id} />
                   </motion.button>
@@ -1069,20 +1061,19 @@ export function ChatComposer({
             e.target.value = "";
           }}
         />
-        <div className="flex items-end gap-1.5 px-2 py-2">
+        <div className="flex items-end gap-1.5 px-3 py-2">
           {/* Compact "+" menu trigger for narrow containers */}
           <div ref={moreMenuRef} className="relative @[430px]:hidden shrink-0">
             <motion.button
               type="button"
-              whileTap={{ scale: 0.92 }}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => setShowMoreMenu((v) => !v)}
               title="More options"
               aria-label="More options"
               aria-expanded={showMoreMenu}
-              className={`h-8.5 w-8.5 rounded-xl transition-colors cursor-pointer flex items-center justify-center ${
+              className={`h-8.5 w-8.5 rounded-full transition-colors cursor-pointer flex items-center justify-center ${
                 showMoreMenu || showToolbar || pendingFiles.length > 0 || isRecording || showEmojiPicker
-                  ? "bg-zinc-700/90 text-sapphire-50 ring-1 ring-inset ring-zinc-500/60"
+                  ? "bg-sapphire-800 text-sapphire-50"
                   : "text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-700/65"
               }`}
             >
@@ -1098,15 +1089,14 @@ export function ChatComposer({
 
           <motion.button
             type="button"
-            whileTap={{ scale: 0.92 }}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => setShowToolbar((v) => !v)}
             title="Toggle text formatting"
             aria-label="Toggle text formatting"
             aria-expanded={showToolbar}
-            className={`hidden @[430px]:flex h-8.5 w-8.5 rounded-xl transition-colors cursor-pointer shrink-0 items-center justify-center ${
+            className={`hidden @[430px]:flex h-8.5 w-8.5 rounded-full transition-colors cursor-pointer shrink-0 items-center justify-center ${
               showToolbar
-                ? "bg-zinc-700/90 text-sapphire-50 ring-1 ring-inset ring-zinc-500/60"
+                ? "bg-sapphire-800 text-sapphire-50"
                 : "text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-700/65"
             }`}
           >
@@ -1157,13 +1147,12 @@ export function ChatComposer({
             {!isEditing && (
               <motion.button
                 type="button"
-                whileTap={{ scale: 0.92 }}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => fileInputRef.current?.click()}
                 disabled={!connected}
                 title="Attach P2P files"
                 aria-label="Attach P2P files"
-                className={`hidden @[430px]:flex h-8.5 w-8.5 rounded-xl transition-colors cursor-pointer items-center justify-center disabled:opacity-45 disabled:cursor-default ${
+                className={`hidden @[430px]:flex h-8.5 w-8.5 rounded-full transition-colors cursor-pointer items-center justify-center disabled:opacity-45 disabled:cursor-default ${
                   pendingFiles.length > 0
                     ? "bg-blue-500/18 text-blue-600 dark:text-blue-400 ring-1 ring-inset ring-blue-500/35"
                     : "text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-700/65"
@@ -1175,13 +1164,12 @@ export function ChatComposer({
             {!isEditing && (
               <motion.button
                 type="button"
-                whileTap={{ scale: 0.92 }}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => (isRecording ? stopRecording(false) : startRecording())}
                 disabled={!connected}
                 title={isRecording ? "Stop recording" : "Record voice note"}
                 aria-label={isRecording ? "Stop recording" : "Record voice note"}
-                className={`hidden @[430px]:flex h-8.5 w-8.5 rounded-xl transition-colors cursor-pointer items-center justify-center disabled:opacity-45 disabled:cursor-default ${
+                className={`hidden @[430px]:flex h-8.5 w-8.5 rounded-full transition-colors cursor-pointer items-center justify-center disabled:opacity-45 disabled:cursor-default ${
                   isRecording
                     ? "bg-rose-500/18 text-rose-600 dark:text-rose-400 hover:bg-rose-500/28 ring-1 ring-inset ring-rose-500/35"
                     : "text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-700/65"
@@ -1193,15 +1181,14 @@ export function ChatComposer({
             <motion.button
               ref={emojiButtonRef}
               type="button"
-              whileTap={{ scale: 0.92 }}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => setShowEmojiPicker((v) => !v)}
               title="Insert emoji"
               aria-label="Insert emoji"
               aria-expanded={showEmojiPicker}
-              className={`hidden @[430px]:flex h-8.5 w-8.5 rounded-xl transition-colors cursor-pointer items-center justify-center ${
+              className={`hidden @[430px]:flex h-8.5 w-8.5 rounded-full transition-colors cursor-pointer items-center justify-center ${
                 showEmojiPicker
-                  ? "bg-zinc-700/90 text-sapphire-50 ring-1 ring-inset ring-zinc-500/60"
+                  ? "bg-sapphire-800 text-sapphire-50"
                   : "text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-700/65"
               }`}
             >
@@ -1228,11 +1215,9 @@ export function ChatComposer({
 
           <motion.button
             type="submit"
-            whileHover={canSubmit ? { scale: 1.04 } : undefined}
-            whileTap={canSubmit ? { scale: 0.92 } : undefined}
             disabled={!canSubmit}
             aria-label={isEditing ? "Save edit" : "Send message"}
-            className="h-8.5 w-8.5 rounded-xl flex items-center justify-center bg-sapphire-50 hover:bg-sapphire-200 text-sapphire-900 disabled:bg-zinc-800 disabled:text-zinc-500 disabled:cursor-default cursor-pointer transition-colors shrink-0 ml-0.5"
+            className="h-8.5 w-8.5 rounded-full flex items-center justify-center bg-sapphire-50 hover:bg-sapphire-200 text-sapphire-900 disabled:bg-sapphire-800 disabled:text-sapphire-500 disabled:cursor-default cursor-pointer transition-colors shrink-0 ml-0.5"
           >
             {isEditing ? (
               <Check size={17} weight="bold" />
