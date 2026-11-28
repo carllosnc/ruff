@@ -15,7 +15,7 @@ import { generateFakeName } from "../lib/fakeName";
 import { extractInviteCode } from "../lib/invite";
 import type { ThemeMode } from "../lib/theme";
 import { Avatar } from "./ui/Avatar";
-import { RuffLogo } from "./ui/RuffLogo";
+import { RuffLockup } from "./ui/RuffLogo";
 
 interface MeetHomeViewProps {
   user: User | null;
@@ -80,14 +80,14 @@ export function MeetHomeView({
   return (
     <div className="min-h-dvh flex flex-col bg-sapphire-925 text-sapphire-100">
       {/* Minimal Top Bar */}
-      <header className="h-16 px-4 sm:px-8 flex items-center justify-end gap-2">
+      <header className="h-14 px-3 sm:px-5 flex items-center justify-end gap-2">
         {onToggleTheme && (
           <button
             type="button"
             onClick={onToggleTheme}
             title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
             aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-            className="h-8.5 w-8.5 rounded-xl border border-sapphire-700/80 bg-slate-100 hover:bg-slate-200 dark:bg-sapphire-850 dark:hover:bg-sapphire-800 text-sapphire-100 shadow-xs flex items-center justify-center transition-colors cursor-pointer"
+            className="h-9 w-9 rounded-full border border-zinc-200 dark:border-sapphire-700/80 bg-zinc-100 hover:bg-zinc-200 dark:bg-sapphire-850 dark:hover:bg-sapphire-800 text-sapphire-100 shadow-xs flex items-center justify-center transition-colors cursor-pointer"
           >
             {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
           </button>
@@ -97,7 +97,7 @@ export function MeetHomeView({
           onClick={onOpenSettings}
           title="Settings"
           aria-label="Open settings"
-          className="px-3 py-1.5 rounded-xl border border-sapphire-700/80 bg-slate-100 hover:bg-slate-200 dark:bg-sapphire-850 dark:hover:bg-sapphire-800 text-sapphire-100 shadow-xs flex items-center gap-2 transition-colors cursor-pointer"
+          className="h-9 px-3 rounded-full border border-zinc-200 dark:border-sapphire-700/80 bg-zinc-100 hover:bg-zinc-200 dark:bg-sapphire-850 dark:hover:bg-sapphire-800 text-sapphire-100 shadow-xs flex items-center gap-2 transition-colors cursor-pointer"
         >
           {(user?.display_name || guestSession?.displayName) && (
             <Avatar
@@ -115,8 +115,8 @@ export function MeetHomeView({
 
       {/* Center Create / Join Card */}
       <main className="flex-1 flex flex-col items-center justify-center px-4 pb-10 sm:pb-12">
-        <RuffLogo className="h-8 sm:h-9 w-auto mb-5 sm:mb-6" />
-        <div className="w-full max-w-md rounded-2xl border border-sapphire-700/75 bg-zinc-50 dark:bg-sapphire-900 p-5 sm:p-8">
+        <RuffLockup className="h-20 sm:h-24 w-auto mb-5 sm:mb-6" />
+        <div className="w-full max-w-md rounded-2xl border border-zinc-200 dark:border-sapphire-700/75 bg-white dark:bg-sapphire-900 p-5 sm:p-8 shadow-sm dark:shadow-none">
           <div className="mb-6">
             <h1 className="text-2xl font-bold tracking-tight text-sapphire-50">
               Create a room
@@ -141,7 +141,7 @@ export function MeetHomeView({
                   value={roomName}
                   onChange={(e) => setRoomName(e.target.value)}
                   placeholder="e.g. Daily Sync"
-                  className="w-full rounded-xl border border-zinc-300/80 dark:border-sapphire-700/75 bg-zinc-200/75 dark:bg-sapphire-950 pl-10 pr-3.5 py-2.5 text-base sm:text-sm text-sapphire-50 placeholder-sapphire-300 focus:border-cobalt-400 focus:ring-2 focus:ring-cobalt-500/20 focus:outline-none transition-colors"
+                  className="w-full rounded-xl border border-zinc-200 dark:border-sapphire-700/75 bg-zinc-100 dark:bg-sapphire-950 pl-10 pr-3.5 py-2.5 text-base sm:text-sm text-sapphire-50 placeholder-sapphire-400 focus:border-zinc-400 dark:focus:border-sapphire-500 focus:outline-none transition-colors"
                 />
               </div>
             </div>
@@ -162,7 +162,7 @@ export function MeetHomeView({
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
                     placeholder="How others will see you (optional)"
-                    className="w-full rounded-xl border border-zinc-300/80 dark:border-sapphire-700/75 bg-zinc-200/75 dark:bg-sapphire-950 pl-10 pr-3.5 py-2.5 text-base sm:text-sm text-sapphire-50 placeholder-sapphire-300 focus:border-cobalt-400 focus:ring-2 focus:ring-cobalt-500/20 focus:outline-none transition-colors"
+                    className="w-full rounded-xl border border-zinc-200 dark:border-sapphire-700/75 bg-zinc-100 dark:bg-sapphire-950 pl-10 pr-3.5 py-2.5 text-base sm:text-sm text-sapphire-50 placeholder-sapphire-400 focus:border-zinc-400 dark:focus:border-sapphire-500 focus:outline-none transition-colors"
                   />
                 </div>
               </div>
@@ -177,7 +177,7 @@ export function MeetHomeView({
             <button
               type="submit"
               disabled={creating || !roomName.trim()}
-              className="w-full rounded-xl bg-cobalt-500 px-4 py-3 text-sm font-semibold text-white hover:bg-cobalt-400 disabled:bg-slate-300 disabled:text-slate-600 dark:disabled:bg-sapphire-800 dark:disabled:text-sapphire-300 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition cursor-pointer"
+              className="w-full rounded-full bg-cobalt-600 px-4 py-3 text-sm font-semibold text-white hover:bg-cobalt-500 disabled:bg-zinc-200 disabled:text-zinc-500 dark:disabled:bg-sapphire-800 dark:disabled:text-sapphire-300 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               <Plus size={16} weight="bold" />
               {creating ? "Creating room..." : "Create Room"}
@@ -203,13 +203,13 @@ export function MeetHomeView({
                 value={inviteInput}
                 onChange={(e) => setInviteInput(e.target.value)}
                 placeholder="Enter code or invite link"
-                className="w-full rounded-xl border border-zinc-300/80 dark:border-sapphire-700/75 bg-zinc-200/75 dark:bg-sapphire-950 pl-10 pr-3 py-2.5 text-base sm:text-sm text-sapphire-50 placeholder-sapphire-300 focus:border-cobalt-400 focus:ring-2 focus:ring-cobalt-500/20 focus:outline-none transition-colors"
+                className="w-full rounded-full border border-zinc-200 dark:border-sapphire-700/75 bg-zinc-100 dark:bg-sapphire-950 pl-10 pr-3.5 py-2.5 text-base sm:text-sm text-sapphire-50 placeholder-sapphire-400 focus:border-zinc-400 dark:focus:border-sapphire-500 focus:outline-none transition-colors"
               />
             </div>
             <button
               type="submit"
               disabled={!inviteInput.trim()}
-              className="pl-4 pr-3.5 py-2.5 rounded-xl border border-sapphire-700/80 bg-slate-200 hover:bg-slate-300 dark:bg-sapphire-800 dark:hover:bg-sapphire-750 text-sm font-semibold text-sapphire-50 disabled:bg-slate-200/70 disabled:text-slate-500 dark:disabled:bg-sapphire-850 dark:disabled:text-sapphire-400 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="pl-4 pr-3.5 py-2.5 rounded-full border border-zinc-200 dark:border-sapphire-700/80 bg-zinc-100 hover:bg-zinc-200 dark:bg-sapphire-800 dark:hover:bg-sapphire-750 text-sm font-semibold text-sapphire-50 disabled:bg-zinc-100/70 disabled:text-zinc-400 dark:disabled:bg-sapphire-850 dark:disabled:text-sapphire-400 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               Join
               <ArrowRight size={15} weight="bold" />
