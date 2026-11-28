@@ -110,7 +110,7 @@ export function FilesPanel({
             animate={{ opacity: 1, x: 0, scale: 1 }}
             exit={{ opacity: 0, x: 14, scale: 0.97 }}
             transition={snappySpring}
-            className="absolute top-[4.25rem] inset-x-3 sm:inset-x-auto sm:right-4 z-30 sm:w-80 max-h-[calc(100%-5.25rem)] flex flex-col overflow-hidden rounded-xl border border-sapphire-700/70 bg-sapphire-850/95 backdrop-blur-md shadow-2xl"
+            className="absolute top-[4.25rem] inset-x-3 sm:inset-x-auto sm:right-5 z-30 sm:w-80 max-h-[calc(100%-5.25rem)] flex flex-col overflow-hidden rounded-xl border border-sapphire-700/70 bg-sapphire-850/95 backdrop-blur-md shadow-2xl"
           >
           <div className="shrink-0 flex items-center justify-between gap-2 px-3.5 pt-3.5 pb-2.5">
             <div className="flex items-center gap-2 min-w-0">
@@ -126,7 +126,6 @@ export function FilesPanel({
             <div className="flex items-center gap-1 shrink-0">
               <motion.button
                 type="button"
-                whileTap={{ scale: 0.92 }}
                 disabled={availableFiles.length === 0 || queueState.active}
                 onClick={() => onDownloadAll(availableFiles)}
                 title={
@@ -139,16 +138,15 @@ export function FilesPanel({
                     ? "No available files to download"
                     : `Download all ${availableFiles.length} available files`
                 }
-                className="h-6 px-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-default shadow-xs whitespace-nowrap"
+                className="h-6 px-2.5 rounded-full bg-cobalt-600 hover:bg-cobalt-500 text-white text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-default whitespace-nowrap"
               >
                 <DownloadSimple size={12} weight="bold" />
                 <span>Download all</span>
               </motion.button>
               <motion.button
                 type="button"
-                whileTap={{ scale: 0.9 }}
                 onClick={onClose}
-                className="p-1 rounded-md text-sapphire-400 hover:text-sapphire-100 hover:bg-sapphire-800 transition cursor-pointer"
+                className="h-7 w-7 rounded-full text-sapphire-400 hover:text-sapphire-100 hover:bg-sapphire-800 flex items-center justify-center transition cursor-pointer"
                 title="Close"
                 aria-label="Close files panel"
               >
@@ -203,7 +201,7 @@ export function FilesPanel({
                     key={item.file.id}
                     layout
                     transition={fastEase}
-                    className="rounded-lg px-3 py-2.5 border border-sapphire-700/50 bg-sapphire-950/45"
+                    className="rounded-lg px-3 py-2.5 border border-zinc-200 dark:border-sapphire-800 bg-zinc-100/80 dark:bg-sapphire-950/60"
                   >
                     <div className="flex items-center gap-3">
                       <div
