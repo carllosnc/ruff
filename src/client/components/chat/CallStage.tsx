@@ -156,7 +156,7 @@ export function CallStage({
       animate={{ opacity: 1, scale: 1 }}
       transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
       aria-label="Live audio and video call"
-      className="relative flex-1 min-w-0 flex flex-col bg-slate-100/90 dark:bg-sapphire-950/60 border-b md:border-b-0 md:border-r border-sapphire-800/80 overflow-hidden"
+      className="relative flex-1 min-w-0 flex flex-col bg-sapphire-950 dark:bg-sapphire-950/60 border-b md:border-b-0 md:border-r border-sapphire-800/80 overflow-hidden"
     >
       {/* Center Stage: Screen Share / PDF Presentation + Side Rail OR Uniform Card Grid */}
       <div
@@ -165,7 +165,7 @@ export function CallStage({
         }`}
       >
         {hasStageMedia && (screenShare || pdfPresentation) ? (
-          <div className="flex-1 min-h-0 flex flex-col md:flex-row gap-2 sm:gap-2.5 overflow-hidden">
+          <div className="flex-1 min-h-0 flex flex-col md:flex-row gap-2 sm:gap-2.5">
             {/* Screen Share or PDF Main Stage */}
             {hasScreenShare && screenShare ? (
               <ScreenShareInlineStage
@@ -194,7 +194,7 @@ export function CallStage({
 
             {/* Participants Side Rail (right on desktop, horizontal strip on mobile) */}
             {enriched.length > 0 && (
-              <div className="shrink-0 md:w-48 lg:w-56 flex md:flex-col gap-2 overflow-x-auto md:overflow-x-hidden md:overflow-y-auto">
+              <div className="shrink-0 md:w-48 lg:w-56 flex md:flex-col gap-2 p-1.5 -m-1.5 overflow-x-auto md:overflow-x-hidden md:overflow-y-auto">
                 <AnimatePresence mode="popLayout">
                   {enriched.map((item) => (
                     <ParticipantCard
@@ -214,7 +214,7 @@ export function CallStage({
             )}
           </div>
         ) : (
-          <div className="flex-1 min-h-0 flex items-center justify-center overflow-y-auto">
+          <div className="flex-1 min-h-0 flex items-center justify-center p-1.5 -m-1.5 overflow-y-auto">
             {expandedUserId ? (
               <div className="w-full h-full max-w-5xl flex flex-col items-center justify-center gap-3">
                 {(() => {
@@ -240,8 +240,8 @@ export function CallStage({
                         />
                       </div>
                       {others.length > 0 && (
-                        <div className="shrink-0 w-full overflow-x-auto py-1">
-                          <div className="flex items-center justify-center gap-2.5 w-max mx-auto px-1">
+                        <div className="shrink-0 w-full overflow-x-auto py-1.5 px-1">
+                          <div className="flex items-center justify-center gap-3 w-max mx-auto px-1">
                             {others.map((item) => (
                               <ParticipantCard
                                 key={item.participant.userId}
@@ -324,16 +324,15 @@ export function CallStage({
       {/* Bottom Floating Controls */}
       <div className="shrink-0 pb-2.5 pt-1 px-4 flex justify-center">
         {inCall ? (
-          <div className="inline-flex items-center gap-1.5 sm:gap-2 rounded-2xl bg-sapphire-900/95 backdrop-blur-xl px-2.5 sm:px-3 py-2 shadow-xl">
+          <div className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full bg-sapphire-900/95 backdrop-blur-xl px-2.5 py-2 border border-sapphire-800/80 shadow-xl">
             <motion.button
               type="button"
-              whileTap={{ scale: 0.92 }}
               onClick={onToggleMute}
               title={isMuted ? "Unmute microphone" : "Mute microphone"}
               aria-label={isMuted ? "Unmute microphone" : "Mute microphone"}
-              className={`h-10 w-10 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
+              className={`h-10 w-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
                 isMuted
-                  ? "bg-rose-500/18 text-rose-600 dark:text-rose-400 hover:bg-rose-500/28 ring-1 ring-inset ring-rose-500/35"
+                  ? "bg-red-700 text-white hover:bg-red-600"
                   : "bg-sapphire-800 hover:bg-sapphire-700 text-sapphire-100"
               }`}
             >
@@ -346,13 +345,12 @@ export function CallStage({
 
             <motion.button
               type="button"
-              whileTap={{ scale: 0.92 }}
               onClick={onToggleCamera}
               title={isCameraOn ? "Turn off camera" : "Turn on camera"}
               aria-label={isCameraOn ? "Turn off camera" : "Turn on camera"}
-              className={`h-10 w-10 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
+              className={`h-10 w-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
                 isCameraOn
-                  ? "bg-cobalt-500/20 text-cobalt-600 dark:text-cobalt-400 hover:bg-cobalt-500/30 ring-1 ring-inset ring-cobalt-500/40"
+                  ? "bg-sapphire-50 text-sapphire-950 hover:bg-sapphire-200"
                   : "bg-sapphire-800 hover:bg-sapphire-700 text-sapphire-100"
               }`}
             >
@@ -366,7 +364,6 @@ export function CallStage({
             {canShareScreen && onToggleScreenShare && (
               <motion.button
                 type="button"
-                whileTap={{ scale: 0.92 }}
                 onClick={onToggleScreenShare}
                 disabled={Boolean(otherPresenterName) && !isPresentingScreen}
                 title={
@@ -383,9 +380,9 @@ export function CallStage({
                     ? `${otherPresenterName} is sharing`
                     : "Share screen"
                 }
-                className={`h-10 w-10 rounded-xl flex items-center justify-center transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-default ${
+                className={`h-10 w-10 rounded-full flex items-center justify-center transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-default ${
                   isPresentingScreen
-                    ? "bg-emerald-500/18 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/28 ring-1 ring-inset ring-emerald-500/35"
+                    ? "bg-sapphire-50 text-sapphire-950 hover:bg-sapphire-200"
                     : "bg-sapphire-800 hover:bg-sapphire-700 text-sapphire-100"
                 }`}
               >
@@ -396,7 +393,6 @@ export function CallStage({
             {onTogglePdfPresentation && (
               <motion.button
                 type="button"
-                whileTap={{ scale: 0.92 }}
                 onClick={onTogglePdfPresentation}
                 disabled={
                   (Boolean(otherPresenterName) && !isPresentingPdf) || isPresentingScreen
@@ -411,9 +407,9 @@ export function CallStage({
                     : "Present PDF"
                 }
                 aria-label={isPresentingPdf ? "Stop PDF presentation" : "Present PDF"}
-                className={`h-10 w-10 rounded-xl flex items-center justify-center transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-default ${
+                className={`h-10 w-10 rounded-full flex items-center justify-center transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-default ${
                   isPresentingPdf
-                    ? "bg-emerald-500/18 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/28 ring-1 ring-inset ring-emerald-500/35"
+                    ? "bg-sapphire-50 text-sapphire-950 hover:bg-sapphire-200"
                     : "bg-sapphire-800 hover:bg-sapphire-700 text-sapphire-100"
                 }`}
               >
@@ -424,14 +420,12 @@ export function CallStage({
             {onToggleChat && (
               <motion.button
                 type="button"
-                whileHover={{ scale: 1.06 }}
-                whileTap={{ scale: 0.9 }}
                 onClick={onToggleChat}
                 title={chatOpen ? "Hide chat" : "Show chat"}
                 aria-label={chatOpen ? "Hide chat" : "Show chat"}
-                className={`hidden md:flex relative h-10 w-10 rounded-xl items-center justify-center transition-colors cursor-pointer ${
+                className={`hidden md:flex relative h-10 w-10 rounded-full items-center justify-center transition-colors cursor-pointer ${
                   chatOpen
-                    ? "bg-cobalt-500/20 text-cobalt-600 dark:text-cobalt-400 hover:bg-cobalt-500/30 ring-1 ring-inset ring-cobalt-500/40"
+                    ? "bg-sapphire-50 text-sapphire-950 hover:bg-sapphire-200"
                     : "bg-sapphire-800 hover:bg-sapphire-700 text-sapphire-100"
                 }`}
               >
@@ -463,11 +457,10 @@ export function CallStage({
 
             <motion.button
               type="button"
-              whileTap={{ scale: 0.92 }}
               onClick={onLeaveCall}
               title="Leave call"
               aria-label="Leave call"
-              className="h-10 px-3.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="h-10 px-4 rounded-full bg-red-700 hover:bg-red-800 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <PhoneDisconnect size={18} weight="bold" />
               <span className="hidden sm:inline">Leave</span>
@@ -477,9 +470,8 @@ export function CallStage({
           <div className="inline-flex items-center gap-2">
             <motion.button
               type="button"
-              whileTap={{ scale: 0.95 }}
               onClick={onJoinCall}
-              className="h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-2 shadow-lg transition-colors cursor-pointer"
+              className="h-10 px-4 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold flex items-center gap-2 shadow-lg transition-colors cursor-pointer"
             >
               <PhoneCall size={17} weight="bold" />
               Join call
@@ -488,13 +480,12 @@ export function CallStage({
             {onToggleChat && (
               <motion.button
                 type="button"
-                whileTap={{ scale: 0.92 }}
                 onClick={onToggleChat}
                 title={chatOpen ? "Hide chat" : "Show chat"}
                 aria-label={chatOpen ? "Hide chat" : "Show chat"}
-                className={`hidden md:flex relative h-10 w-10 rounded-xl items-center justify-center shadow-lg transition-colors cursor-pointer ${
+                className={`hidden md:flex relative h-10 w-10 rounded-full items-center justify-center shadow-lg transition-colors cursor-pointer ${
                   chatOpen
-                    ? "bg-cobalt-500/20 text-cobalt-600 dark:text-cobalt-400 hover:bg-cobalt-500/30 ring-1 ring-inset ring-cobalt-500/40 backdrop-blur-xl"
+                    ? "bg-sapphire-50 text-sapphire-950 hover:bg-sapphire-200"
                     : "bg-sapphire-900/95 border border-sapphire-700/80 text-sapphire-100 hover:bg-sapphire-800"
                 }`}
               >
@@ -688,7 +679,7 @@ function ScreenShareInlineStage({
               onClick={onStop}
               title="Stop sharing screen"
               aria-label="Stop sharing screen"
-              className="h-8 w-8 rounded-full bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center transition-colors cursor-pointer"
+              className="h-8 w-8 rounded-full bg-white/10 hover:bg-red-700 text-zinc-200 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
             >
               <X size={15} weight="bold" />
             </button>
@@ -700,10 +691,10 @@ function ScreenShareInlineStage({
 }
 
 const REMOTE_CARD_SURFACE =
-  "bg-white border-zinc-200 dark:bg-sapphire-900 dark:border-sapphire-800";
+  "bg-zinc-200/75 dark:bg-sapphire-900";
 
 const LOCAL_CARD_SURFACE =
-  "bg-zinc-50 border-zinc-300 dark:bg-sapphire-850 dark:border-sapphire-700";
+  "bg-sapphire-800 dark:bg-sapphire-850";
 
 function getCardPalette(_seed: string, isLocal: boolean) {
   return isLocal ? LOCAL_CARD_SURFACE : REMOTE_CARD_SURFACE;
@@ -779,9 +770,9 @@ function ParticipantCard({
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.94, transition: fastEase }}
       transition={gentleSpring}
-      className={`relative flex items-center justify-center overflow-hidden border transition-all duration-200 ${sizeClass} ${
-        showVideo ? "bg-sapphire-900 border-zinc-300 dark:border-sapphire-700/85" : paletteClass
-      } shadow-sm`}
+      className={`relative flex items-center justify-center overflow-hidden transition-colors duration-200 ${sizeClass} ${
+        showVideo ? "bg-sapphire-900" : paletteClass
+      }`}
     >
       {!isLocal && (
         <audio ref={audioRef} autoPlay playsInline className="hidden" />
@@ -852,7 +843,7 @@ function ParticipantCard({
           } ${
             showVideo
               ? "bg-black/55 text-white"
-              : "bg-zinc-100 dark:bg-sapphire-800/90 border border-zinc-200/80 dark:border-white/10 shadow-xs"
+              : "bg-sapphire-950/90 dark:bg-sapphire-800/90"
           }`}
         >
           {participant.muted ? (
