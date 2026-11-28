@@ -512,7 +512,6 @@ export function PdfPresentationStage({
     <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 rounded-full bg-black/70 backdrop-blur-md px-2 py-1.5 border border-white/10 shadow-lg opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 transition-opacity duration-150">
       <motion.button
         type="button"
-        whileTap={{ scale: 0.88 }}
         disabled={activePage <= 1}
         onClick={() => goToPage(activePage - 1)}
         title="Previous page"
@@ -526,7 +525,6 @@ export function PdfPresentationStage({
       </span>
       <motion.button
         type="button"
-        whileTap={{ scale: 0.88 }}
         disabled={activePage >= presentation.totalPages}
         onClick={() => goToPage(activePage + 1)}
         title="Next page"
@@ -544,7 +542,7 @@ export function PdfPresentationStage({
           aria-label="Toggle laser pointer"
           className={`h-8 w-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
             laserEnabled
-              ? "bg-rose-600 text-white"
+              ? "bg-red-700 text-white"
               : "hover:bg-white/15 text-white"
           }`}
         >
@@ -586,7 +584,7 @@ export function PdfPresentationStage({
               onClick={onStop}
               title="Stop presentation"
               aria-label="Stop presentation"
-              className="h-8 w-8 rounded-full bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center transition-colors cursor-pointer"
+              className="h-8 w-8 rounded-full bg-white/10 hover:bg-red-700 text-zinc-200 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
             >
               <X size={15} weight="bold" />
             </button>
@@ -674,7 +672,7 @@ export function PdfPresentationStage({
               onClick={cycleSize}
               title="Resize window"
               aria-label="Resize window"
-              className="h-7 w-7 rounded-md text-zinc-300 hover:text-white hover:bg-zinc-800 flex items-center justify-center cursor-pointer transition-colors"
+              className="h-7 w-7 rounded-full text-zinc-300 hover:text-white hover:bg-zinc-800 flex items-center justify-center cursor-pointer transition-colors"
             >
               <ArrowsOutSimple size={16} weight="bold" />
             </button>
@@ -684,7 +682,7 @@ export function PdfPresentationStage({
             onClick={() => void toggleFullscreen()}
             title={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
             aria-label={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
-            className="h-7 w-7 rounded-md text-zinc-300 hover:text-white hover:bg-zinc-800 flex items-center justify-center cursor-pointer transition-colors"
+            className="h-7 w-7 rounded-full text-zinc-300 hover:text-white hover:bg-zinc-800 flex items-center justify-center cursor-pointer transition-colors"
           >
             {isFullscreen ? (
               <ArrowsIn size={16} weight="bold" />
@@ -698,7 +696,7 @@ export function PdfPresentationStage({
               onClick={onStop}
               title="Stop presentation"
               aria-label="Stop presentation"
-              className="h-7 w-7 rounded-md bg-rose-500 hover:bg-rose-400 text-white flex items-center justify-center cursor-pointer transition-colors ml-0.5"
+              className="h-7 w-7 rounded-full bg-white/10 hover:bg-red-700 text-zinc-200 hover:text-white flex items-center justify-center cursor-pointer transition-colors ml-0.5"
             >
               <X size={15} weight="bold" />
             </button>
