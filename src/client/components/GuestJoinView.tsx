@@ -5,7 +5,7 @@ import type { GuestSession, PublicRoomInfo, Room } from "../../shared/types";
 import { api } from "../lib/api";
 import { generateFakeName } from "../lib/fakeName";
 import { NotFoundView } from "./NotFoundView";
-import { RuffLogo } from "./ui/RuffLogo";
+import { RuffLockup } from "./ui/RuffLogo";
 
 interface GuestJoinViewProps {
   inviteCode: string;
@@ -114,11 +114,11 @@ export function GuestJoinView({
 
   return (
     <div className="min-h-dvh flex flex-col items-center justify-center bg-sapphire-925 px-4 py-8">
-      <RuffLogo className="h-8 sm:h-9 w-auto mb-3" />
+      <RuffLockup className="h-20 sm:h-24 w-auto mb-3" />
       <p className="text-sm text-sapphire-200 mb-5 sm:mb-6 text-center">
         You&apos;ve been invited to join this room
       </p>
-      <div className="w-full max-w-md rounded-2xl border border-sapphire-700/75 bg-zinc-50 dark:bg-sapphire-900 p-5 sm:p-8">
+      <div className="w-full max-w-md rounded-2xl border border-zinc-200 dark:border-sapphire-700/75 bg-white dark:bg-sapphire-900 p-5 sm:p-8 shadow-sm dark:shadow-none">
 
         {loadingRoom || !roomInfo ? (
           <div className="py-10 text-center text-sm text-sapphire-200">
@@ -136,7 +136,7 @@ export function GuestJoinView({
             </div>
 
             {pendingGuestId ? (
-              <div className="rounded-xl bg-white dark:bg-sapphire-850 p-6 text-center space-y-4">
+              <div className="rounded-xl bg-zinc-100 dark:bg-sapphire-850 border border-zinc-200 dark:border-sapphire-800 p-6 text-center space-y-4">
                 <div
                   role="status"
                   aria-label="Waiting for approval"
@@ -151,14 +151,14 @@ export function GuestJoinView({
                       repeat: Infinity,
                       ease: "easeOut",
                     }}
-                    className="absolute inset-0 rounded-full border-2 border-cobalt-400/45"
+                    className="absolute inset-0 rounded-full border-2 border-cobalt-500/45"
                   />
 
                   {/* Outer variable-arc spinner */}
                   <motion.svg
                     aria-hidden="true"
                     viewBox="0 0 40 40"
-                    className="h-10 w-10 text-cobalt-400"
+                    className="h-10 w-10 text-cobalt-600 dark:text-cobalt-400"
                     animate={{ rotate: 360 }}
                     transition={{
                       duration: 1.4,
@@ -202,7 +202,7 @@ export function GuestJoinView({
                       repeat: Infinity,
                       ease: "easeInOut",
                     }}
-                    className="absolute h-2 w-2 rounded-full bg-cobalt-400"
+                    className="absolute h-2 w-2 rounded-full bg-cobalt-600 dark:bg-cobalt-400"
                   />
                 </div>
                 <div>
@@ -216,7 +216,7 @@ export function GuestJoinView({
                 <button
                   type="button"
                   onClick={() => setPendingGuestId(null)}
-                  className="px-3.5 py-1.5 rounded-lg border border-sapphire-700/80 bg-slate-200/80 hover:bg-slate-200 dark:bg-sapphire-800 dark:hover:bg-sapphire-750 text-xs font-medium text-sapphire-100 transition-colors cursor-pointer"
+                  className="px-4 py-1.5 rounded-full border border-zinc-200 dark:border-sapphire-700/80 bg-zinc-200/75 hover:bg-zinc-200 dark:bg-sapphire-800 dark:hover:bg-sapphire-750 text-xs font-medium text-sapphire-100 transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -239,7 +239,7 @@ export function GuestJoinView({
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
                       placeholder="Enter your name (optional)"
-                      className="w-full rounded-xl border border-zinc-300/80 dark:border-sapphire-700/75 bg-zinc-200/75 dark:bg-sapphire-950 pl-10 pr-3.5 py-3 text-base sm:text-sm text-sapphire-50 placeholder-sapphire-300 focus:border-cobalt-400 focus:ring-2 focus:ring-cobalt-500/20 focus:outline-none transition-colors"
+                      className="w-full rounded-xl border border-zinc-200 dark:border-sapphire-700/75 bg-zinc-100 dark:bg-sapphire-950 pl-10 pr-3.5 py-3 text-base sm:text-sm text-sapphire-50 placeholder-sapphire-400 focus:border-zinc-400 dark:focus:border-sapphire-500 focus:outline-none transition-colors"
                     />
                   </div>
                 </div>
@@ -253,7 +253,7 @@ export function GuestJoinView({
                 <button
                   type="submit"
                   disabled={joining}
-                  className="w-full rounded-xl bg-cobalt-500 px-4 py-3 text-sm font-semibold text-white hover:bg-cobalt-400 disabled:bg-slate-300 disabled:text-slate-600 dark:disabled:bg-sapphire-800 dark:disabled:text-sapphire-300 disabled:cursor-not-allowed transition cursor-pointer"
+                  className="w-full rounded-full bg-cobalt-600 px-4 py-3 text-sm font-semibold text-white hover:bg-cobalt-500 disabled:bg-zinc-200 disabled:text-zinc-500 dark:disabled:bg-sapphire-800 dark:disabled:text-sapphire-300 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   {joining
                     ? "Sending request..."
@@ -267,7 +267,7 @@ export function GuestJoinView({
       <button
         type="button"
         onClick={onBackToLogin}
-        className="mt-5 inline-flex items-center gap-1.5 text-xs font-medium text-cobalt-600 hover:text-cobalt-500 dark:text-cobalt-400 dark:hover:text-cobalt-300 hover:underline underline-offset-4 cursor-pointer transition-colors"
+        className="mt-5 inline-flex items-center gap-1.5 text-xs font-medium text-sapphire-300 hover:text-sapphire-100 hover:underline underline-offset-4 cursor-pointer transition-colors"
       >
         <ArrowLeft size={14} />
         Back to home
