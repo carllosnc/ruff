@@ -71,51 +71,47 @@ html.light {
   --color-cobalt-100: #1e3a8a;
 }
 
-/* Inverted Composer / Selection Bar: full black in Light mode, crisp light zinc in Dark mode */
+/* Flat Composer / Selection Bar with subtle elevation shadow per theme */
 html.light .ruff-composer-bar {
-  color-scheme: dark;
-  --composer-surface: linear-gradient(180deg, #222227 0%, #09090b 55%, #000000 100%);
+  color-scheme: light;
+  --composer-surface: none;
   --shadow-composer:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24),
-    inset 0 2px 6px rgba(255, 255, 255, 0.05),
-    inset 0 -2px 0 rgba(0, 0, 0, 0.85),
-    0 14px 32px -8px rgba(0, 0, 0, 0.45),
-    0 4px 12px -2px rgba(0, 0, 0, 0.3);
-  --color-sapphire-950: #000000;
-  --color-sapphire-925: #000000;
-  --color-sapphire-900: #000000;
-  --color-sapphire-850: #000000;
-  --color-sapphire-800: #18181b;
-  --color-sapphire-750: #27272a;
-  --color-sapphire-700: #27272a;
-  --color-sapphire-600: #52525b;
+    0 10px 28px -6px rgba(9, 9, 11, 0.14),
+    0 2px 8px -2px rgba(9, 9, 11, 0.07);
+  --color-sapphire-950: #f4f4f5;
+  --color-sapphire-925: #f4f4f5;
+  --color-sapphire-900: #f4f4f5;
+  --color-sapphire-850: #ffffff;
+  --color-sapphire-800: #e4e4e7;
+  --color-sapphire-750: #d4d4d8;
+  --color-sapphire-700: #d4d4d8;
+  --color-sapphire-600: #a1a1aa;
   --color-sapphire-500: #71717a;
-  --color-sapphire-400: #a1a1aa;
-  --color-sapphire-300: #d4d4d8;
-  --color-sapphire-200: #e4e4e7;
-  --color-sapphire-100: #f4f4f5;
-  --color-sapphire-50: #fafafa;
+  --color-sapphire-400: #71717a;
+  --color-sapphire-300: #52525b;
+  --color-sapphire-200: #3f3f46;
+  --color-sapphire-100: #18181b;
+  --color-sapphire-50: #09090b;
 
-  --color-cobalt-300: #60a5fa;
-  --color-cobalt-200: #93c5fd;
-  --color-cobalt-100: #dbeafe;
+  --color-cobalt-600: #1d4ed8;
+  --color-cobalt-300: #2563eb;
+  --color-cobalt-200: #1d4ed8;
+  --color-cobalt-100: #1e3a8a;
 }
 
 html:not(.light) .ruff-composer-bar {
   color-scheme: dark;
-  --composer-surface: linear-gradient(180deg, #232329 0%, #19191f 55%, #141418 100%);
+  --composer-surface: none;
   --shadow-composer:
-    inset 0 1px 0 rgba(255, 255, 255, 0.11),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.55),
-    0 16px 36px -10px rgba(0, 0, 0, 0.8),
-    0 2px 10px -2px rgba(0, 0, 0, 0.55);
-  --color-sapphire-950: #111115;
-  --color-sapphire-925: #141418;
-  --color-sapphire-900: #18181d;
-  --color-sapphire-850: #1c1c22;
-  --color-sapphire-800: #27272f;
+    0 14px 32px -8px rgba(0, 0, 0, 0.72),
+    0 4px 12px -2px rgba(0, 0, 0, 0.45);
+  --color-sapphire-950: #16161a;
+  --color-sapphire-925: #18181d;
+  --color-sapphire-900: #1b1b20;
+  --color-sapphire-850: #1f1f23;
+  --color-sapphire-800: #27272e;
   --color-sapphire-750: #2e2e37;
-  --color-sapphire-700: #3f3f49;
+  --color-sapphire-700: #36363f;
   --color-sapphire-600: #52525b;
   --color-sapphire-500: #71717a;
   --color-sapphire-400: #a1a1aa;
