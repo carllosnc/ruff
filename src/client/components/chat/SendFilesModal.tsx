@@ -44,16 +44,16 @@ interface PreviewEntry {
 function getFileIcon(mimeType: string, name: string) {
   const lower = name.toLowerCase();
   if (mimeType.startsWith("image/")) {
-    return <FileImage size={20} weight="bold" className="text-blue-400" />;
+    return <FileImage size={28} weight="bold" className="text-blue-500 dark:text-blue-400 shrink-0" />;
   }
   if (mimeType.startsWith("video/")) {
-    return <FileVideo size={20} weight="bold" className="text-violet-400" />;
+    return <FileVideo size={28} weight="bold" className="text-violet-500 dark:text-violet-400 shrink-0" />;
   }
   if (mimeType.startsWith("audio/")) {
-    return <FileAudio size={20} weight="bold" className="text-emerald-400" />;
+    return <FileAudio size={28} weight="bold" className="text-emerald-600 dark:text-emerald-400 shrink-0" />;
   }
   if (mimeType === "application/pdf" || lower.endsWith(".pdf")) {
-    return <FilePdf size={20} weight="bold" className="text-rose-400" />;
+    return <FilePdf size={28} weight="bold" className="text-red-600 dark:text-red-400 shrink-0" />;
   }
   if (
     mimeType.includes("zip") ||
@@ -61,7 +61,7 @@ function getFileIcon(mimeType: string, name: string) {
     mimeType.includes("compressed") ||
     /\.(zip|rar|7z|tar|gz|bz2)$/i.test(lower)
   ) {
-    return <FileArchive size={20} weight="bold" className="text-amber-400" />;
+    return <FileArchive size={28} weight="bold" className="text-amber-600 dark:text-amber-400 shrink-0" />;
   }
   if (
     mimeType.startsWith("text/") ||
@@ -70,9 +70,9 @@ function getFileIcon(mimeType: string, name: string) {
     mimeType.includes("typescript") ||
     /\.(ts|tsx|js|jsx|py|rs|go|md|json|css|html|yml|yaml|sql|sh)$/i.test(lower)
   ) {
-    return <FileCode size={20} weight="bold" className="text-cyan-400" />;
+    return <FileCode size={28} weight="bold" className="text-cyan-600 dark:text-cyan-400 shrink-0" />;
   }
-  return <File size={20} weight="bold" className="text-sapphire-300" />;
+  return <File size={28} weight="bold" className="text-sapphire-300 shrink-0" />;
 }
 
 export function SendFilesModal({
@@ -237,7 +237,7 @@ export function SendFilesModal({
           onClick={() => {
             if (!sending) onClose();
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/65 dark:bg-black/65 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/45 dark:bg-black/65 backdrop-blur-sm"
         >
           <motion.div
             key="send-files-dialog"
@@ -253,7 +253,7 @@ export function SendFilesModal({
               layout: { duration: 0.22, ease: [0.2, 0, 0, 1] },
             }}
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-[420px] max-h-[86dvh] rounded-2xl border border-sapphire-700/80 bg-sapphire-900 shadow-2xl flex flex-col overflow-hidden"
+            className="relative w-full max-w-[420px] max-h-[86dvh] rounded-2xl border border-zinc-200 dark:border-sapphire-700/80 bg-sapphire-900 shadow-2xl flex flex-col overflow-hidden"
           >
             <input
               ref={fileInputRef}
@@ -280,14 +280,14 @@ export function SendFilesModal({
                 disabled={sending}
                 onClick={onClose}
                 aria-label="Close"
-                className="h-7 w-7 rounded-lg flex items-center justify-center text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-800/80 transition-colors cursor-pointer disabled:opacity-45"
+                className="h-7 w-7 rounded-full flex items-center justify-center text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-800/80 transition-colors cursor-pointer disabled:opacity-45"
               >
                 <X size={16} weight="bold" />
               </button>
             </motion.div>
 
             {/* Scrollable Preview Area */}
-            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain border-y border-sapphire-700/35 px-4 py-2.5 space-y-2.5">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain border-y border-zinc-200 dark:border-sapphire-800 px-4 py-3 space-y-2.5">
               <AnimatePresence initial={false} mode="popLayout">
                 {previews.map((entry, idx) => {
                   const showAsImage = entry.isImage && !sendAsDocuments && entry.objectUrl;
@@ -320,7 +320,6 @@ export function SendFilesModal({
                         <motion.button
                           type="button"
                           disabled={sending}
-                          whileTap={{ scale: 0.9 }}
                           onClick={() => onRemoveFile(idx)}
                           aria-label={`Remove ${entry.file.name}`}
                           title={`Remove ${entry.file.name}`}
@@ -354,11 +353,9 @@ export function SendFilesModal({
                         opacity: { duration: 0.16 },
                         scale: { duration: 0.18 },
                       }}
-                      className="flex items-center gap-3 rounded-xl border border-sapphire-700/60 bg-sapphire-950/55 px-3 py-2"
+                      className="flex items-center gap-3 rounded-xl border border-zinc-200 dark:border-sapphire-800 bg-zinc-100 dark:bg-sapphire-950/70 px-3 py-2.5"
                     >
-                      <div className="h-9 w-9 rounded-lg bg-sapphire-800/90 border border-sapphire-700/60 flex items-center justify-center shrink-0">
-                        {getFileIcon(entry.file.type, entry.file.name)}
-                      </div>
+                      {getFileIcon(entry.file.type, entry.file.name)}
                       <div className="min-w-0 flex-1">
                         <p className="text-xs font-medium text-sapphire-50 truncate">
                           {entry.file.name}
@@ -370,11 +367,10 @@ export function SendFilesModal({
                       <motion.button
                         type="button"
                         disabled={sending}
-                        whileTap={{ scale: 0.9 }}
                         onClick={() => onRemoveFile(idx)}
                         aria-label={`Remove ${entry.file.name}`}
                         title={`Remove ${entry.file.name}`}
-                        className="h-7 w-7 rounded-lg bg-zinc-800/80 hover:bg-zinc-700/90 text-zinc-100 flex items-center justify-center transition-colors cursor-pointer shrink-0 disabled:opacity-45"
+                        className="h-7 w-7 rounded-full bg-zinc-200 hover:bg-zinc-300 dark:bg-zinc-800/80 dark:hover:bg-zinc-700/90 text-zinc-700 dark:text-zinc-100 flex items-center justify-center transition-colors cursor-pointer shrink-0 disabled:opacity-45"
                       >
                         <X size={14} weight="bold" />
                       </motion.button>
@@ -393,7 +389,7 @@ export function SendFilesModal({
                     checked={sendAsDocuments}
                     disabled={sending}
                     onChange={(e) => setSendAsDocuments(e.target.checked)}
-                    className="h-4 w-4 rounded border-sapphire-600 bg-sapphire-950 text-cobalt-500 focus:ring-cobalt-500/40 accent-cobalt-500 cursor-pointer"
+                    className="h-4 w-4 rounded border-sapphire-600 bg-sapphire-950 accent-cobalt-600 dark:accent-cobalt-500 cursor-pointer"
                   />
                   <span className="text-xs font-medium text-sapphire-100 group-hover:text-sapphire-50 transition-colors">
                     Send as documents
@@ -417,7 +413,7 @@ export function SendFilesModal({
                 )}
               </AnimatePresence>
 
-              <div className="flex items-end gap-2 border-b border-sapphire-700/80 focus-within:border-cobalt-400 transition-colors pb-1.5">
+              <div className="flex items-end gap-2 border-b border-zinc-200 dark:border-sapphire-800 focus-within:border-zinc-500 dark:focus-within:border-sapphire-500 transition-colors pb-1.5">
                 <textarea
                   ref={captionInputRef}
                   value={caption}
@@ -436,7 +432,7 @@ export function SendFilesModal({
                   onClick={() => setShowEmojiPicker((v) => !v)}
                   aria-label="Insert emoji"
                   title="Insert emoji"
-                  className={`h-7 w-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
+                  className={`h-7 w-7 rounded-full flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
                     showEmojiPicker
                       ? "bg-sapphire-800 text-sapphire-50"
                       : "text-sapphire-300 hover:text-sapphire-50 hover:bg-sapphire-800/70"
@@ -456,7 +452,7 @@ export function SendFilesModal({
                 type="button"
                 disabled={sending || files.length >= MAX_FILES_PER_MESSAGE}
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-cobalt-400 hover:text-cobalt-300 hover:bg-cobalt-500/10 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-default"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-cobalt-600 dark:text-cobalt-400 hover:bg-cobalt-500/10 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-default"
               >
                 <Plus size={14} weight="bold" />
                 <span>Add</span>
@@ -467,7 +463,7 @@ export function SendFilesModal({
                   type="button"
                   disabled={sending}
                   onClick={onClose}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold text-sapphire-200 hover:text-sapphire-50 hover:bg-sapphire-800/80 transition-colors cursor-pointer disabled:opacity-45"
+                  className="px-3 py-1.5 rounded-full text-xs font-semibold text-sapphire-200 hover:text-sapphire-50 hover:bg-sapphire-800/80 transition-colors cursor-pointer disabled:opacity-45"
                 >
                   Cancel
                 </button>
@@ -475,7 +471,7 @@ export function SendFilesModal({
                   type="button"
                   disabled={sending || files.length === 0}
                   onClick={() => void handleConfirmSend()}
-                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold bg-cobalt-500 hover:bg-cobalt-400 text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-default"
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold bg-cobalt-600 hover:bg-cobalt-500 text-white transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-default"
                 >
                   {sending && <SpinnerGap size={14} weight="bold" className="animate-spin" />}
                   <span>Send</span>
