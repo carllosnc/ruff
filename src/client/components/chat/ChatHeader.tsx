@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import {
   DotsThreeVertical,
   FilePdf,
@@ -7,17 +7,22 @@ import {
   GearSix,
   Moon,
   PhoneCall,
-  PhoneDisconnect,
   Screencast,
   SignOut,
   Sun,
   UserPlus,
   UsersThree,
 } from "@phosphor-icons/react";
-import { snappySpring } from "../../lib/motion";
+import { fastEase, snappySpring } from "../../lib/motion";
 import type { ThemeMode } from "../../lib/theme";
 import { Avatar } from "../ui/Avatar";
-import { RuffLogo } from "../ui/RuffLogo";
+import { RuffMark } from "../ui/RuffLogo";
+
+export interface OnlineHeaderMember {
+  id: string;
+  name: string;
+  avatarUrl?: string | null;
+}
 
 interface ChatHeaderProps {
   roomName: string;
@@ -26,6 +31,7 @@ interface ChatHeaderProps {
   dmAvatarUrl?: string | null;
   status: "connecting" | "connected" | "disconnected";
   onlineCount: number;
+  onlineMembers?: OnlineHeaderMember[];
   showMembers: boolean;
   showFiles?: boolean;
   availableFileCount?: number;
@@ -55,6 +61,7 @@ export function ChatHeader({
   dmAvatarUrl,
   status,
   onlineCount,
+  onlineMembers = [],
   showMembers,
   showFiles = false,
   availableFileCount = 0,
@@ -98,16 +105,19 @@ export function ChatHeader({
   }, [mobileMenuOpen]);
 
   const hasOverflowActions = Boolean(onToggleTheme || onOpenSettings || onLeaveGuestRoom);
+  const callHasMeta = inCall || callCount > 0;
+  const filesHasMeta = availableFileCount > 0 || hasActiveDownload;
+  const visibleOnlineMembers = onlineMembers.slice(0, 3);
 
   return (
     <header className="h-14 shrink-0 px-3 sm:px-5 flex items-center justify-between gap-2 sm:grid sm:grid-cols-[1fr_auto_1fr] bg-sapphire-925/85 backdrop-blur-xl border-b border-sapphire-800/80">
       {/* Left: Ruff Logo (desktop/tablet) */}
       <div className="hidden sm:flex items-center gap-2 min-w-0 shrink-0 sm:justify-self-start">
-        <RuffLogo className="h-5.5 w-auto" />
+        <RuffMark className="h-8 w-8" />
       </div>
 
-      {/* Center: Room Name & Invite */}
-      <div className="flex items-center justify-start sm:justify-center gap-1.5 sm:gap-2 min-w-0 flex-1 sm:flex-none sm:max-w-md sm:justify-self-center">
+      {/* Center: Room Name, Presence & Invite */}
+      <div className="flex items-center justify-start sm:justify-center gap-1.5 sm:gap-2 min-w-0 flex-1 sm:flex-none sm:max-w-lg sm:justify-self-center">
         {isDm && (
           <Avatar
             name={roomName}
@@ -125,130 +135,210 @@ export function ChatHeader({
             @{dmUsername}
           </span>
         )}
+        <motion.button
+          layout
+          transition={snappySpring}
+          type="button"
+          whileTap={{ scale: 0.94 }}
+          onClick={onToggleMembers}
+          className={`group h-8 rounded-full text-sm flex items-center gap-1.5 cursor-pointer transition-colors shrink-0 ${
+            visibleOnlineMembers.length > 0 ? "pl-1 pr-2.5" : "px-2.5"
+          } ${
+            showMembers
+              ? "bg-sapphire-50 text-sapphire-950 hover:bg-sapphire-200"
+              : "bg-zinc-100 hover:bg-zinc-200/80 text-zinc-900 dark:bg-sapphire-850 dark:hover:bg-sapphire-800 dark:text-sapphire-100"
+          }`}
+          title={`${onlineCount} online — Toggle Member List`}
+          aria-label={`Toggle member list (${onlineCount} online)`}
+          aria-expanded={showMembers}
+        >
+          {visibleOnlineMembers.length > 0 ? (
+            <span className="flex items-center -space-x-2">
+              {visibleOnlineMembers.map((member) => (
+                <Avatar
+                  key={member.id}
+                  name={member.name}
+                  src={member.avatarUrl}
+                  seed={member.name}
+                  variant="neutral"
+                  rounded="full"
+                  className={`h-6 w-6 text-[10px] font-semibold ring-2 transition-colors ${
+                    showMembers
+                      ? "ring-sapphire-50 group-hover:ring-sapphire-200"
+                      : "ring-zinc-100 group-hover:ring-zinc-200/80 dark:ring-sapphire-850 dark:group-hover:ring-sapphire-800"
+                  }`}
+                />
+              ))}
+            </span>
+          ) : (
+            <UsersThree size={16} weight="bold" className="shrink-0 opacity-75" />
+          )}
+          <span className="flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className={`h-1.5 w-1.5 rounded-full shrink-0 ${
+                onlineCount > 0 ? "bg-emerald-500" : "bg-zinc-400 dark:bg-sapphire-500"
+              }`}
+            />
+            <span className="tabular-nums font-semibold text-[13px] leading-none">
+              {onlineCount}
+            </span>
+          </span>
+        </motion.button>
         {!isDm && (
           <motion.button
             type="button"
-            whileTap={{ scale: 0.92 }}
             onClick={onOpenInvite}
             title="Invite to room"
             aria-label="Invite to room"
-            className="hidden sm:flex h-7 w-7 rounded-lg bg-cobalt-500/15 hover:bg-cobalt-500/25 text-blue-600 dark:text-cobalt-300 items-center justify-center cursor-pointer transition-colors shrink-0"
+            className="hidden sm:flex h-9 w-9 rounded-full text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100 items-center justify-center cursor-pointer transition-colors shrink-0"
           >
-            <UserPlus size={15} weight="bold" />
+            <UserPlus size={22} weight="bold" />
           </motion.button>
         )}
       </div>
 
       {/* Right: Actions */}
+      <LayoutGroup>
       <div className="flex items-center gap-0.5 sm:gap-1 shrink-0 sm:justify-self-end">
         {/* Media: Call & Screen Share */}
         {onToggleCall && (
           <motion.button
+            layout
+            transition={snappySpring}
             type="button"
-            whileTap={{ scale: 0.94 }}
             onClick={onToggleCall}
             disabled={status !== "connected"}
             title={inCall ? "Leave call" : "Join audio/video call"}
             aria-label={inCall ? "Leave call" : "Join audio/video call"}
-            className={`h-9 px-2.5 rounded-lg text-sm flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-default ${
+            className={`h-9 rounded-full text-sm flex items-center transition-colors duration-200 cursor-pointer disabled:opacity-45 disabled:cursor-default overflow-hidden shrink-0 ${
+              callHasMeta ? "px-3" : "w-9 justify-center"
+            } ${
               inCall
-                ? "bg-emerald-500/18 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/28 ring-1 ring-inset ring-emerald-500/35"
+                ? "bg-sapphire-50 text-sapphire-950 hover:bg-sapphire-200"
                 : callCount > 0
-                ? "bg-cobalt-500/15 text-cobalt-600 dark:text-cobalt-300 hover:bg-cobalt-500/25 ring-1 ring-inset ring-cobalt-500/30"
+                ? "bg-sapphire-50 text-sapphire-950 hover:bg-sapphire-200"
                 : "text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100"
             }`}
           >
-            {inCall ? (
-              <PhoneDisconnect size={21} weight="bold" />
-            ) : (
-              <PhoneCall size={21} weight="bold" />
-            )}
-            {callCount > 0 && (
-              <span className="tabular-nums font-medium">{callCount}</span>
-            )}
+            <AnimatePresence initial={false}>
+              {inCall && (
+                <motion.span
+                  key="live-dot"
+                  initial={{ opacity: 0, width: 0, marginRight: 0, scale: 0.5 }}
+                  animate={{ opacity: 1, width: 8, marginRight: 6, scale: 1 }}
+                  exit={{ opacity: 0, width: 0, marginRight: 0, scale: 0.5 }}
+                  transition={fastEase}
+                  className="h-2 rounded-full bg-emerald-500 shrink-0"
+                />
+              )}
+            </AnimatePresence>
+            <PhoneCall size={20} weight="bold" className="shrink-0" />
+            <AnimatePresence initial={false}>
+              {callCount > 0 && (
+                <motion.span
+                  key="call-count"
+                  initial={{ opacity: 0, width: 0, marginLeft: 0 }}
+                  animate={{ opacity: 1, width: "auto", marginLeft: 6 }}
+                  exit={{ opacity: 0, width: 0, marginLeft: 0 }}
+                  transition={fastEase}
+                  className="tabular-nums font-medium overflow-hidden whitespace-nowrap"
+                >
+                  {callCount}
+                </motion.span>
+              )}
+            </AnimatePresence>
           </motion.button>
         )}
 
-        {canShareScreen && onToggleScreenShare && (
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.94 }}
-            onClick={onToggleScreenShare}
-            disabled={
-              status !== "connected" ||
-              (Boolean(otherPresenterName) && !isPresentingScreen) ||
-              isPresentingPdf
-            }
-            title={
-              isPresentingScreen
-                ? "Stop sharing screen"
-                : isPresentingPdf
-                ? "Stop PDF presentation first"
-                : otherPresenterName
-                ? `${otherPresenterName} is sharing`
-                : "Share screen"
-            }
-            aria-label={isPresentingScreen ? "Stop sharing screen" : "Share screen"}
-            className={`hidden sm:flex h-9 w-9 rounded-lg items-center justify-center transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-default ${
-              isPresentingScreen
-                ? "bg-rose-500/18 text-rose-600 dark:text-rose-400 hover:bg-rose-500/28 ring-1 ring-inset ring-rose-500/35"
-                : "text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100"
-            }`}
-          >
-            <Screencast size={22} weight="bold" />
-          </motion.button>
-        )}
+        <AnimatePresence initial={false}>
+          {!inCall && canShareScreen && onToggleScreenShare && (
+            <motion.button
+              key="header-screen-share"
+              layout
+              type="button"
+              initial={{ opacity: 0, width: 0, scale: 0.8 }}
+              animate={{ opacity: 1, width: 36, scale: 1 }}
+              exit={{ opacity: 0, width: 0, scale: 0.8 }}
+              transition={fastEase}
+              onClick={onToggleScreenShare}
+              disabled={
+                status !== "connected" ||
+                (Boolean(otherPresenterName) && !isPresentingScreen) ||
+                isPresentingPdf
+              }
+              title={
+                isPresentingScreen
+                  ? "Stop sharing screen"
+                  : isPresentingPdf
+                  ? "Stop PDF presentation first"
+                  : otherPresenterName
+                  ? `${otherPresenterName} is sharing`
+                  : "Share screen"
+              }
+              aria-label={isPresentingScreen ? "Stop sharing screen" : "Share screen"}
+              className={`hidden sm:flex h-9 rounded-full items-center justify-center transition-colors duration-200 cursor-pointer disabled:opacity-45 disabled:cursor-default overflow-hidden shrink-0 ${
+                isPresentingScreen
+                  ? "bg-sapphire-50 text-sapphire-950 hover:bg-sapphire-200"
+                  : "text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100"
+              }`}
+            >
+              <Screencast size={22} weight="bold" className="shrink-0" />
+            </motion.button>
+          )}
+        </AnimatePresence>
 
-        {onTogglePdfPresentation && (
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.94 }}
-            onClick={onTogglePdfPresentation}
-            disabled={
-              status !== "connected" ||
-              (Boolean(otherPresenterName) && !isPresentingPdf) ||
-              isPresentingScreen
-            }
-            title={
-              isPresentingPdf
-                ? "Stop PDF presentation"
-                : isPresentingScreen
-                ? "Stop screen share first"
-                : otherPresenterName
-                ? `${otherPresenterName} is presenting`
-                : "Present PDF"
-            }
-            aria-label={isPresentingPdf ? "Stop PDF presentation" : "Present PDF"}
-            className={`hidden sm:flex h-9 w-9 rounded-lg items-center justify-center transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-default ${
-              isPresentingPdf
-                ? "bg-rose-500/18 text-rose-600 dark:text-rose-400 hover:bg-rose-500/28 ring-1 ring-inset ring-rose-500/35"
-                : "text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100"
-            }`}
-          >
-            <FilePdf size={22} weight="bold" />
-          </motion.button>
-        )}
+        <AnimatePresence initial={false}>
+          {!inCall && onTogglePdfPresentation && (
+            <motion.button
+              key="header-pdf-present"
+              layout
+              type="button"
+              initial={{ opacity: 0, width: 0, scale: 0.8 }}
+              animate={{ opacity: 1, width: 36, scale: 1 }}
+              exit={{ opacity: 0, width: 0, scale: 0.8 }}
+              transition={fastEase}
+              onClick={onTogglePdfPresentation}
+              disabled={
+                status !== "connected" ||
+                (Boolean(otherPresenterName) && !isPresentingPdf) ||
+                isPresentingScreen
+              }
+              title={
+                isPresentingPdf
+                  ? "Stop PDF presentation"
+                  : isPresentingScreen
+                  ? "Stop screen share first"
+                  : otherPresenterName
+                  ? `${otherPresenterName} is presenting`
+                  : "Present PDF"
+              }
+              aria-label={isPresentingPdf ? "Stop PDF presentation" : "Present PDF"}
+              className={`hidden sm:flex h-9 rounded-full items-center justify-center transition-colors duration-200 cursor-pointer disabled:opacity-45 disabled:cursor-default overflow-hidden shrink-0 ${
+                isPresentingPdf
+                  ? "bg-sapphire-50 text-sapphire-950 hover:bg-sapphire-200"
+                  : "text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100"
+              }`}
+            >
+              <FilePdf size={22} weight="bold" className="shrink-0" />
+            </motion.button>
+          )}
+        </AnimatePresence>
 
-        {(onToggleCall || (canShareScreen && onToggleScreenShare)) && (
-          <div
-            aria-hidden="true"
-            className={`h-5 w-px bg-sapphire-700/70 mx-0.5 sm:mx-1 shrink-0 ${
-              onToggleCall ? "" : "hidden sm:block"
-            }`}
-          />
-        )}
-
-        {/* Room: Files & Members */}
+        {/* Room Files */}
         {onToggleFiles && (
           <motion.button
+            layout
+            transition={snappySpring}
             type="button"
-            whileTap={{ scale: 0.94 }}
             onClick={onToggleFiles}
-            className={`relative h-9 px-2.5 rounded-lg text-sm flex items-center gap-1.5 cursor-pointer transition-colors ${
+            className={`relative h-9 rounded-full text-sm flex items-center cursor-pointer transition-colors duration-200 shrink-0 ${
+              filesHasMeta ? "px-3 gap-1.5" : "w-9 justify-center"
+            } ${
               showFiles
-                ? "bg-cobalt-500/18 text-cobalt-600 dark:text-cobalt-300 hover:bg-cobalt-500/28 ring-1 ring-inset ring-cobalt-500/35"
+                ? "bg-sapphire-50 text-sapphire-950 hover:bg-sapphire-200"
                 : hasActiveDownload
-                ? "bg-blue-500/15 text-blue-600 dark:text-blue-300 hover:bg-blue-500/25 ring-1 ring-inset ring-blue-500/30"
+                ? "bg-sapphire-50 text-sapphire-950 hover:bg-sapphire-200"
                 : "text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100"
             }`}
             title="Toggle Room Files"
@@ -260,27 +350,10 @@ export function ChatHeader({
               <span className="tabular-nums font-medium">{availableFileCount}</span>
             )}
             {hasActiveDownload && (
-              <span className="h-1.5 w-1.5 rounded-full bg-blue-500 dark:bg-blue-400 animate-pulse" />
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
             )}
           </motion.button>
         )}
-
-        <motion.button
-          type="button"
-          whileTap={{ scale: 0.94 }}
-          onClick={onToggleMembers}
-          className={`h-9 px-2.5 rounded-lg text-sm flex items-center gap-1.5 cursor-pointer transition-colors ${
-            showMembers
-              ? "bg-cobalt-500/18 text-cobalt-600 dark:text-cobalt-300 hover:bg-cobalt-500/28 ring-1 ring-inset ring-cobalt-500/35"
-              : "text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100"
-          }`}
-          title="Toggle Member List"
-          aria-label="Toggle member list"
-          aria-expanded={showMembers}
-        >
-          <UsersThree size={22} weight="bold" />
-          <span className="tabular-nums font-medium">{onlineCount}</span>
-        </motion.button>
 
         {(onToggleTheme || onOpenSettings) && (
           <div
@@ -293,11 +366,10 @@ export function ChatHeader({
         {onToggleTheme && (
           <motion.button
             type="button"
-            whileTap={{ scale: 0.94 }}
             onClick={onToggleTheme}
             title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
             aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-            className="hidden sm:flex h-9 w-9 rounded-lg text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100 items-center justify-center cursor-pointer transition-colors"
+            className="hidden sm:flex h-9 w-9 rounded-full text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100 items-center justify-center cursor-pointer transition-colors"
           >
             {theme === "dark" ? <Sun size={22} /> : <Moon size={22} />}
           </motion.button>
@@ -306,11 +378,10 @@ export function ChatHeader({
         {onOpenSettings && (
           <motion.button
             type="button"
-            whileTap={{ scale: 0.94 }}
             onClick={onOpenSettings}
             title="Settings"
             aria-label="Open settings"
-            className="hidden sm:flex h-9 w-9 rounded-lg text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100 items-center justify-center cursor-pointer transition-colors"
+            className="hidden sm:flex h-9 w-9 rounded-full text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100 items-center justify-center cursor-pointer transition-colors"
           >
             <GearSix size={22} />
           </motion.button>
@@ -328,7 +399,7 @@ export function ChatHeader({
               onClick={onLeaveGuestRoom}
               title="Leave room"
               aria-label="Leave room"
-              className="hidden sm:flex h-9 w-9 rounded-lg text-sapphire-300 hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-300 items-center justify-center cursor-pointer transition-colors"
+              className="hidden sm:flex h-9 w-9 rounded-full text-sapphire-300 hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-300 items-center justify-center cursor-pointer transition-colors"
             >
               <SignOut size={22} />
             </motion.button>
@@ -345,7 +416,7 @@ export function ChatHeader({
               title="More options"
               aria-label="More options"
               aria-expanded={mobileMenuOpen}
-              className={`h-9 w-9 rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
+              className={`h-9 w-9 rounded-full flex items-center justify-center cursor-pointer transition-colors ${
                 mobileMenuOpen
                   ? "bg-sapphire-800 text-sapphire-100"
                   : "text-sapphire-300 hover:bg-sapphire-800 hover:text-sapphire-100"
@@ -377,7 +448,7 @@ export function ChatHeader({
                     </button>
                   )}
 
-                  {onTogglePdfPresentation && (
+                  {!inCall && onTogglePdfPresentation && (
                     <button
                       type="button"
                       disabled={
@@ -391,7 +462,7 @@ export function ChatHeader({
                       }}
                       className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-sapphire-100 hover:bg-sapphire-800/80 transition-colors cursor-pointer text-left disabled:opacity-45"
                     >
-                      <FilePdf size={16} weight="bold" className={isPresentingPdf ? "text-rose-400" : ""} />
+                      <FilePdf size={16} weight="bold" className={isPresentingPdf ? "text-cobalt-400" : ""} />
                       <span>{isPresentingPdf ? "Stop PDF" : "Present PDF"}</span>
                     </button>
                   )}
@@ -443,6 +514,7 @@ export function ChatHeader({
           </div>
         )}
       </div>
+      </LayoutGroup>
     </header>
   );
 }
