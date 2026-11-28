@@ -40,32 +40,31 @@ export function MembersPanel({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="sm:hidden fixed inset-0 z-20 bg-slate-950/35 backdrop-blur-[1px]"
+            className="fixed inset-0 z-20 bg-slate-950/35 backdrop-blur-[1px] sm:bg-transparent sm:backdrop-blur-none"
           />
           <motion.aside
             key="members-panel"
-            initial={{ opacity: 0, x: 18, scale: 0.97 }}
-            animate={{ opacity: 1, x: 0, scale: 1 }}
-            exit={{ opacity: 0, x: 14, scale: 0.97 }}
+            initial={{ opacity: 0, y: -8, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -6, scale: 0.97 }}
             transition={snappySpring}
-            className="absolute top-[4.25rem] inset-x-3 sm:inset-x-auto sm:right-4 z-30 sm:w-64 max-h-[calc(100%-5.25rem)] rounded-xl border border-sapphire-700/70 bg-sapphire-850/95 backdrop-blur-md shadow-2xl p-3 overflow-y-auto overscroll-contain"
+            className="absolute top-[4.25rem] inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 z-30 sm:w-72 max-h-[calc(100%-5.25rem)] flex flex-col overflow-hidden rounded-xl border border-sapphire-700/70 bg-sapphire-850/95 backdrop-blur-md shadow-2xl"
           >
-          <div className="flex items-center justify-between mb-2.5 px-1">
+          <div className="shrink-0 flex items-center justify-between gap-2 px-3.5 pt-3.5 pb-2.5">
             <h3 className="text-xs font-mono font-medium uppercase tracking-wider text-sapphire-200">
               Members ({members.length})
             </h3>
             <motion.button
               type="button"
-              whileTap={{ scale: 0.9 }}
               onClick={onClose}
-              className="p-1 rounded-md text-sapphire-400 hover:text-sapphire-100 hover:bg-sapphire-800 transition cursor-pointer"
+              className="h-7 w-7 rounded-full text-sapphire-400 hover:text-sapphire-100 hover:bg-sapphire-800 flex items-center justify-center transition cursor-pointer"
               title="Close"
               aria-label="Close member list"
             >
               <X size={16} weight="bold" />
             </motion.button>
           </div>
-          <div className="space-y-1.5">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3.5 pb-3.5 space-y-1.5">
             {members.map((m) => {
               const label = m.display_name ?? m.username ?? "?";
               const canRemove = isHost && Boolean(onRemoveMember) && m.id !== currentUserId;
@@ -92,9 +91,8 @@ export function MembersPanel({
                   {canRemove && (
                     <motion.button
                       type="button"
-                      whileTap={{ scale: 0.9 }}
                       onClick={() => onRemoveMember?.(m)}
-                      className="shrink-0 p-1.5 rounded-md text-sapphire-400 hover:text-rose-400 hover:bg-rose-500/15 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 transition cursor-pointer"
+                      className="shrink-0 h-7 w-7 rounded-full text-sapphire-400 hover:text-rose-400 hover:bg-rose-500/15 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 flex items-center justify-center transition cursor-pointer"
                       title={`Remove ${label}`}
                       aria-label={`Remove ${label} from chat`}
                     >
