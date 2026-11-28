@@ -875,6 +875,15 @@ export function RoomChatView({
     [onlineMembers]
   );
 
+  const onlineHeaderMembers = useMemo(() => {
+    const avatarById = new Map(roomMembers.map((m) => [m.id, m.avatar_url ?? null]));
+    return onlineMembers.map((m) => ({
+      id: m.userId,
+      name: m.displayName ?? m.username ?? "?",
+      avatarUrl: avatarById.get(m.userId) ?? null,
+    }));
+  }, [onlineMembers, roomMembers]);
+
   const roomFiles = useMemo(() => extractRoomFiles(messages), [messages]);
 
   const prevFileIdsRef = useRef<Set<string>>(new Set());
@@ -1025,6 +1034,7 @@ export function RoomChatView({
           dmAvatarUrl={room.dm_peer?.avatar_url}
           status={status}
           onlineCount={onlineMembers.length}
+          onlineMembers={onlineHeaderMembers}
           showMembers={showMembers}
           showFiles={showFiles}
           availableFileCount={availableFileCount}
@@ -1196,7 +1206,7 @@ export function RoomChatView({
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -6, transition: fastEase }}
                   transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                  className={`pointer-events-none absolute inset-0 z-10 overflow-hidden px-3 sm:px-5 pb-38 sm:[scrollbar-gutter:stable_both-edges] ${
+                  className={`pointer-events-none absolute inset-0 z-10 overflow-hidden px-3 sm:px-5 pb-40 sm:[scrollbar-gutter:stable_both-edges] ${
                     pinnedMessages.length > 0 ? "pt-32" : "pt-18"
                   }`}
                 >
@@ -1236,27 +1246,23 @@ export function RoomChatView({
                           >
                             <div className="w-8 shrink-0 flex items-start justify-center pt-0.5">
                               {item.first && (
-                                <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-sapphire-800/85" />
+                                <div className="w-8 h-8 rounded-full bg-zinc-200 dark:bg-sapphire-800/85" />
                               )}
                             </div>
                             <div
-                              className={`${corners} px-3.5 py-2.5 max-w-[75%] ${
-                                item.own
-                                  ? "bg-gradient-to-r from-[#bfdbfe]/65 via-[#99f6e4]/65 to-[#a7f3d0]/65 dark:from-[#183d7a]/70 dark:via-[#145075]/70 dark:to-[#106665]/70"
-                                  : "bg-zinc-200/85 dark:bg-zinc-800/90"
-                              }`}
+                              className={`${corners} px-3.5 py-2.5 max-w-[75%] bg-sapphire-800/85`}
                             >
                               {item.first && (
                                 <div
-                                  className={`h-2.5 w-20 rounded-full bg-slate-400/30 dark:bg-white/15 mb-1.5 ${
+                                  className={`h-2.5 w-20 rounded-full bg-zinc-900/15 dark:bg-white/15 mb-1.5 ${
                                     item.own ? "ml-auto" : ""
                                   }`}
                                 />
                               )}
                               <div className={`space-y-1.5 ${item.width} max-w-full`}>
-                                <div className="h-2.5 w-full rounded-full bg-slate-400/25 dark:bg-white/12" />
+                                <div className="h-2.5 w-full rounded-full bg-zinc-900/12 dark:bg-white/12" />
                                 {item.hasSecondLine && (
-                                  <div className="h-2.5 w-2/3 rounded-full bg-slate-400/20 dark:bg-white/10" />
+                                  <div className="h-2.5 w-2/3 rounded-full bg-zinc-900/10 dark:bg-white/10" />
                                 )}
                               </div>
                             </div>
@@ -1272,7 +1278,7 @@ export function RoomChatView({
             <div
               ref={scrollContainerRef}
               onScroll={handleFeedScroll}
-              className={`flex-1 overflow-y-auto overflow-x-hidden px-3 sm:px-4 pb-38 ${
+              className={`flex-1 overflow-y-auto overflow-x-hidden px-3 sm:px-5 pb-40 ${
                 isCallVisible ? "" : "sm:[scrollbar-gutter:stable_both-edges]"
               } ${pinnedMessages.length > 0 ? "pt-32" : "pt-18"}`}
             >
@@ -1502,8 +1508,6 @@ export function RoomChatView({
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 10, scale: 0.85 }}
                   transition={snappySpring}
-                  whileHover={{ scale: 1.06 }}
-                  whileTap={{ scale: 0.92 }}
                   onClick={() => scrollToBottom("smooth")}
                   title="Jump to latest messages"
                   aria-label="Jump to latest messages"
