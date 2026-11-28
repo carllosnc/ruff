@@ -46,20 +46,16 @@ export function JoinRequestToasts({ requests, onRespond }: JoinRequestToastsProp
             <div className="flex items-center gap-1.5 shrink-0">
               <motion.button
                 type="button"
-                whileHover={{ scale: 1.04 }}
-                whileTap={{ scale: 0.92 }}
                 onClick={() => onRespond(req.id, false)}
-                className="h-7 pl-2 pr-2.5 rounded-lg border border-sapphire-700/80 text-xs font-medium text-sapphire-200 hover:bg-rose-500/15 hover:border-rose-500/45 hover:text-rose-700 dark:hover:text-rose-200 flex items-center gap-1 transition-colors cursor-pointer"
+                className="h-7 pl-2.5 pr-3 rounded-full border border-sapphire-700/80 text-xs font-medium text-sapphire-200 hover:bg-red-700/15 hover:border-red-700/45 hover:text-red-700 dark:hover:text-red-300 flex items-center gap-1 transition-colors cursor-pointer"
               >
                 <X size={13} weight="bold" />
                 <span>Deny</span>
               </motion.button>
               <motion.button
                 type="button"
-                whileHover={{ scale: 1.04 }}
-                whileTap={{ scale: 0.92 }}
                 onClick={() => onRespond(req.id, true)}
-                className="h-7 pl-2 pr-2.5 rounded-lg bg-cobalt-500 hover:bg-cobalt-400 text-xs font-semibold text-white shadow-sm shadow-cobalt-500/25 flex items-center gap-1 transition-colors cursor-pointer"
+                className="h-7 pl-2.5 pr-3 rounded-full bg-cobalt-600 hover:bg-cobalt-500 text-xs font-semibold text-white flex items-center gap-1 transition-colors cursor-pointer"
               >
                 <Check size={13} weight="bold" />
                 <span>Allow</span>
