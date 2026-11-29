@@ -303,8 +303,8 @@ export const MessageItem = memo(function MessageItem({
               transition={{ duration: 0.18, ease: "easeOut" }}
               className={`h-5 w-5 rounded-full border-[1.5px] flex items-center justify-center transition-colors ${
                 isSelected
-                  ? "bg-cobalt-500 border-cobalt-500 text-white shadow-xs"
-                  : "border-sapphire-500/70 bg-transparent group-hover:border-cobalt-500"
+                  ? "bg-sapphire-50 border-sapphire-50 text-sapphire-950 shadow-xs"
+                  : "border-sapphire-500/70 bg-transparent group-hover:border-sapphire-200"
               }`}
             >
               {isSelected && (
