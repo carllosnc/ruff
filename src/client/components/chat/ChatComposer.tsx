@@ -820,7 +820,7 @@ export function ChatComposer({
         <div
           className={`@container pointer-events-auto rounded-[20px] border bg-sapphire-850 shadow-[var(--shadow-composer)] transition-colors overflow-hidden ${
             isEditing
-              ? "border-amber-500/70"
+              ? "border-amber-600/55 dark:border-amber-500/45"
               : "border-zinc-300 dark:border-zinc-700/85"
           }`}
         >
@@ -833,13 +833,13 @@ export function ChatComposer({
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
               transition={fastEase}
-              className="overflow-hidden border-b border-sapphire-800 bg-sapphire-950/90"
+              className="overflow-hidden border-b border-amber-200/80 bg-amber-50/70 dark:border-amber-500/20 dark:bg-amber-500/[0.07]"
             >
               <div className="flex items-center justify-between gap-2.5 px-3 py-2">
                 <div className="flex items-center gap-2 min-w-0 flex-1">
-                  <PencilSimple size={16} className="text-amber-400 shrink-0" />
+                  <PencilSimple size={16} className="text-amber-600 dark:text-amber-400 shrink-0" />
                   <div className="min-w-0 flex-1">
-                    <p className="text-[11px] font-semibold text-amber-300 leading-tight truncate">
+                    <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-300 leading-tight truncate">
                       Editing message
                     </p>
                     <p className="text-xs text-sapphire-300 truncate">
@@ -980,7 +980,7 @@ export function ChatComposer({
                       type="button"
                       onClick={togglePreviewPlay}
                       aria-label={isPreviewPlaying ? "Pause voice note" : "Play voice note"}
-                      className="h-8 w-8 rounded-full bg-cobalt-500 hover:bg-cobalt-400 text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                      className="h-8 w-8 rounded-full bg-sapphire-50 hover:bg-sapphire-200 text-sapphire-950 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
                     >
                       {isPreviewPlaying ? (
                         <Pause size={14} weight="bold" />
