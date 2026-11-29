@@ -26,7 +26,7 @@ export function SelectionActionBar({
       transition={fastEase}
       className="ruff-composer-bar pointer-events-none px-3 sm:px-5 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:pb-2.5 pt-0 w-full max-w-[calc(38rem+1.5rem)] sm:max-w-[calc(38rem+2.5rem)] mx-auto"
     >
-      <div className="pointer-events-auto flex items-center justify-between gap-2 sm:gap-3 rounded-2xl border border-cobalt-500/40 bg-sapphire-850 px-3 sm:px-4 py-2.5 shadow-[var(--shadow-composer)]">
+      <div className="pointer-events-auto flex items-center justify-between gap-2 sm:gap-3 rounded-2xl border border-sapphire-700 bg-sapphire-850 px-3 sm:px-4 py-2.5 shadow-[var(--shadow-composer)]">
         <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
           <motion.button
             type="button"
