@@ -115,7 +115,7 @@ export function MeetHomeView({
 
       {/* Center Create / Join Card */}
       <main className="flex-1 flex flex-col items-center justify-center px-4 pb-10 sm:pb-12">
-        <RuffLockup className="h-20 sm:h-24 w-auto mb-5 sm:mb-6" />
+        <RuffLockup className="h-14 sm:h-16 w-auto mb-5 sm:mb-6" />
         <div className="w-full max-w-md rounded-2xl border border-zinc-200 dark:border-sapphire-700/75 bg-white dark:bg-sapphire-900 p-5 sm:p-8 shadow-sm dark:shadow-none">
           <div className="mb-6">
             <h1 className="text-2xl font-bold tracking-tight text-sapphire-50">
@@ -177,7 +177,7 @@ export function MeetHomeView({
             <button
               type="submit"
               disabled={creating || !roomName.trim()}
-              className="w-full rounded-full bg-cobalt-600 px-4 py-3 text-sm font-semibold text-white hover:bg-cobalt-500 disabled:bg-zinc-200 disabled:text-zinc-500 dark:disabled:bg-sapphire-800 dark:disabled:text-sapphire-300 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              className="w-full rounded-full bg-sapphire-50 px-4 py-3 text-sm font-semibold text-sapphire-950 hover:bg-sapphire-200 disabled:bg-zinc-200 disabled:text-zinc-500 dark:disabled:bg-sapphire-800 dark:disabled:text-sapphire-300 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               <Plus size={16} weight="bold" />
               {creating ? "Creating room..." : "Create Room"}
