@@ -34,7 +34,7 @@ export function TypingIndicator({ typingUsers }: TypingIndicatorProps) {
                     delay: dot * 0.14,
                     ease: "easeInOut",
                   }}
-                  className="h-1 w-1 rounded-full bg-cobalt-400"
+                  className="h-1 w-1 rounded-full bg-sapphire-300"
                 />
               ))}
             </span>
