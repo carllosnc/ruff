@@ -1110,7 +1110,7 @@ export function RoomChatView({
               onClick={() => setMobileCallTab("call")}
               className={`flex-1 h-9 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                 mobileCallTab === "call"
-                  ? "bg-cobalt-500 text-white shadow-sm"
+                  ? "bg-sapphire-50 text-sapphire-950 shadow-sm"
                   : "bg-sapphire-850 text-sapphire-300 hover:text-sapphire-100"
               }`}
             >
@@ -1121,7 +1121,7 @@ export function RoomChatView({
               onClick={() => setMobileCallTab("chat")}
               className={`flex-1 h-9 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                 mobileCallTab === "chat"
-                  ? "bg-cobalt-500 text-white shadow-sm"
+                  ? "bg-sapphire-50 text-sapphire-950 shadow-sm"
                   : "bg-sapphire-850 text-sapphire-300 hover:text-sapphire-100"
               }`}
             >
@@ -1312,7 +1312,7 @@ export function RoomChatView({
                   <div className="flex justify-center mb-2">
                     {loadingOlder ? (
                       <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sapphire-850 text-xs font-mono text-sapphire-200">
-                        <CircleNotch size={15} weight="bold" className="animate-spin text-cobalt-300" />
+                        <CircleNotch size={15} weight="bold" className="animate-spin text-sapphire-200" />
                         Loading older messages…
                       </span>
                     ) : hasMore ? (
@@ -1321,7 +1321,7 @@ export function RoomChatView({
                         onClick={triggerLoadOlder}
                         className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sapphire-850 hover:bg-sapphire-800 text-xs font-medium text-sapphire-100 transition-colors cursor-pointer"
                       >
-                        <ClockCounterClockwise size={15} className="text-cobalt-300" />
+                        <ClockCounterClockwise size={15} className="text-sapphire-200" />
                         Load older messages
                       </button>
                     ) : (
@@ -1519,7 +1519,7 @@ export function RoomChatView({
                       initial={{ scale: 0.6 }}
                       animate={{ scale: 1 }}
                       transition={popSpring}
-                      className="absolute -top-2.5 left-1/2 -translate-x-1/2 min-w-5.5 h-5.5 px-1.5 rounded-full bg-cobalt-500 border-2 border-sapphire-925 text-xs font-bold tabular-nums text-white leading-none flex items-center justify-center shadow-md"
+                      className="absolute -top-2.5 left-1/2 -translate-x-1/2 min-w-5.5 h-5.5 px-1.5 rounded-full bg-sapphire-50 border-2 border-sapphire-925 text-xs font-bold tabular-nums text-sapphire-950 leading-none flex items-center justify-center shadow-md"
                     >
                       {unreadCount}
                     </motion.span>
@@ -1723,9 +1723,9 @@ export function RoomChatView({
                 animate={{ scale: 1 }}
                 exit={{ scale: 0.96 }}
                 transition={snappySpring}
-                className="flex flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-cobalt-400/80 bg-sapphire-900/90 px-8 py-6 text-center shadow-2xl"
+                className="flex flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-sapphire-500 bg-sapphire-900/90 px-8 py-6 text-center shadow-2xl"
               >
-                <div className="h-11 w-11 rounded-xl bg-cobalt-500/20 text-cobalt-300 flex items-center justify-center">
+                <div className="h-11 w-11 rounded-xl bg-sapphire-800 text-sapphire-100 flex items-center justify-center">
                   <UploadSimple size={24} weight="bold" />
                 </div>
                 <p className="text-sm font-semibold text-sapphire-50">
