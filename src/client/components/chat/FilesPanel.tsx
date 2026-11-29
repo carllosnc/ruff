@@ -138,7 +138,7 @@ export function FilesPanel({
                     ? "No available files to download"
                     : `Download all ${availableFiles.length} available files`
                 }
-                className="h-6 px-2.5 rounded-full bg-cobalt-600 hover:bg-cobalt-500 text-white text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-default whitespace-nowrap"
+                className="h-6 px-2.5 rounded-full bg-sapphire-50 hover:bg-sapphire-200 text-sapphire-950 text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-default whitespace-nowrap"
               >
                 <DownloadSimple size={12} weight="bold" />
                 <span>Download all</span>
