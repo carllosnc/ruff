@@ -198,7 +198,7 @@ export function MessageContextMenu({
                           }}
                           className={`h-8 w-8 rounded-full flex items-center justify-center text-lg transition-colors cursor-pointer ${
                             reacted
-                              ? "bg-cobalt-500/25 ring-1 ring-inset ring-cobalt-400/70"
+                              ? "bg-sapphire-50/15 ring-1 ring-inset ring-sapphire-50/40"
                               : "hover:bg-sapphire-800/80"
                           }`}
                         >
