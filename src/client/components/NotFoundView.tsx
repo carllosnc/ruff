@@ -48,7 +48,7 @@ export function NotFoundView({
           ) : (
             <>
               The address you opened doesn&apos;t exist. Rooms are served under{" "}
-              <span className="font-semibold text-cobalt-600 dark:text-cobalt-300">
+              <span className="font-semibold text-sapphire-50">
                 /r/:code
               </span>
               .
@@ -59,7 +59,7 @@ export function NotFoundView({
         <button
           type="button"
           onClick={onBackToHome}
-          className="mt-6 w-full rounded-xl bg-cobalt-500 hover:bg-cobalt-400 px-4 py-3 text-sm font-semibold text-white flex items-center justify-center gap-2 cursor-pointer transition-colors"
+          className="mt-6 w-full rounded-xl bg-sapphire-50 hover:bg-sapphire-200 px-4 py-3 text-sm font-semibold text-sapphire-950 flex items-center justify-center gap-2 cursor-pointer transition-colors"
         >
           <ArrowLeft size={16} weight="bold" />
           Back to Home
