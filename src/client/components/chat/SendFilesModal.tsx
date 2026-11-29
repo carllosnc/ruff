@@ -389,7 +389,7 @@ export function SendFilesModal({
                     checked={sendAsDocuments}
                     disabled={sending}
                     onChange={(e) => setSendAsDocuments(e.target.checked)}
-                    className="h-4 w-4 rounded border-sapphire-600 bg-sapphire-950 accent-cobalt-600 dark:accent-cobalt-500 cursor-pointer"
+                    className="h-4 w-4 rounded border-sapphire-600 bg-sapphire-950 accent-zinc-900 dark:accent-zinc-100 cursor-pointer"
                   />
                   <span className="text-xs font-medium text-sapphire-100 group-hover:text-sapphire-50 transition-colors">
                     Send as documents
@@ -452,7 +452,7 @@ export function SendFilesModal({
                 type="button"
                 disabled={sending || files.length >= MAX_FILES_PER_MESSAGE}
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-cobalt-600 dark:text-cobalt-400 hover:bg-cobalt-500/10 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-default"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-sapphire-100 hover:bg-sapphire-800/80 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-default"
               >
                 <Plus size={14} weight="bold" />
                 <span>Add</span>
@@ -471,7 +471,7 @@ export function SendFilesModal({
                   type="button"
                   disabled={sending || files.length === 0}
                   onClick={() => void handleConfirmSend()}
-                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold bg-cobalt-600 hover:bg-cobalt-500 text-white transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-default"
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold bg-sapphire-50 hover:bg-sapphire-200 text-sapphire-950 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-default"
                 >
                   {sending && <SpinnerGap size={14} weight="bold" className="animate-spin" />}
                   <span>Send</span>
