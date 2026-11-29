@@ -66,7 +66,7 @@ export function InviteMembersModal({
         <motion.button
           type="button"
           onClick={copyLink}
-          className="shrink-0 pl-2.5 pr-3 py-1.5 rounded-full bg-cobalt-600 hover:bg-cobalt-500 text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer transition-colors"
+          className="shrink-0 pl-2.5 pr-3 py-1.5 rounded-full bg-sapphire-50 hover:bg-sapphire-200 text-xs font-semibold text-sapphire-950 flex items-center gap-1.5 cursor-pointer transition-colors"
         >
           {copiedLink ? (
             <>
