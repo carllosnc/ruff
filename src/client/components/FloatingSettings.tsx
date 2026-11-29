@@ -154,7 +154,7 @@ export function FloatingSettings({
         >
             <div className="flex items-center justify-between mb-3.5">
               <div className="flex items-center gap-2">
-                <SlidersHorizontal size={16} className="text-cobalt-600 dark:text-cobalt-400" />
+                <SlidersHorizontal size={16} className="text-sapphire-100" />
                 <h2 className="text-sm font-bold tracking-tight text-sapphire-50">
                   Settings
                 </h2>
@@ -196,10 +196,10 @@ export function FloatingSettings({
                   disabled={saving || !nameInput.trim()}
                   title={saved ? "Saved!" : "Save name"}
                   aria-label={saved ? "Saved!" : "Save name"}
-                  className={`h-9 w-9 shrink-0 rounded-full text-white disabled:opacity-40 flex items-center justify-center transition-colors cursor-pointer ${
+                  className={`h-9 w-9 shrink-0 rounded-full disabled:opacity-40 flex items-center justify-center transition-colors cursor-pointer ${
                     saved
-                      ? "bg-emerald-700"
-                      : "bg-cobalt-600 hover:bg-cobalt-500"
+                      ? "bg-emerald-700 text-white"
+                      : "bg-sapphire-50 hover:bg-sapphire-200 text-sapphire-950"
                   }`}
                 >
                   {saving ? (
@@ -234,7 +234,7 @@ export function FloatingSettings({
                   onChange={(e) =>
                     onUpdatePreferences({ soundEnabled: e.target.checked })
                   }
-                  className="h-4 w-4 accent-cobalt-600 dark:accent-cobalt-500 rounded cursor-pointer"
+                  className="h-4 w-4 accent-zinc-900 dark:accent-zinc-100 rounded cursor-pointer"
                 />
               </label>
 
@@ -249,7 +249,7 @@ export function FloatingSettings({
                   onChange={(e) =>
                     onUpdatePreferences({ compactMode: e.target.checked })
                   }
-                  className="h-4 w-4 accent-cobalt-600 dark:accent-cobalt-500 rounded cursor-pointer"
+                  className="h-4 w-4 accent-zinc-900 dark:accent-zinc-100 rounded cursor-pointer"
                 />
               </label>
             </div>
