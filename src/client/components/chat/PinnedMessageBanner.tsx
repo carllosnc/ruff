@@ -39,8 +39,8 @@ export function PinnedMessageBanner({
               onClick={() => onSelectPinned(activePinned.id)}
               className="flex items-center gap-2.5 min-w-0 flex-1 text-left group cursor-pointer"
             >
-              <div className="w-0.5 h-7 rounded-full bg-cobalt-400 shrink-0" />
-              <PushPin size={16} weight="bold" className="text-cobalt-300 shrink-0" />
+              <div className="w-0.5 h-7 rounded-full bg-sapphire-300 shrink-0" />
+              <PushPin size={16} weight="bold" className="text-sapphire-200 shrink-0" />
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div
                   key={activePinned.id}
@@ -50,7 +50,7 @@ export function PinnedMessageBanner({
                   transition={fastEase}
                   className="min-w-0 flex-1"
                 >
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-cobalt-200 leading-tight">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-sapphire-100 leading-tight">
                     <span>
                       Pinned Message
                       {pinnedMessages.length > 1
