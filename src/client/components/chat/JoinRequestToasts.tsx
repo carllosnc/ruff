@@ -27,7 +27,7 @@ export function JoinRequestToasts({ requests, onRespond }: JoinRequestToastsProp
             }}
             transition={snappySpring}
             whileHover={{ y: -1 }}
-            className="pointer-events-auto w-full max-w-sm rounded-2xl border border-sapphire-700/90 hover:border-cobalt-400/50 bg-sapphire-900/95 backdrop-blur-xl shadow-2xl px-3.5 py-2.5 flex items-center justify-between gap-3 transition-colors"
+            className="pointer-events-auto w-full max-w-sm rounded-2xl border border-sapphire-700/90 hover:border-sapphire-600 bg-sapphire-900/95 backdrop-blur-xl shadow-2xl px-3.5 py-2.5 flex items-center justify-between gap-3 transition-colors"
           >
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="relative shrink-0">
@@ -55,7 +55,7 @@ export function JoinRequestToasts({ requests, onRespond }: JoinRequestToastsProp
               <motion.button
                 type="button"
                 onClick={() => onRespond(req.id, true)}
-                className="h-7 pl-2.5 pr-3 rounded-full bg-cobalt-600 hover:bg-cobalt-500 text-xs font-semibold text-white flex items-center gap-1 transition-colors cursor-pointer"
+                className="h-7 pl-2.5 pr-3 rounded-full bg-sapphire-50 hover:bg-sapphire-200 text-xs font-semibold text-sapphire-950 flex items-center gap-1 transition-colors cursor-pointer"
               >
                 <Check size={13} weight="bold" />
                 <span>Allow</span>
