@@ -502,7 +502,7 @@ export function EmbedCard({ embed, onOpenImage }: EmbedCardProps) {
               }
             }}
             title="Click to enlarge"
-            className="block w-fit max-w-full rounded-lg overflow-hidden outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10 hover:outline-cobalt-400/80 transition-[outline-color] cursor-zoom-in"
+            className="block w-fit max-w-full rounded-lg overflow-hidden outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10 hover:outline-sapphire-400/80 transition-[outline-color] cursor-zoom-in"
           >
             <img
               src={embed.image}
@@ -546,7 +546,7 @@ export function EmbedCard({ embed, onOpenImage }: EmbedCardProps) {
         target="_blank"
         rel="noopener noreferrer"
         onClick={(e) => e.stopPropagation()}
-        className="block w-fit max-w-full rounded-lg overflow-hidden outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10 hover:outline-cobalt-400/70 transition-[outline-color]"
+        className="block w-fit max-w-full rounded-lg overflow-hidden outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10 hover:outline-sapphire-400/70 transition-[outline-color]"
       >
         <img
           src={embed.image}
