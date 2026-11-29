@@ -114,7 +114,7 @@ export function GuestJoinView({
 
   return (
     <div className="min-h-dvh flex flex-col items-center justify-center bg-sapphire-925 px-4 py-8">
-      <RuffLockup className="h-20 sm:h-24 w-auto mb-3" />
+      <RuffLockup className="h-14 sm:h-16 w-auto mb-3" />
       <p className="text-sm text-sapphire-200 mb-5 sm:mb-6 text-center">
         You&apos;ve been invited to join this room
       </p>
@@ -151,14 +151,14 @@ export function GuestJoinView({
                       repeat: Infinity,
                       ease: "easeOut",
                     }}
-                    className="absolute inset-0 rounded-full border-2 border-cobalt-500/45"
+                    className="absolute inset-0 rounded-full border-2 border-sapphire-50/35"
                   />
 
                   {/* Outer variable-arc spinner */}
                   <motion.svg
                     aria-hidden="true"
                     viewBox="0 0 40 40"
-                    className="h-10 w-10 text-cobalt-600 dark:text-cobalt-400"
+                    className="h-10 w-10 text-sapphire-50"
                     animate={{ rotate: 360 }}
                     transition={{
                       duration: 1.4,
@@ -202,7 +202,7 @@ export function GuestJoinView({
                       repeat: Infinity,
                       ease: "easeInOut",
                     }}
-                    className="absolute h-2 w-2 rounded-full bg-cobalt-600 dark:bg-cobalt-400"
+                    className="absolute h-2 w-2 rounded-full bg-sapphire-50"
                   />
                 </div>
                 <div>
@@ -253,7 +253,7 @@ export function GuestJoinView({
                 <button
                   type="submit"
                   disabled={joining}
-                  className="w-full rounded-full bg-cobalt-600 px-4 py-3 text-sm font-semibold text-white hover:bg-cobalt-500 disabled:bg-zinc-200 disabled:text-zinc-500 dark:disabled:bg-sapphire-800 dark:disabled:text-sapphire-300 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  className="w-full rounded-full bg-sapphire-50 px-4 py-3 text-sm font-semibold text-sapphire-950 hover:bg-sapphire-200 disabled:bg-zinc-200 disabled:text-zinc-500 dark:disabled:bg-sapphire-800 dark:disabled:text-sapphire-300 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   {joining
                     ? "Sending request..."
