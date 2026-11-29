@@ -470,7 +470,7 @@ export function PdfPresentationStage({
     >
       {!pdfBuffer || !docReady ? (
         <div className="flex flex-col items-center gap-2 text-center px-6 py-8">
-          <SpinnerGap size={24} weight="bold" className="animate-spin text-cobalt-400" />
+          <SpinnerGap size={24} weight="bold" className="animate-spin text-sapphire-200" />
           <p className="text-xs text-zinc-300">
             {isPresenting
               ? "Preparing PDF..."
@@ -479,7 +479,7 @@ export function PdfPresentationStage({
           {!isPresenting && downloadProgress > 0 && downloadProgress < 1 && (
             <div className="w-44 h-1.5 rounded-full bg-zinc-800 overflow-hidden">
               <div
-                className="h-full bg-cobalt-400 transition-[width] duration-150"
+                className="h-full bg-sapphire-50 transition-[width] duration-150"
                 style={{ width: `${Math.round(downloadProgress * 100)}%` }}
               />
             </div>
@@ -554,7 +554,7 @@ export function PdfPresentationStage({
             type="button"
             onClick={() => setFollowPresenter(true)}
             title={`Sync to page ${presentation.currentPage}`}
-            className="h-8 px-2.5 rounded-full bg-cobalt-600 hover:bg-cobalt-500 text-white text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors"
+            className="h-8 px-2.5 rounded-full bg-sapphire-50 hover:bg-sapphire-200 text-sapphire-950 text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors"
           >
             Sync p. {presentation.currentPage}
           </button>
