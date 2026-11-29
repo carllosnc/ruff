@@ -113,7 +113,7 @@ export function ChatHeader({
     <header className="h-14 shrink-0 px-3 sm:px-5 flex items-center justify-between gap-2 sm:grid sm:grid-cols-[1fr_auto_1fr] bg-sapphire-925/85 backdrop-blur-xl border-b border-sapphire-800/80">
       {/* Left: Ruff Logo (desktop/tablet) */}
       <div className="hidden sm:flex items-center gap-2 min-w-0 shrink-0 sm:justify-self-start">
-        <RuffMark className="h-8 w-8" />
+        <RuffMark className="h-9 w-auto" />
       </div>
 
       {/* Center: Room Name, Presence & Invite */}
@@ -441,7 +441,7 @@ export function ChatHeader({
                         setMobileMenuOpen(false);
                         onOpenInvite();
                       }}
-                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-cobalt-300 hover:bg-sapphire-800/80 transition-colors cursor-pointer text-left"
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-sapphire-100 hover:bg-sapphire-800/80 transition-colors cursor-pointer text-left"
                     >
                       <UserPlus size={16} weight="bold" />
                       <span>Invite to room</span>
@@ -462,7 +462,7 @@ export function ChatHeader({
                       }}
                       className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-sapphire-100 hover:bg-sapphire-800/80 transition-colors cursor-pointer text-left disabled:opacity-45"
                     >
-                      <FilePdf size={16} weight="bold" className={isPresentingPdf ? "text-cobalt-400" : ""} />
+                      <FilePdf size={16} weight="bold" className={isPresentingPdf ? "text-sapphire-50" : ""} />
                       <span>{isPresentingPdf ? "Stop PDF" : "Present PDF"}</span>
                     </button>
                   )}
