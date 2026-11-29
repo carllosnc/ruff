@@ -163,7 +163,7 @@ export function ImageCarouselModal({
                       aria-label={`View image ${idx + 1} of ${images.length}`}
                       className={`relative shrink-0 h-12 w-12 rounded-lg overflow-hidden transition-all cursor-pointer ${
                         active
-                          ? "ring-2 ring-cobalt-400 scale-105 opacity-100"
+                          ? "ring-2 ring-white scale-105 opacity-100"
                           : "opacity-55 hover:opacity-90"
                       }`}
                     >
