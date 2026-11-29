@@ -156,7 +156,7 @@ export function CallStage({
       animate={{ opacity: 1, scale: 1 }}
       transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
       aria-label="Live audio and video call"
-      className="relative flex-1 min-w-0 flex flex-col bg-sapphire-950 dark:bg-sapphire-950/60 border-b md:border-b-0 md:border-r border-sapphire-800/80 overflow-hidden"
+      className="relative flex-1 min-w-0 flex flex-col bg-sapphire-950 dark:bg-[#131317] border-b md:border-b-0 md:border-r border-sapphire-800/80 dark:border-white/[0.07] overflow-hidden"
     >
       {/* Center Stage: Screen Share / PDF Presentation + Side Rail OR Uniform Card Grid */}
       <div
@@ -302,12 +302,12 @@ export function CallStage({
             exit={{ opacity: 0, y: 8, scale: 0.96, transition: fastEase }}
             transition={snappySpring}
             onClick={onToggleChat}
-            className="hidden md:flex items-start gap-2.5 max-w-xs text-left rounded-2xl border border-sapphire-700/80 bg-sapphire-900/95 backdrop-blur-xl px-3.5 py-2.5 shadow-xl absolute right-4 bottom-20 z-20 cursor-pointer hover:bg-sapphire-850 transition-colors"
+            className="hidden md:flex items-start gap-2.5 max-w-xs text-left rounded-2xl border border-sapphire-700/80 dark:border-white/[0.1] bg-sapphire-900/95 dark:bg-[#1c1c22]/95 backdrop-blur-xl px-3.5 py-2.5 shadow-xl dark:shadow-black/50 absolute right-4 bottom-20 z-20 cursor-pointer hover:bg-sapphire-850 dark:hover:bg-[#24242c] transition-colors"
           >
             <ChatCircleDots
               size={18}
               weight="bold"
-              className="text-cobalt-400 shrink-0 mt-0.5"
+              className="text-sapphire-200 shrink-0 mt-0.5"
             />
             <div className="min-w-0">
               <div className="text-[11px] font-semibold text-sapphire-100 truncate">
@@ -324,7 +324,7 @@ export function CallStage({
       {/* Bottom Floating Controls */}
       <div className="shrink-0 pb-2.5 pt-1 px-4 flex justify-center">
         {inCall ? (
-          <div className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full bg-sapphire-900/95 backdrop-blur-xl px-2.5 py-2 border border-sapphire-800/80 shadow-xl">
+          <div className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full bg-sapphire-900/95 dark:bg-[#1c1c22]/95 backdrop-blur-xl px-2.5 py-2 border border-sapphire-800/80 dark:border-white/[0.09] shadow-xl dark:shadow-2xl dark:shadow-black/50">
             <motion.button
               type="button"
               onClick={onToggleMute}
@@ -333,7 +333,7 @@ export function CallStage({
               className={`h-10 w-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
                 isMuted
                   ? "bg-red-700 text-white hover:bg-red-600"
-                  : "bg-sapphire-800 hover:bg-sapphire-700 text-sapphire-100"
+                  : "bg-sapphire-800 hover:bg-sapphire-700 dark:bg-[#272730] dark:hover:bg-[#32323d] text-sapphire-100"
               }`}
             >
               {isMuted ? (
@@ -351,7 +351,7 @@ export function CallStage({
               className={`h-10 w-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
                 isCameraOn
                   ? "bg-sapphire-50 text-sapphire-950 hover:bg-sapphire-200"
-                  : "bg-sapphire-800 hover:bg-sapphire-700 text-sapphire-100"
+                  : "bg-sapphire-800 hover:bg-sapphire-700 dark:bg-[#272730] dark:hover:bg-[#32323d] text-sapphire-100"
               }`}
             >
               {isCameraOn ? (
@@ -383,7 +383,7 @@ export function CallStage({
                 className={`h-10 w-10 rounded-full flex items-center justify-center transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-default ${
                   isPresentingScreen
                     ? "bg-sapphire-50 text-sapphire-950 hover:bg-sapphire-200"
-                    : "bg-sapphire-800 hover:bg-sapphire-700 text-sapphire-100"
+                    : "bg-sapphire-800 hover:bg-sapphire-700 dark:bg-[#272730] dark:hover:bg-[#32323d] text-sapphire-100"
                 }`}
               >
                 <Monitor size={19} weight="bold" />
@@ -410,7 +410,7 @@ export function CallStage({
                 className={`h-10 w-10 rounded-full flex items-center justify-center transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-default ${
                   isPresentingPdf
                     ? "bg-sapphire-50 text-sapphire-950 hover:bg-sapphire-200"
-                    : "bg-sapphire-800 hover:bg-sapphire-700 text-sapphire-100"
+                    : "bg-sapphire-800 hover:bg-sapphire-700 dark:bg-[#272730] dark:hover:bg-[#32323d] text-sapphire-100"
                 }`}
               >
                 <FilePdf size={19} weight="bold" />
@@ -426,7 +426,7 @@ export function CallStage({
                 className={`hidden md:flex relative h-10 w-10 rounded-full items-center justify-center transition-colors cursor-pointer ${
                   chatOpen
                     ? "bg-sapphire-50 text-sapphire-950 hover:bg-sapphire-200"
-                    : "bg-sapphire-800 hover:bg-sapphire-700 text-sapphire-100"
+                    : "bg-sapphire-800 hover:bg-sapphire-700 dark:bg-[#272730] dark:hover:bg-[#32323d] text-sapphire-100"
                 }`}
               >
                 <motion.span
@@ -445,7 +445,7 @@ export function CallStage({
                     initial={{ scale: 0.6 }}
                     animate={{ scale: 1 }}
                     transition={popSpring}
-                    className="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-cobalt-500 border-2 border-sapphire-900 text-[10px] font-bold tabular-nums text-white leading-none flex items-center justify-center shadow-sm"
+                    className="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-sapphire-50 border-2 border-sapphire-900 text-[10px] font-bold tabular-nums text-sapphire-950 leading-none flex items-center justify-center shadow-sm"
                   >
                     {chatUnreadCount > 99 ? "99+" : chatUnreadCount}
                   </motion.span>
@@ -491,7 +491,7 @@ export function CallStage({
               >
                 <ChatCircleDots size={19} weight="bold" />
                 {!chatOpen && chatUnreadCount > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-cobalt-500 border-2 border-sapphire-900 text-[10px] font-bold tabular-nums text-white leading-none flex items-center justify-center shadow-sm">
+                  <span className="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-sapphire-50 border-2 border-sapphire-900 text-[10px] font-bold tabular-nums text-sapphire-950 leading-none flex items-center justify-center shadow-sm">
                     {chatUnreadCount > 99 ? "99+" : chatUnreadCount}
                   </span>
                 )}
@@ -636,7 +636,7 @@ function ScreenShareInlineStage({
           />
         ) : (
           <div className="flex flex-col items-center gap-2 px-6 py-8 text-xs text-sapphire-300">
-            <Monitor size={28} className="text-cobalt-400 animate-pulse" />
+            <Monitor size={28} className="text-sapphire-200 animate-pulse" />
             <span>Connecting to {screenShare.presenterName}'s screen…</span>
           </div>
         )}
@@ -691,10 +691,10 @@ function ScreenShareInlineStage({
 }
 
 const REMOTE_CARD_SURFACE =
-  "bg-zinc-200/75 dark:bg-sapphire-900";
+  "bg-zinc-200/75 ring-1 ring-inset ring-black/[0.07] dark:bg-[#1c1c22] dark:ring-white/[0.06] dark:shadow-lg dark:shadow-black/25";
 
 const LOCAL_CARD_SURFACE =
-  "bg-sapphire-800 dark:bg-sapphire-850";
+  "bg-sapphire-800 ring-1 ring-inset ring-black/[0.08] dark:bg-[#23232b] dark:ring-white/[0.08] dark:shadow-lg dark:shadow-black/25";
 
 function getCardPalette(_seed: string, isLocal: boolean) {
   return isLocal ? LOCAL_CARD_SURFACE : REMOTE_CARD_SURFACE;
@@ -843,7 +843,7 @@ function ParticipantCard({
           } ${
             showVideo
               ? "bg-black/55 text-white"
-              : "bg-sapphire-950/90 dark:bg-sapphire-800/90"
+              : "bg-sapphire-950/90 ring-1 ring-black/[0.08] dark:bg-black/45 dark:ring-white/[0.07]"
           }`}
         >
           {participant.muted ? (
