@@ -1,5 +1,11 @@
 # Ruff
 
+[![CI/CD](https://github.com/carllosnc/ruff/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/carllosnc/ruff/actions/workflows/ci-cd.yml)
+![Cloudflare Workers](https://img.shields.io/badge/Cloudflare_Workers-F38020?logo=cloudflareworkers&logoColor=white)
+![React 19](https://img.shields.io/badge/React_19-20232A?logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![Bun](https://img.shields.io/badge/Bun-000000?logo=bun&logoColor=white)
+
 Real-time room-based chat, WebRTC audio/video calling, and screen sharing powered by React, Hono, and Cloudflare Durable Objects.
 
 ## Features
