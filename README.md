@@ -8,6 +8,8 @@
 
 Real-time room-based chat, WebRTC audio/video calling, and screen sharing powered by React, Hono, and Cloudflare Durable Objects.
 
+![Ruff call and chat preview](./docs/preview.png)
+
 ## Features
 
 - **Instant Rooms & Invite Links:** Create rooms and share `/r/:roomId` links with JWT-backed guest sessions—no account required.
